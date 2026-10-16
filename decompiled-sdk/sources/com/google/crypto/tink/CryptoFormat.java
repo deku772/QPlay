@@ -1,0 +1,55 @@
+package com.google.crypto.tink;
+
+/* loaded from: E:\WorkBuddySpace\MiAuto\source\app\libs\icar-sdk.dex */
+public final class CryptoFormat {
+    public static final int LEGACY_PREFIX_SIZE = 5;
+    public static final byte LEGACY_START_BYTE = 0;
+    public static final int NON_RAW_PREFIX_SIZE = 5;
+    public static final byte[] RAW_PREFIX = new byte[0];
+    public static final int RAW_PREFIX_SIZE = 0;
+    public static final int TINK_PREFIX_SIZE = 5;
+    public static final byte TINK_START_BYTE = 1;
+
+    /* renamed from: com.google.crypto.tink.CryptoFormat$1, reason: invalid class name */
+    static /* synthetic */ class AnonymousClass1 {
+        static final /* synthetic */ int[] $SwitchMap$com$google$crypto$tink$proto$OutputPrefixType;
+
+        static {
+            int[] iArr = new int[com.google.crypto.tink.proto.OutputPrefixType.values().length];
+            $SwitchMap$com$google$crypto$tink$proto$OutputPrefixType = iArr;
+            try {
+                iArr[com.google.crypto.tink.proto.OutputPrefixType.LEGACY.ordinal()] = 1;
+            } catch (java.lang.NoSuchFieldError e) {
+            }
+            try {
+                $SwitchMap$com$google$crypto$tink$proto$OutputPrefixType[com.google.crypto.tink.proto.OutputPrefixType.CRUNCHY.ordinal()] = 2;
+            } catch (java.lang.NoSuchFieldError e2) {
+            }
+            try {
+                $SwitchMap$com$google$crypto$tink$proto$OutputPrefixType[com.google.crypto.tink.proto.OutputPrefixType.TINK.ordinal()] = 3;
+            } catch (java.lang.NoSuchFieldError e3) {
+            }
+            try {
+                $SwitchMap$com$google$crypto$tink$proto$OutputPrefixType[com.google.crypto.tink.proto.OutputPrefixType.RAW.ordinal()] = 4;
+            } catch (java.lang.NoSuchFieldError e4) {
+            }
+        }
+    }
+
+    public static byte[] getOutputPrefix(com.google.crypto.tink.proto.Keyset.Key key) throws java.security.GeneralSecurityException {
+        int i = com.google.crypto.tink.CryptoFormat.AnonymousClass1.$SwitchMap$com$google$crypto$tink$proto$OutputPrefixType[key.getOutputPrefixType().ordinal()];
+        if (i == 1 || i == 2) {
+            return java.nio.ByteBuffer.allocate(5).put((byte) 0).putInt(key.getKeyId()).array();
+        }
+        if (i == 3) {
+            return java.nio.ByteBuffer.allocate(5).put((byte) 1).putInt(key.getKeyId()).array();
+        }
+        if (i == 4) {
+            return RAW_PREFIX;
+        }
+        throw new java.security.GeneralSecurityException("unknown output prefix type");
+    }
+
+    private CryptoFormat() {
+    }
+}

@@ -1,0 +1,80 @@
+package com.google.crypto.tink.proto;
+
+/* loaded from: E:\WorkBuddySpace\MiAuto\source\app\libs\icar-sdk.dex */
+public enum EllipticCurveType implements com.google.crypto.tink.shaded.protobuf.Internal.EnumLite {
+    UNKNOWN_CURVE(0),
+    NIST_P256(2),
+    NIST_P384(3),
+    NIST_P521(4),
+    CURVE25519(5),
+    UNRECOGNIZED(-1);
+
+    public static final int CURVE25519_VALUE = 5;
+    public static final int NIST_P256_VALUE = 2;
+    public static final int NIST_P384_VALUE = 3;
+    public static final int NIST_P521_VALUE = 4;
+    public static final int UNKNOWN_CURVE_VALUE = 0;
+    private static final com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap<com.google.crypto.tink.proto.EllipticCurveType> internalValueMap = new com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap<com.google.crypto.tink.proto.EllipticCurveType>() { // from class: com.google.crypto.tink.proto.EllipticCurveType.1
+        @Override // com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap
+        public com.google.crypto.tink.proto.EllipticCurveType findValueByNumber(int number) {
+            return com.google.crypto.tink.proto.EllipticCurveType.forNumber(number);
+        }
+    };
+    private final int value;
+
+    @Override // com.google.crypto.tink.shaded.protobuf.Internal.EnumLite
+    public final int getNumber() {
+        if (this == UNRECOGNIZED) {
+            throw new java.lang.IllegalArgumentException("Can't get the number of an unknown enum value.");
+        }
+        return this.value;
+    }
+
+    @java.lang.Deprecated
+    public static com.google.crypto.tink.proto.EllipticCurveType valueOf(int value) {
+        return forNumber(value);
+    }
+
+    public static com.google.crypto.tink.proto.EllipticCurveType forNumber(int value) {
+        if (value == 0) {
+            return UNKNOWN_CURVE;
+        }
+        if (value == 2) {
+            return NIST_P256;
+        }
+        if (value == 3) {
+            return NIST_P384;
+        }
+        if (value == 4) {
+            return NIST_P521;
+        }
+        if (value == 5) {
+            return CURVE25519;
+        }
+        return null;
+    }
+
+    public static com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap<com.google.crypto.tink.proto.EllipticCurveType> internalGetValueMap() {
+        return internalValueMap;
+    }
+
+    public static com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier internalGetVerifier() {
+        return com.google.crypto.tink.proto.EllipticCurveType.EllipticCurveTypeVerifier.INSTANCE;
+    }
+
+    private static final class EllipticCurveTypeVerifier implements com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier {
+        static final com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier INSTANCE = new com.google.crypto.tink.proto.EllipticCurveType.EllipticCurveTypeVerifier();
+
+        private EllipticCurveTypeVerifier() {
+        }
+
+        @Override // com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier
+        public boolean isInRange(int number) {
+            return com.google.crypto.tink.proto.EllipticCurveType.forNumber(number) != null;
+        }
+    }
+
+    EllipticCurveType(int value) {
+        this.value = value;
+    }
+}

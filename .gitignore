@@ -1,0 +1,46 @@
+# ============================================================
+# MiAuto 仓库忽略规则
+# 说明：本仓库是整目录快照式导入。以下三类内容不入库。
+# ============================================================
+
+# ---------- 1. 构建产物与 Gradle 缓存 ----------
+source/app/build/
+source/build/
+source/.gradle/
+source/.kotlin/
+build/
+.gradle/
+.kotlin/
+*.hprof
+*.class
+
+# ---------- 2. 签名密钥与本地配置（绝不入库）----------
+# source/miauto-release-key.jks 含发布私钥；source/key.properties 含明文密码。
+*.jks
+*.keystore
+key.properties
+local.properties
+secrets.properties
+source/key.properties
+source/local.properties
+source/secrets.properties
+
+# ---------- 3. 上游 git 历史备份（仅本地保留）----------
+# source/.git 已改名为 .git-upstream，避免被当成嵌套仓库。
+# 需要恢复上游仓库时：mv source/.git-upstream source/.git
+source/.git-upstream/
+
+# ---------- 4. 超大第三方工具（Gitee 单文件上限 100MB，服务端会拒绝）----------
+tools/jadx/
+references/jadx.zip
+
+# ---------- 5. IDE / 编辑器 ----------
+.idea/
+source/.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+
+# ---------- 6. 临时文件 ----------
+*.pid
+.logcat.pid

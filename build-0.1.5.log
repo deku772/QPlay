@@ -1,0 +1,139 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.13/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+WARNING: The option setting 'android.ndk.suppressMinSdkVersionError=21' is experimental.
+Detected available locales: [ar, cs, de, es, es-rES, hu, it, ja, ka, ko, nl, pl, pt-rBR, ro, ru, tr, uk, vi, zh-rCN, zh-rTW]
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preGithubReleaseBuild UP-TO-DATE
+> Task :app:configureCMakeRelWithDebInfo[arm64-v8a]-2
+> Task :app:buildCMakeRelWithDebInfo[arm64-v8a]-2
+> Task :app:configureCMakeRelWithDebInfo[armeabi-v7a]-2
+> Task :app:buildCMakeRelWithDebInfo[armeabi-v7a]-2
+> Task :app:configureCMakeRelWithDebInfo[x86]-2
+> Task :app:buildCMakeRelWithDebInfo[x86]-2
+> Task :app:configureCMakeRelWithDebInfo[x86_64]-2
+> Task :app:buildCMakeRelWithDebInfo[x86_64]-2
+> Task :app:copyRootAssets UP-TO-DATE
+> Task :app:mergeGithubReleaseJniLibFolders UP-TO-DATE
+> Task :contract:preBuild UP-TO-DATE
+> Task :contract:preReleaseBuild UP-TO-DATE
+> Task :contract:mergeReleaseJniLibFolders UP-TO-DATE
+> Task :contract:mergeReleaseNativeLibs NO-SOURCE
+> Task :contract:copyReleaseJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeGithubReleaseNativeLibs UP-TO-DATE
+> Task :app:stripGithubReleaseDebugSymbols UP-TO-DATE
+> Task :app:extractGithubReleaseNativeSymbolTables UP-TO-DATE
+> Task :app:mergeGithubReleaseNativeDebugMetadata UP-TO-DATE
+> Task :contract:checkKotlinGradlePluginConfigurationErrors
+> Task :contract:generateReleaseResValues UP-TO-DATE
+> Task :contract:generateReleaseResources UP-TO-DATE
+> Task :contract:packageReleaseResources UP-TO-DATE
+> Task :contract:processReleaseNavigationResources UP-TO-DATE
+> Task :contract:parseReleaseLocalResources UP-TO-DATE
+> Task :contract:generateReleaseRFile UP-TO-DATE
+> Task :contract:compileReleaseKotlin UP-TO-DATE
+> Task :contract:javaPreCompileRelease UP-TO-DATE
+> Task :contract:compileReleaseJavaWithJavac NO-SOURCE
+> Task :contract:mergeReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :contract:exportReleaseConsumerProguardFiles UP-TO-DATE
+> Task :app:buildKotlinToolingMetadata UP-TO-DATE
+> Task :app:checkGithubReleaseDuplicateClasses UP-TO-DATE
+> Task :app:compileGithubReleaseAidl UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:generateGithubReleaseBuildConfig UP-TO-DATE
+> Task :contract:writeReleaseAarMetadata UP-TO-DATE
+> Task :app:checkGithubReleaseAarMetadata UP-TO-DATE
+> Task :app:processGithubReleaseNavigationResources UP-TO-DATE
+> Task :app:compileGithubReleaseNavigationResources UP-TO-DATE
+> Task :app:generateGithubReleaseResValues UP-TO-DATE
+> Task :app:mapGithubReleaseSourceSetPaths UP-TO-DATE
+> Task :app:generateGithubReleaseResources UP-TO-DATE
+> Task :app:mergeGithubReleaseResources UP-TO-DATE
+> Task :app:packageGithubReleaseResources UP-TO-DATE
+> Task :app:parseGithubReleaseLocalResources UP-TO-DATE
+> Task :app:createGithubReleaseCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksGithubRelease UP-TO-DATE
+> Task :contract:extractDeepLinksRelease UP-TO-DATE
+> Task :contract:processReleaseManifest UP-TO-DATE
+> Task :app:processGithubReleaseMainManifest UP-TO-DATE
+> Task :app:processGithubReleaseManifest UP-TO-DATE
+> Task :app:processGithubReleaseManifestForPackage UP-TO-DATE
+> Task :app:processGithubReleaseResources UP-TO-DATE
+> Task :contract:bundleLibCompileToJarRelease UP-TO-DATE
+> Task :app:kaptGenerateStubsGithubReleaseKotlin UP-TO-DATE
+> Task :app:kaptGithubReleaseKotlin UP-TO-DATE
+> Task :app:compileGithubReleaseKotlin UP-TO-DATE
+> Task :app:javaPreCompileGithubRelease UP-TO-DATE
+> Task :app:compileGithubReleaseJavaWithJavac UP-TO-DATE
+> Task :contract:prepareReleaseArtProfile UP-TO-DATE
+> Task :app:mergeGithubReleaseArtProfile UP-TO-DATE
+> Task :contract:bundleLibRuntimeToJarRelease UP-TO-DATE
+> Task :app:expandGithubReleaseArtProfileWildcards UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:mergeGithubReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :app:processGithubReleaseJavaRes UP-TO-DATE
+> Task :contract:processReleaseJavaRes UP-TO-DATE
+> Task :app:mergeGithubReleaseJavaResource UP-TO-DATE
+> Task :app:mergeGithubReleaseStartupProfile UP-TO-DATE
+> Task :app:minifyGithubReleaseWithR8 UP-TO-DATE
+> Task :app:mergeGithubReleaseShaders UP-TO-DATE
+> Task :app:compileGithubReleaseShaders NO-SOURCE
+> Task :app:generateGithubReleaseAssets UP-TO-DATE
+> Task :contract:mergeReleaseShaders UP-TO-DATE
+> Task :contract:compileReleaseShaders NO-SOURCE
+> Task :contract:generateReleaseAssets UP-TO-DATE
+> Task :contract:mergeReleaseAssets UP-TO-DATE
+> Task :app:mergeGithubReleaseAssets UP-TO-DATE
+> Task :app:compressGithubReleaseAssets UP-TO-DATE
+> Task :app:extractGithubReleaseVersionControlInfo UP-TO-DATE
+> Task :contract:createFullJarRelease UP-TO-DATE
+> Task :contract:extractProguardFiles UP-TO-DATE
+> Task :contract:generateReleaseLintModel UP-TO-DATE
+> Task :contract:prepareLintJarForPublish UP-TO-DATE
+> Task :app:compileGithubReleaseArtProfile
+> Task :app:generateGithubReleaseLintVitalReportModel
+> Task :contract:checkReleaseAarMetadata UP-TO-DATE
+> Task :contract:stripReleaseDebugSymbols NO-SOURCE
+> Task :contract:copyReleaseJniLibsProjectAndLocalJars UP-TO-DATE
+> Task :contract:extractDeepLinksForAarRelease UP-TO-DATE
+> Task :contract:extractReleaseAnnotations UP-TO-DATE
+> Task :contract:mergeReleaseConsumerProguardFiles UP-TO-DATE
+> Task :contract:mergeReleaseJavaResource UP-TO-DATE
+> Task :contract:syncReleaseLibJars UP-TO-DATE
+> Task :contract:bundleReleaseLocalLintAar UP-TO-DATE
+> Task :contract:lintVitalAnalyzeRelease UP-TO-DATE
+> Task :contract:writeReleaseLintModelMetadata UP-TO-DATE
+> Task :contract:generateReleaseLintVitalModel UP-TO-DATE
+> Task :app:convertShrunkResourcesToBinaryGithubRelease
+> Task :app:optimizeGithubReleaseResources
+> Task :app:collectGithubReleaseDependencies UP-TO-DATE
+> Task :app:sdkGithubReleaseDependencyData UP-TO-DATE
+> Task :app:validateSigningGithubRelease UP-TO-DATE
+> Task :app:writeGithubReleaseAppMetadata UP-TO-DATE
+> Task :app:writeGithubReleaseSigningConfigVersions UP-TO-DATE
+> Task :app:lintVitalAnalyzeGithubRelease
+> Task :app:lintVitalReportGithubRelease
+> Task :app:lintVitalGithubRelease
+> Task :app:packageGithubRelease
+> Task :app:createGithubReleaseApkListingFileRedirect
+> Task :app:assembleGithubRelease
+
+> Task :app:injectIccoaDex
+>>> [com.miauto.app.debug_0.1.4-lowend-debug_debug.apk] 移除历史注入副本: classes5.dex
+>>> [com.miauto.app.debug_0.1.4-lowend-debug_debug.apk] 已附加 classes5.dex (7084144 B)
+>>> MiAuto APK 已注入 ICCOA SDK 并重签：E:\WorkBuddySpace\MiAuto\source\app\build\outputs\apk\github\debug\com.miauto.app.debug_0.1.4-lowend-debug_debug.apk
+>>> [com.miauto.app_0.1.5-lowend.apk] 已附加 classes3.dex (7084144 B)
+>>> MiAuto APK 已注入 ICCOA SDK 并重签：E:\WorkBuddySpace\MiAuto\source\app\build\outputs\apk\github\release\com.miauto.app_0.1.5-lowend.apk
+
+[Incubating] Problems report is available at: file:///E:/WorkBuddySpace/MiAuto/source/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.13/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 56s
+103 actionable tasks: 20 executed, 83 up-to-date

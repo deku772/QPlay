@@ -1,0 +1,459 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.13/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+WARNING: The option setting 'android.ndk.suppressMinSdkVersionError=21' is experimental.
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/build.gradle.kts:443:13: 'exec(Action<ExecSpec>): ExecResult' is deprecated. This method will be removed in Gradle 9.0. Use ExecOperations.exec(Action) or ProviderFactory.exec(Action) instead.
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/build.gradle.kts:448:48: Condition 'releaseKeyProps != null' is always 'true'
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/build.gradle.kts:471:17: 'exec(Action<ExecSpec>): ExecResult' is deprecated. This method will be removed in Gradle 9.0. Use ExecOperations.exec(Action) or ProviderFactory.exec(Action) instead.
+Detected available locales: [ar, cs, de, es, es-rES, hu, it, ja, ka, ko, nl, pl, pt-rBR, ro, ru, tr, uk, vi, zh-rCN, zh-rTW]
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preGithubReleaseBuild UP-TO-DATE
+> Task :app:configureCMakeRelWithDebInfo[arm64-v8a]-2
+> Task :app:buildCMakeRelWithDebInfo[arm64-v8a]-2
+> Task :app:configureCMakeRelWithDebInfo[armeabi-v7a]-2
+> Task :app:buildCMakeRelWithDebInfo[armeabi-v7a]-2
+> Task :app:configureCMakeRelWithDebInfo[x86]-2
+> Task :app:buildCMakeRelWithDebInfo[x86]-2
+> Task :app:configureCMakeRelWithDebInfo[x86_64]-2
+> Task :app:buildCMakeRelWithDebInfo[x86_64]-2
+> Task :app:copyRootAssets UP-TO-DATE
+> Task :app:mergeGithubReleaseJniLibFolders UP-TO-DATE
+> Task :contract:preBuild UP-TO-DATE
+> Task :contract:preReleaseBuild UP-TO-DATE
+> Task :contract:mergeReleaseJniLibFolders UP-TO-DATE
+> Task :contract:mergeReleaseNativeLibs NO-SOURCE
+> Task :contract:copyReleaseJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeGithubReleaseNativeLibs UP-TO-DATE
+> Task :app:stripGithubReleaseDebugSymbols UP-TO-DATE
+> Task :app:extractGithubReleaseNativeSymbolTables UP-TO-DATE
+> Task :app:mergeGithubReleaseNativeDebugMetadata UP-TO-DATE
+> Task :contract:checkKotlinGradlePluginConfigurationErrors
+> Task :contract:generateReleaseResValues UP-TO-DATE
+> Task :contract:generateReleaseResources UP-TO-DATE
+> Task :contract:packageReleaseResources UP-TO-DATE
+> Task :contract:processReleaseNavigationResources UP-TO-DATE
+> Task :contract:parseReleaseLocalResources UP-TO-DATE
+> Task :contract:generateReleaseRFile UP-TO-DATE
+> Task :contract:compileReleaseKotlin UP-TO-DATE
+> Task :contract:javaPreCompileRelease UP-TO-DATE
+> Task :contract:compileReleaseJavaWithJavac NO-SOURCE
+> Task :contract:mergeReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :contract:exportReleaseConsumerProguardFiles UP-TO-DATE
+> Task :app:buildKotlinToolingMetadata UP-TO-DATE
+> Task :app:checkGithubReleaseDuplicateClasses UP-TO-DATE
+> Task :app:compileGithubReleaseAidl UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:generateGithubReleaseBuildConfig
+> Task :contract:writeReleaseAarMetadata UP-TO-DATE
+> Task :app:checkGithubReleaseAarMetadata UP-TO-DATE
+> Task :app:processGithubReleaseNavigationResources
+> Task :app:compileGithubReleaseNavigationResources UP-TO-DATE
+> Task :app:generateGithubReleaseResValues UP-TO-DATE
+> Task :app:mapGithubReleaseSourceSetPaths
+> Task :app:generateGithubReleaseResources
+> Task :app:mergeGithubReleaseResources
+> Task :app:packageGithubReleaseResources
+> Task :app:createGithubReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksGithubRelease UP-TO-DATE
+> Task :contract:extractDeepLinksRelease UP-TO-DATE
+> Task :contract:processReleaseManifest UP-TO-DATE
+> Task :app:parseGithubReleaseLocalResources
+> Task :app:processGithubReleaseMainManifest
+> Task :app:processGithubReleaseManifest
+> Task :contract:bundleLibCompileToJarRelease UP-TO-DATE
+> Task :app:javaPreCompileGithubRelease UP-TO-DATE
+> Task :contract:prepareReleaseArtProfile UP-TO-DATE
+> Task :app:processGithubReleaseManifestForPackage
+> Task :app:mergeGithubReleaseArtProfile UP-TO-DATE
+> Task :contract:bundleLibRuntimeToJarRelease UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :contract:processReleaseJavaRes UP-TO-DATE
+> Task :app:mergeGithubReleaseStartupProfile UP-TO-DATE
+> Task :app:mergeGithubReleaseShaders UP-TO-DATE
+> Task :app:compileGithubReleaseShaders NO-SOURCE
+> Task :app:generateGithubReleaseAssets UP-TO-DATE
+> Task :contract:mergeReleaseShaders UP-TO-DATE
+> Task :contract:compileReleaseShaders NO-SOURCE
+> Task :contract:generateReleaseAssets UP-TO-DATE
+> Task :contract:mergeReleaseAssets UP-TO-DATE
+> Task :app:mergeGithubReleaseAssets UP-TO-DATE
+> Task :app:compressGithubReleaseAssets UP-TO-DATE
+> Task :app:extractGithubReleaseVersionControlInfo UP-TO-DATE
+> Task :contract:createFullJarRelease UP-TO-DATE
+> Task :contract:extractProguardFiles UP-TO-DATE
+> Task :contract:generateReleaseLintModel UP-TO-DATE
+> Task :contract:prepareLintJarForPublish UP-TO-DATE
+> Task :contract:checkReleaseAarMetadata UP-TO-DATE
+> Task :contract:stripReleaseDebugSymbols NO-SOURCE
+> Task :contract:copyReleaseJniLibsProjectAndLocalJars UP-TO-DATE
+> Task :contract:extractDeepLinksForAarRelease UP-TO-DATE
+> Task :contract:extractReleaseAnnotations UP-TO-DATE
+> Task :contract:mergeReleaseConsumerProguardFiles UP-TO-DATE
+> Task :contract:mergeReleaseJavaResource UP-TO-DATE
+> Task :contract:syncReleaseLibJars UP-TO-DATE
+> Task :contract:bundleReleaseLocalLintAar UP-TO-DATE
+> Task :contract:lintVitalAnalyzeRelease UP-TO-DATE
+> Task :contract:writeReleaseLintModelMetadata UP-TO-DATE
+> Task :contract:generateReleaseLintVitalModel UP-TO-DATE
+> Task :app:collectGithubReleaseDependencies UP-TO-DATE
+> Task :app:sdkGithubReleaseDependencyData UP-TO-DATE
+> Task :app:validateSigningGithubRelease UP-TO-DATE
+> Task :app:writeGithubReleaseAppMetadata UP-TO-DATE
+> Task :app:writeGithubReleaseSigningConfigVersions UP-TO-DATE
+> Task :app:preGithubDebugBuild UP-TO-DATE
+> Task :app:mergeGithubDebugNativeDebugMetadata NO-SOURCE
+> Task :app:compileGithubDebugAidl UP-TO-DATE
+> Task :app:generateGithubDebugBuildConfig
+> Task :contract:preDebugBuild UP-TO-DATE
+> Task :contract:writeDebugAarMetadata UP-TO-DATE
+> Task :app:checkGithubDebugAarMetadata UP-TO-DATE
+> Task :contract:processDebugNavigationResources UP-TO-DATE
+> Task :app:processGithubDebugNavigationResources
+> Task :app:compileGithubDebugNavigationResources UP-TO-DATE
+> Task :app:generateGithubDebugResValues UP-TO-DATE
+> Task :contract:generateDebugResValues UP-TO-DATE
+> Task :contract:generateDebugResources UP-TO-DATE
+> Task :contract:packageDebugResources UP-TO-DATE
+> Task :app:mapGithubDebugSourceSetPaths
+> Task :app:generateGithubDebugResources
+> Task :app:processGithubReleaseResources
+> Task :app:mergeGithubDebugResources
+> Task :app:kaptGenerateStubsGithubReleaseKotlin
+> Task :app:packageGithubDebugResources
+> Task :app:parseGithubDebugLocalResources
+> Task :app:createGithubDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksGithubDebug UP-TO-DATE
+> Task :contract:extractDeepLinksDebug UP-TO-DATE
+> Task :contract:processDebugManifest UP-TO-DATE
+> Task :app:processGithubDebugMainManifest
+> Task :app:processGithubDebugManifest
+> Task :app:processGithubDebugManifestForPackage
+> Task :contract:compileDebugLibraryResources UP-TO-DATE
+> Task :contract:parseDebugLocalResources UP-TO-DATE
+> Task :contract:generateDebugRFile UP-TO-DATE
+> Task :app:processGithubDebugResources
+> Task :contract:compileDebugKotlin UP-TO-DATE
+> Task :contract:javaPreCompileDebug UP-TO-DATE
+> Task :contract:compileDebugJavaWithJavac NO-SOURCE
+> Task :contract:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app:kaptGenerateStubsGithubDebugKotlin
+
+WARN: Attempt to load key 'java.correct.class.type.by.place.resolve.scope' for not yet loaded registry
+
+> Task :app:kaptGithubReleaseKotlin
+> Task :app:compileGithubReleaseKotlin
+
+WARN: Attempt to load key 'java.correct.class.type.by.place.resolve.scope' for not yet loaded registry
+
+> Task :app:kaptGithubDebugKotlin
+> Task :app:compileGithubDebugKotlin
+
+WARN: Attempt to load key 'java.correct.class.type.by.place.resolve.scope' for not yet loaded registry
+
+> Task :app:compileGithubReleaseKotlin
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt:145:22 Variable 'result' initializer is redundant
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapControl.kt:184:30 Parameter 'request' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapControl.kt:302:29 Parameter 'request' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapControl.kt:446:36 Parameter 'request' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapMessageIncoming.kt:59:24 Parameter 'header' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:74:30 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:96:30 'nextTurnDistance: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDistanceEvent>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:164:18 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:165:18 'nextTurnDistance: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDistanceEvent>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:195:32 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigationHelper.kt:91:31 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1162:33 Name shadowed: ov
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1164:47 Condition 'cv != null' is always 'true'
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1263:35 Unnecessary safe call on a non-null receiver of type View?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1264:35 Unnecessary safe call on a non-null receiver of type View?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1304:69 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1316:30 'setOnSystemUiVisibilityChangeListener(View.OnSystemUiVisibilityChangeListener!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1317:42 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:383:22 Enum argument can be null in Java, but exhaustive when contains no null branch
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:443:13 Variable 'session' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:593:86 'get(String!): Any?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1111:36 'FLAG_HANDLES_MEDIA_BUTTONS: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1112:36 'FLAG_HANDLES_TRANSPORT_CONTROLS: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1580:34 'getter for isConnected: Boolean' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1580:54 'getter for type: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1580:82 'TYPE_WIFI: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1760:63 'WIFI_MODE_FULL_HIGH_PERF: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1861:9 'stopForeground(Boolean): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1924:13 'stopForeground(Boolean): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1987:33 Unnecessary safe call on a non-null receiver of type Intent?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:2044:40 Unnecessary safe call on a non-null receiver of type Intent?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:2674:41 The corresponding parameter in the supertype 'Listener' is named 'oneShot'. This may cause problems when calling this function with named arguments.
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/protocol/MsgType.kt:44:13 Duplicate label in when
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/RemoteControlReceiver.kt:51:21 Name shadowed: debugIntent
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:6:20 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:28:71 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:34:48 'getter for isConnected: Boolean' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:47:51 'getter for connectionInfo: WifiInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt:519:39 Unnecessary safe call on a non-null receiver of type AapAudio
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NearbyManager.kt:179:114 'getter for authenticationToken: String' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NetworkDiscovery.kt:370:38 Type mismatch: inferred type is String? but String was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NetworkDiscovery.kt:389:40 Unsafe use of a nullable receiver of type String?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NetworkDiscovery.kt:391:37 Unsafe use of a nullable receiver of type String?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/SocketAccessoryConnection.kt:98:43 'getter for allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:8:20 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:275:46 'getParcelableExtra(String!): T?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:275:65 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:276:38 'getter for isConnected: Boolean' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:796:36 'getter for connectionInfo: WifiInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:1145:21 The value 'newManager' assigned to 'var mgr: WifiP2pManager? defined in com.andrerinas.openheadunit.connection.WifiDirectManager.startNativeAaQuietHost' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:1146:21 The value 'newChannel' assigned to 'var ch: WifiP2pManager.Channel? defined in com.andrerinas.openheadunit.connection.WifiDirectManager.startNativeAaQuietHost' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:1228:37 'getter for connectionInfo: WifiInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/AudioMixer.kt:365:17 Variable 'hasData' is assigned but never accessed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/AudioMixer.kt:376:25 The value 'false' assigned to 'var isPreRolling: Boolean defined in com.andrerinas.openheadunit.decoder.AudioMixer.mixLoop' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/AudioMixer.kt:387:25 The value 'true' assigned to 'var hasData: Boolean defined in com.andrerinas.openheadunit.decoder.AudioMixer.mixLoop' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/MicRecorder.kt:115:26 'stopBluetoothSco(): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/MicRecorder.kt:239:26 'startBluetoothSco(): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/VideoDecoder.kt:1421:17 Annotations on block-level expressions are being parsed differently depending on presence of a new line after them. Use new line if whole block-level expression must be annotated or wrap annotated expression in parentheses
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/VideoDecoder.kt:1421:64 'getter for inputBuffers: Array<(out) ByteBuffer!>' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/VideoDecoder.kt:2002:50 'getCodecInfoAt(Int): MediaCodecInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydCarServerTransport.kt:39:51 Type mismatch: inferred type is Class<*>? but Class<*> was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydCarServerTransport.kt:43:16 Type mismatch: inferred type is Any? but Any was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydCarServerTransport.kt:62:47 Type mismatch: inferred type is Class<*>? but Class<*> was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydNavigationMapper.kt:12:31 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydNavigationMapper.kt:21:25 'nextTurnDistance: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDistanceEvent>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/ConnectionSetupFragment.kt:180:85 'SOFT_INPUT_ADJUST_RESIZE: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/DpiSettingsFragment.kt:158:41 Unnecessary safe call on a non-null receiver of type Display
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/DpiSettingsFragment.kt:158:43 'getRealMetrics(DisplayMetrics!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/KeymapFragment.kt:154:60 'get(String!): Any?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/OnboardingActivity.kt:219:18 'fromHtml(String!): Spanned!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/QuickSettingsFragment.kt:81:17 Unnecessary safe call on a non-null receiver of type View
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt:315:29 'getParcelable(String?): T?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt:685:13 Variable 'app' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt:2511:44 'getRealMetrics(DisplayMetrics!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/settings/SettingsAdapter.kt:133:47 Parameter 'position' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/AppLog.kt:277:70 'getter for id: Long' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/AppLog.kt:290:80 'getter for id: Long' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:35:53 No cast needed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:65:46 No cast needed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:241:60 Unchecked cast: Any! to Array<String>
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:339:60 Unchecked cast: Any! to Array<String>
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:380:60 No cast needed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/HeadUnitScreenConfig.kt:79:41 'getter for defaultDisplay: Display!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/HotspotManager.kt:473:86 'WifiConfiguration' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:22:29 Parameter 'context' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:55:18 'constructor Locale(String!)' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:56:18 'constructor Locale(String!, String!)' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:57:18 'constructor Locale(String!, String!, String!)' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/NetworkAddresses.kt:33:16 'getter for allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/Settings.kt:1544:44 Elvis operator (?:) always returns the left operand of non-nullable type Settings.AppTheme
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SoftApConfigCompat.kt:145:60 'WifiConfiguration' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemOptimizer.kt:43:78 Unnecessary safe call on a non-null receiver of type Display
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:34:20 'setDecorFitsSystemWindows(Boolean): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:60:43 'SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:61:34 'SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:62:34 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:63:34 'SYSTEM_UI_FLAG_HIDE_NAVIGATION: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:66:47 'SYSTEM_UI_FLAG_IMMERSIVE_STICKY: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:69:68 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:70:47 'SYSTEM_UI_FLAG_LOW_PROFILE: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:74:43 'SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:74:84 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:76:68 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:77:47 'SYSTEM_UI_FLAG_LOW_PROFILE: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:83:70 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:88:30 'setter for systemUiVisibility: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:96:28 'setter for statusBarColor: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:98:32 'setter for navigationBarColor: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:102:62 'FLAG_TRANSLUCENT_STATUS: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:104:66 'FLAG_TRANSLUCENT_NAVIGATION: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:132:29 'getSize(Point!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:142:43 'removeGlobalOnLayoutListener(ViewTreeObserver.OnGlobalLayoutListener!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/view/DpiPreviewView.kt:149:26 'getRealMetrics(DisplayMetrics!): Unit' is deprecated. Deprecated in Java
+
+> Task :app:compileGithubReleaseJavaWithJavac
+> Task :app:expandGithubReleaseArtProfileWildcards
+> Task :app:mergeGithubReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :app:processGithubReleaseJavaRes
+> Task :app:mergeGithubReleaseJavaResource
+> Task :app:minifyGithubReleaseWithR8
+
+WARN: Attempt to load key 'java.correct.class.type.by.place.resolve.scope' for not yet loaded registry
+
+> Task :app:compileGithubDebugKotlin
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapAudio.kt:145:22 Variable 'result' initializer is redundant
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapControl.kt:184:30 Parameter 'request' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapControl.kt:302:29 Parameter 'request' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapControl.kt:446:36 Parameter 'request' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapMessageIncoming.kt:59:24 Parameter 'header' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:74:30 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:96:30 'nextTurnDistance: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDistanceEvent>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:164:18 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:165:18 'nextTurnDistance: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDistanceEvent>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigation.kt:195:32 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapNavigationHelper.kt:91:31 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1162:33 Name shadowed: ov
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1164:47 Condition 'cv != null' is always 'true'
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1263:35 Unnecessary safe call on a non-null receiver of type View?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1264:35 Unnecessary safe call on a non-null receiver of type View?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1304:69 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1316:30 'setOnSystemUiVisibilityChangeListener(View.OnSystemUiVisibilityChangeListener!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt:1317:42 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:383:22 Enum argument can be null in Java, but exhaustive when contains no null branch
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:443:13 Variable 'session' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:593:86 'get(String!): Any?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1111:36 'FLAG_HANDLES_MEDIA_BUTTONS: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1112:36 'FLAG_HANDLES_TRANSPORT_CONTROLS: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1580:34 'getter for isConnected: Boolean' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1580:54 'getter for type: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1580:82 'TYPE_WIFI: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1760:63 'WIFI_MODE_FULL_HIGH_PERF: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1861:9 'stopForeground(Boolean): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1924:13 'stopForeground(Boolean): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:1987:33 Unnecessary safe call on a non-null receiver of type Intent?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:2044:40 Unnecessary safe call on a non-null receiver of type Intent?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt:2674:41 The corresponding parameter in the supertype 'Listener' is named 'oneShot'. This may cause problems when calling this function with named arguments.
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/aap/protocol/MsgType.kt:44:13 Duplicate label in when
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/RemoteControlReceiver.kt:51:21 Name shadowed: debugIntent
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:6:20 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:28:71 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:34:48 'getter for isConnected: Boolean' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/app/WifiAutoStartReceiver.kt:47:51 'getter for connectionInfo: WifiInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/CommManager.kt:519:39 Unnecessary safe call on a non-null receiver of type AapAudio
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NearbyManager.kt:179:114 'getter for authenticationToken: String' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NetworkDiscovery.kt:370:38 Type mismatch: inferred type is String? but String was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NetworkDiscovery.kt:389:40 Unsafe use of a nullable receiver of type String?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/NetworkDiscovery.kt:391:37 Unsafe use of a nullable receiver of type String?
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/SocketAccessoryConnection.kt:98:43 'getter for allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:8:20 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:275:46 'getParcelableExtra(String!): T?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:275:65 'NetworkInfo' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:276:38 'getter for isConnected: Boolean' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:796:36 'getter for connectionInfo: WifiInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:1145:21 The value 'newManager' assigned to 'var mgr: WifiP2pManager? defined in com.andrerinas.openheadunit.connection.WifiDirectManager.startNativeAaQuietHost' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:1146:21 The value 'newChannel' assigned to 'var ch: WifiP2pManager.Channel? defined in com.andrerinas.openheadunit.connection.WifiDirectManager.startNativeAaQuietHost' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/connection/WifiDirectManager.kt:1228:37 'getter for connectionInfo: WifiInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/AudioMixer.kt:365:17 Variable 'hasData' is assigned but never accessed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/AudioMixer.kt:376:25 The value 'false' assigned to 'var isPreRolling: Boolean defined in com.andrerinas.openheadunit.decoder.AudioMixer.mixLoop' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/AudioMixer.kt:387:25 The value 'true' assigned to 'var hasData: Boolean defined in com.andrerinas.openheadunit.decoder.AudioMixer.mixLoop' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/MicRecorder.kt:115:26 'stopBluetoothSco(): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/MicRecorder.kt:239:26 'startBluetoothSco(): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/VideoDecoder.kt:1421:17 Annotations on block-level expressions are being parsed differently depending on presence of a new line after them. Use new line if whole block-level expression must be annotated or wrap annotated expression in parentheses
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/VideoDecoder.kt:1421:64 'getter for inputBuffers: Array<(out) ByteBuffer!>' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/decoder/VideoDecoder.kt:2002:50 'getCodecInfoAt(Int): MediaCodecInfo!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydCarServerTransport.kt:39:51 Type mismatch: inferred type is Class<*>? but Class<*> was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydCarServerTransport.kt:43:16 Type mismatch: inferred type is Any? but Any was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydCarServerTransport.kt:62:47 Type mismatch: inferred type is Class<*>? but Class<*> was expected
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydNavigationMapper.kt:12:31 'nextTurnDetail: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDetail>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/hud/BydNavigationMapper.kt:21:25 'nextTurnDistance: AapNavigationHelper.TimedMessage<NavigationStatus.NextTurnDistanceEvent>?' is deprecated. This message may be not send by device
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/ConnectionSetupFragment.kt:180:85 'SOFT_INPUT_ADJUST_RESIZE: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/DpiSettingsFragment.kt:158:41 Unnecessary safe call on a non-null receiver of type Display
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/DpiSettingsFragment.kt:158:43 'getRealMetrics(DisplayMetrics!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/KeymapFragment.kt:154:60 'get(String!): Any?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/OnboardingActivity.kt:219:18 'fromHtml(String!): Spanned!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/QuickSettingsFragment.kt:81:17 Unnecessary safe call on a non-null receiver of type View
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt:315:29 'getParcelable(String?): T?' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt:685:13 Variable 'app' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/SettingsFragment.kt:2511:44 'getRealMetrics(DisplayMetrics!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/main/settings/SettingsAdapter.kt:133:47 Parameter 'position' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/AppLog.kt:277:70 'getter for id: Long' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/AppLog.kt:290:80 'getter for id: Long' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:35:53 No cast needed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:65:46 No cast needed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:241:60 Unchecked cast: Any! to Array<String>
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:339:60 Unchecked cast: Any! to Array<String>
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/BluetoothHelper.kt:380:60 No cast needed
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/HeadUnitScreenConfig.kt:79:41 'getter for defaultDisplay: Display!' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/HotspotManager.kt:473:86 'WifiConfiguration' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:22:29 Parameter 'context' is never used
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:55:18 'constructor Locale(String!)' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:56:18 'constructor Locale(String!, String!)' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/LocaleHelper.kt:57:18 'constructor Locale(String!, String!, String!)' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/NetworkAddresses.kt:33:16 'getter for allNetworks: Array<(out) Network!>' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/Settings.kt:1544:44 Elvis operator (?:) always returns the left operand of non-nullable type Settings.AppTheme
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SoftApConfigCompat.kt:145:60 'WifiConfiguration' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemOptimizer.kt:43:78 Unnecessary safe call on a non-null receiver of type Display
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:34:20 'setDecorFitsSystemWindows(Boolean): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:60:43 'SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:61:34 'SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:62:34 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:63:34 'SYSTEM_UI_FLAG_HIDE_NAVIGATION: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:66:47 'SYSTEM_UI_FLAG_IMMERSIVE_STICKY: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:69:68 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:70:47 'SYSTEM_UI_FLAG_LOW_PROFILE: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:74:43 'SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:74:84 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:76:68 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:77:47 'SYSTEM_UI_FLAG_LOW_PROFILE: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:83:70 'FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:88:30 'setter for systemUiVisibility: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:96:28 'setter for statusBarColor: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:98:32 'setter for navigationBarColor: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:102:62 'FLAG_TRANSLUCENT_STATUS: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:104:66 'FLAG_TRANSLUCENT_NAVIGATION: Int' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:132:29 'getSize(Point!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/utils/SystemUI.kt:142:43 'removeGlobalOnLayoutListener(ViewTreeObserver.OnGlobalLayoutListener!): Unit' is deprecated. Deprecated in Java
+w: file:///E:/WorkBuddySpace/MiAuto/source/app/src/main/java/com/andrerinas/openheadunit/view/DpiPreviewView.kt:149:26 'getRealMetrics(DisplayMetrics!): Unit' is deprecated. Deprecated in Java
+
+> Task :app:generateGithubReleaseLintVitalReportModel
+> Task :app:compileGithubReleaseArtProfile
+> Task :app:convertShrunkResourcesToBinaryGithubRelease
+> Task :app:optimizeGithubReleaseResources
+> Task :app:javaPreCompileGithubDebug UP-TO-DATE
+> Task :app:compileGithubDebugJavaWithJavac
+> Task :app:mergeGithubDebugShaders UP-TO-DATE
+> Task :app:compileGithubDebugShaders NO-SOURCE
+> Task :app:generateGithubDebugAssets UP-TO-DATE
+> Task :contract:mergeDebugShaders UP-TO-DATE
+> Task :contract:compileDebugShaders NO-SOURCE
+> Task :contract:generateDebugAssets UP-TO-DATE
+> Task :contract:mergeDebugAssets UP-TO-DATE
+> Task :app:mergeGithubDebugAssets UP-TO-DATE
+> Task :app:compressGithubDebugAssets UP-TO-DATE
+> Task :contract:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :app:checkGithubDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarGithubDebugFileDependencies UP-TO-DATE
+> Task :app:lintVitalAnalyzeGithubRelease
+> Task :app:dexBuilderGithubDebug
+> Task :app:mergeDexGithubDebug
+> Task :app:processGithubDebugJavaRes
+> Task :contract:processDebugJavaRes UP-TO-DATE
+> Task :app:mergeGithubDebugJavaResource
+> Task :app:configureCMakeDebug[arm64-v8a]-2
+> Task :app:buildCMakeDebug[arm64-v8a]-2
+> Task :app:configureCMakeDebug[armeabi-v7a]-2
+> Task :app:buildCMakeDebug[armeabi-v7a]-2
+> Task :app:configureCMakeDebug[x86]-2
+> Task :app:buildCMakeDebug[x86]-2
+> Task :app:configureCMakeDebug[x86_64]-2
+> Task :app:buildCMakeDebug[x86_64]-2
+> Task :app:mergeGithubDebugJniLibFolders UP-TO-DATE
+> Task :contract:mergeDebugJniLibFolders UP-TO-DATE
+> Task :contract:mergeDebugNativeLibs NO-SOURCE
+> Task :contract:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeGithubDebugNativeLibs UP-TO-DATE
+> Task :app:stripGithubDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningGithubDebug UP-TO-DATE
+> Task :app:writeGithubDebugAppMetadata UP-TO-DATE
+> Task :app:writeGithubDebugSigningConfigVersions UP-TO-DATE
+> Task :app:packageGithubDebug
+> Task :app:createGithubDebugApkListingFileRedirect
+> Task :app:assembleGithubDebug
+> Task :app:lintVitalReportGithubRelease
+> Task :app:lintVitalGithubRelease
+> Task :app:packageGithubRelease
+> Task :app:createGithubReleaseApkListingFileRedirect
+> Task :app:assembleGithubRelease
+
+> Task :app:injectIccoaDex
+>>> [com.miauto.app.debug_0.1.7-lowend-debug_debug.apk] 已附加 classes5.dex (7084144 B)
+>>> MiAuto APK 已注入 ICCOA SDK 并重签：E:\WorkBuddySpace\MiAuto\source\app\build\outputs\apk\github\debug\com.miauto.app.debug_0.1.7-lowend-debug_debug.apk
+>>> [com.miauto.app_0.1.7-lowend.apk] 已附加 classes3.dex (7084144 B)
+>>> MiAuto APK 已注入 ICCOA SDK 并重签：E:\WorkBuddySpace\MiAuto\source\app\build\outputs\apk\github\release\com.miauto.app_0.1.7-lowend.apk
+
+[Incubating] Problems report is available at: file:///E:/WorkBuddySpace/MiAuto/source/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.13/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 23m 13s
+169 actionable tasks: 70 executed, 99 up-to-date

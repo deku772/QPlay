@@ -1,0 +1,75 @@
+package com.google.crypto.tink.proto;
+
+/* loaded from: E:\WorkBuddySpace\MiAuto\source\app\libs\icar-sdk.dex */
+public enum EcPointFormat implements com.google.crypto.tink.shaded.protobuf.Internal.EnumLite {
+    UNKNOWN_FORMAT(0),
+    UNCOMPRESSED(1),
+    COMPRESSED(2),
+    DO_NOT_USE_CRUNCHY_UNCOMPRESSED(3),
+    UNRECOGNIZED(-1);
+
+    public static final int COMPRESSED_VALUE = 2;
+    public static final int DO_NOT_USE_CRUNCHY_UNCOMPRESSED_VALUE = 3;
+    public static final int UNCOMPRESSED_VALUE = 1;
+    public static final int UNKNOWN_FORMAT_VALUE = 0;
+    private static final com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap<com.google.crypto.tink.proto.EcPointFormat> internalValueMap = new com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap<com.google.crypto.tink.proto.EcPointFormat>() { // from class: com.google.crypto.tink.proto.EcPointFormat.1
+        @Override // com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap
+        public com.google.crypto.tink.proto.EcPointFormat findValueByNumber(int number) {
+            return com.google.crypto.tink.proto.EcPointFormat.forNumber(number);
+        }
+    };
+    private final int value;
+
+    @Override // com.google.crypto.tink.shaded.protobuf.Internal.EnumLite
+    public final int getNumber() {
+        if (this == UNRECOGNIZED) {
+            throw new java.lang.IllegalArgumentException("Can't get the number of an unknown enum value.");
+        }
+        return this.value;
+    }
+
+    @java.lang.Deprecated
+    public static com.google.crypto.tink.proto.EcPointFormat valueOf(int value) {
+        return forNumber(value);
+    }
+
+    public static com.google.crypto.tink.proto.EcPointFormat forNumber(int value) {
+        if (value == 0) {
+            return UNKNOWN_FORMAT;
+        }
+        if (value == 1) {
+            return UNCOMPRESSED;
+        }
+        if (value == 2) {
+            return COMPRESSED;
+        }
+        if (value == 3) {
+            return DO_NOT_USE_CRUNCHY_UNCOMPRESSED;
+        }
+        return null;
+    }
+
+    public static com.google.crypto.tink.shaded.protobuf.Internal.EnumLiteMap<com.google.crypto.tink.proto.EcPointFormat> internalGetValueMap() {
+        return internalValueMap;
+    }
+
+    public static com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier internalGetVerifier() {
+        return com.google.crypto.tink.proto.EcPointFormat.EcPointFormatVerifier.INSTANCE;
+    }
+
+    private static final class EcPointFormatVerifier implements com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier {
+        static final com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier INSTANCE = new com.google.crypto.tink.proto.EcPointFormat.EcPointFormatVerifier();
+
+        private EcPointFormatVerifier() {
+        }
+
+        @Override // com.google.crypto.tink.shaded.protobuf.Internal.EnumVerifier
+        public boolean isInRange(int number) {
+            return com.google.crypto.tink.proto.EcPointFormat.forNumber(number) != null;
+        }
+    }
+
+    EcPointFormat(int value) {
+        this.value = value;
+    }
+}
