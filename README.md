@@ -10,7 +10,8 @@ MiAuto 是一款基于 Android 平台的汽车互联应用，提供车辆远程�
 - **Guava 库**：Google Core Libraries for Java，包含常用的工具类
 - **冷启动性能测试数据**：不同版本的冷启动性能测试日志和截图
 - **车机端应用工程**：`source/` 下的 ICCOA CarLink 车机端实现（投屏、反向控制、BLE 兜底广播）；
-  安装包与校验值见 `releases/MiAuto-0.1.8.apk`（同目录 `.sha256` 文件），发布说明见 `docs/releases/v0.1.8.md`
+  安装包见本仓库 Gitee Releases 附件（`MiAuto-0.1.8.apk`，仓库内不再随库存放二进制）；
+  SHA-256 校验值见 `releases/MiAuto-0.1.8.apk.sha256`，发布说明见 `docs/releases/v0.1.8.md`
 
 ## 主要组件
 

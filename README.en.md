@@ -9,7 +9,7 @@ This project is a reverse engineering research project of an Android vehicle con
 - **EasyLog Logging Framework**: Lightweight Android logging tool supporting multiple log levels and lazy-loaded printing
 - **Guava Library**: Google Core Libraries for Java, containing common utility classes
 - **Cold Start Performance Test Data**: Cold start performance test logs and screenshots across different versions
-- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the installable APK and its checksum are in `releases/MiAuto-0.1.8.apk` (`.sha256` next to it), release notes in `docs/releases/v0.1.8.md`
+- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the installable APK is published as a Gitee Release attachment (`MiAuto-0.1.8.apk`; binaries are no longer stored in the repository); its checksum is in `releases/MiAuto-0.1.8.apk.sha256`, release notes in `docs/releases/v0.1.8.md`
 
 ## Main Components
 

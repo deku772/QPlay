@@ -44,3 +44,9 @@ source/.idea/
 # ---------- 6. 临时文件 ----------
 *.pid
 .logcat.pid
+
+# ---------- 7. 发布件二进制（只留 .sha256 校验文件）----------
+# 自 0.1.8 起 APK 不再随库存放，改用 Gitee Releases 附件分发；
+# 仓库内 releases/ 只保留 MiAuto-<version>.apk.sha256。
+releases/*.apk
+releases/*.idsig
