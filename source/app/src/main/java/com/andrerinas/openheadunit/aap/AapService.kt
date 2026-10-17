@@ -914,6 +914,14 @@ class AapService : Service(), UsbReceiver.Listener {
      * AVRCP-pause that same phone, so the session starts with the projected audio stopped.
      */
     private fun requestPermanentAudioFocus() {
+        // ICCOA-only: the AA transport never runs, so this path is unreachable in practice — but a
+        // permanent AUDIOFOCUS_GAIN from our own process is the one way MiAuto could steal focus
+        // from the ICCOA SDK's music player and produce "connected, music playing, no sound".
+        // Keep the guard explicit so a future AA-related change cannot silently re-enable it.
+        if (BuildConfig.ICCOA_ONLY) {
+            AppLog.d("ICCOA-only build - never taking permanent audio focus (would mute the cast audio).")
+            return
+        }
         if (!settings.enableAudioSink) {
             AppLog.d("Audio Sink disabled - skipping permanent audio focus request.")
             return

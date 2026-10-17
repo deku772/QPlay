@@ -19,6 +19,11 @@
     <string name="da_settings">الإعدادات</string>
     <string name="da_settings_hint">الشاشة والعدّاد وHUD.</string>
     <string name="da_close">شاشة السيارة الرئيسية</string>
+    <string name="da_reconnect">اتصال</string>
+    <string name="da_resuming">جارٍ استعادة شاشة الهاتف…</string>
+    <string name="da_connect_failed">خدمة الربط ليست جاهزة بعد — أعد المحاولة بعد قليل.</string>
+    <string name="da_stopped">تم قطع الاتصال</string>
+    <string name="da_stopped_hint">لقد أنهيت الجلسة. اضغط «اتصال» عندما تريد إقران الهاتف مرة أخرى.</string>
     <string name="da_pair">إقران هاتف</string>
     <string name="da_no_paired">اقرن هاتفك بالسيارة أولاً، ثم ارجع إلى هنا عند اكتمال الاقتران.</string>
     <string name="da_bluetooth_off">شغّل Bluetooth من إعدادات السيارة لتوصيل هاتفك.</string>

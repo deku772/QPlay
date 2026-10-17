@@ -19,6 +19,11 @@
     <string name="da_settings">Настройки</string>
     <string name="da_settings_hint">Дисплей, приборная панель и HUD.</string>
     <string name="da_close">Главный экран автомобиля</string>
+    <string name="da_reconnect">Подключить</string>
+    <string name="da_resuming">Восстанавливаем экран телефона…</string>
+    <string name="da_connect_failed">Служба связи ещё не готова — повторите попытку чуть позже.</string>
+    <string name="da_stopped">Отключено</string>
+    <string name="da_stopped_hint">Вы завершили сеанс. Нажмите «Подключить», когда понадобится снова сопрячь телефон.</string>
     <string name="da_pair">Сопрячь телефон</string>
     <string name="da_no_paired">Сначала выполните сопряжение телефона с автомобилем. Затем вернитесь сюда.</string>
     <string name="da_bluetooth_off">Включите Bluetooth в настройках автомобиля для подключения телефона.</string>

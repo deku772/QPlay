@@ -10,6 +10,16 @@
         <intent>
             <action android:name="android.settings.WIFI_SETTINGS" />
         </intent>
+        <!--
+            「返回车机」要用 resolveActivity(ACTION_MAIN + CATEGORY_HOME) 判断对方是不是真的桌面
+            （见 utils/SystemHome）。targetSdk 30+ 的包可见性会过滤掉未声明的包，那个解析可能直接
+            返回 null，于是按钮静默退回 moveTaskToBack —— 也就是这条 bug 原本要修的行为。
+            这里显式声明 HOME 意图，让解析结果可信。
+        -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <package android:name="com.byd.clusterdebug" />
         <package android:name="com.byd.amapservice" />
         <package android:name="com.ts.car.someip.service" />
@@ -146,12 +156,20 @@
             MainActivity opens it once the ICCOA link reports Connected, or the user taps
             "Open projection" on the standby screen. It owns the Surface the SDK casts into.
         -->
+        <!--
+            投屏页单独一个任务（taskAffinity），这是「来回切屏不重建」的关键：
+            首页 MainActivity 是 singleTask，如果投屏页和它同任务，返回首页会把投屏页从栈上清掉，
+            再点图标就是一次「销毁 → 重建 → 重新绑定 Surface」，中间必然有一段等待关键帧的空白。
+            分成两个任务 + FLAG_ACTIVITY_REORDER_TO_FRONT（见 utils/OwnScreenStart），
+            目标页只会被提到前台，实例和 Surface 都保留。与 DiPlay 的 CarPlayHostActivity 同构。
+        -->
         <activity
             android:name=".icoca.IcocaProjectionActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboardHidden"
             android:exported="false"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
+            android:taskAffinity="com.miauto.app.projection"
             android:theme="@style/AppTheme" />
 
         <activity

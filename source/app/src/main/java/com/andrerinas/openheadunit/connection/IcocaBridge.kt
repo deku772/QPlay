@@ -1,13 +1,19 @@
 package com.andrerinas.openheadunit.connection
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.view.MotionEvent
 import android.view.Surface
+import android.view.SurfaceView
 import com.andrerinas.openheadunit.utils.AppLog
 import com.miauto.app.IccoaManager
 import com.ucar.vehiclesdk.UCarCommon
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -30,6 +36,15 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         /** Not started, or stopped by the user. */
         Idle,
 
+        /**
+         * The user (here or on the phone) ended the session on purpose: advertising is stopped and
+         * nothing reconnects on its own until the home screen's "Connect" button is pressed.
+         *
+         * Distinct from [Idle], which means "not started yet" — the standby screen shows a Connect
+         * action here, whereas Idle is the pre-first-start state.
+         */
+        Disconnected,
+
         /** BLE advertising; waiting for a phone to discover us. */
         Advertising,
 
@@ -45,8 +60,6 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         /** Pairing code to show on screen, if the SDK handed one out. */
         val pinCode: String? = null,
         val carDeviceName: String? = null,
-        /** Last raw SDK log line, kept for the diagnostics screen. */
-        val lastLog: String? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -56,6 +69,36 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
 
     /** Latest navigation snapshot from the phone (ICCOA `NotifyNavigationInfo`). */
     val navigation: StateFlow<UCarCommon.NavigationInfo?> = _navigation.asStateFlow()
+
+    /**
+     * “The phone went back to its own launcher” — i.e. the driver pressed Home (or swiped home) on
+     * the mirrored phone. The car is expected to follow it home; this is the *only* on-screen way
+     * back to the car UI, which is why the projection screen has no separate “car home” button.
+     *
+     * A hot [SharedFlow] with no replay: the interest is “this just happened”, and a stale replay
+     * would bounce the car home again the next time the mirror opens.
+     */
+    private val _carHomeRequested = MutableSharedFlow<Unit>(
+        replay = 0,
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val carHomeRequested: SharedFlow<Unit> = _carHomeRequested.asSharedFlow()
+
+    /**
+     * Fires whenever the SDK re-attaches the decoder to a surface (`onCastStarted`).
+     *
+     * Not the same as [state] becoming [Phase.Connected]: when the driver comes back to the mirror
+     * the phase is *already* Connected, so a state-based signal would never fire again. The
+     * projection screen uses this as the start of its "first frame is coming" timer — the picture
+     * lands ~1.2 s later (see `IccoaManager.onSurfaceDestroyed` for the measurement).
+     */
+    private val _castStarted = MutableSharedFlow<Unit>(
+        replay = 0,
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val castStarted: SharedFlow<Unit> = _castStarted.asSharedFlow()
 
     /** The underlying SDK facade. Public so projection / navigation code can reach raw APIs. */
     val manager = IccoaManager(context.applicationContext, this)
@@ -88,15 +131,49 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     val isStarted: Boolean get() = started
 
     /**
-     * Drops the current session but keeps the link alive and advertising, so the phone can come
-     * straight back without the user restarting the app. Backs the projection screen's disconnect
-     * affordance, which must not behave like a power-off.
+     * Drops the current session **and stays down**: the link stops advertising, so the phone cannot
+     * discover the car and cannot reconnect by itself. Backs the standby screen's "Disconnect".
+     *
+     * Staying down is the point — while the car keeps advertising, CarWith recognises it and
+     * reconnects within seconds, which makes the button look broken. Coming back requires a
+     * deliberate tap on "Connect" ([connect]).
      */
     fun disconnectSession() {
-        AppLog.i("ICCOA: disconnectSession()")
+        AppLog.i("ICCOA: disconnectSession() — stopping the link, no auto-reconnect")
         manager.disconnectSession()
-        _state.update { it.copy(phase = Phase.Advertising, pinCode = null) }
+        _state.update { it.copy(phase = Phase.Disconnected, pinCode = null) }
     }
+
+    /**
+     * Manual "Connect" from the standby screen: leaves the stopped state and starts advertising
+     * again, so the phone can find the car (or auto-connect to it) as usual.
+     *
+     * @return true when the SDK accepted the restart; false when it is not ready yet, in which case
+     *         the phase is left at [Phase.Disconnected] so the button stays visible.
+     */
+    fun connect(): Boolean {
+        AppLog.i("ICCOA: connect() — manual resume requested")
+        if (!manager.resumeLink()) {
+            AppLog.w("ICCOA: connect() refused — SDK not ready")
+            return false
+        }
+        _state.update { it.copy(phase = Phase.Advertising, pinCode = null) }
+        return true
+    }
+
+    /** True while the link is deliberately stopped by the user (standby screen shows "Connect"). */
+    val isStoppedByUser: Boolean get() = manager.isPaused
+
+    /**
+     * 车机物理按键 → 手机（ICCOA 的按键回传通道）。会话没建立时返回 false，交给调用方按老路处理。
+     *
+     * MiAuto 运行期没有 AA 传输，方向盘按键只能走 ICCOA 这条通道，故 `CommManager` 把按键投到这里。
+     */
+    fun forwardKey(keyCode: Int, isPress: Boolean): Boolean =
+        manager.sendKeyToPhone(keyCode, isPress)
+
+    /** Whether a session is actually up (used to decide where physical keys should go). */
+    val isSessionUp: Boolean get() = manager.isSessionActive
 
     /**
      * User-triggered "refresh pairing code": re-broadcasts immediately so the phone re-prompts,
@@ -113,12 +190,6 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     fun setScreenSize(width: Int, height: Int) = manager.setScreenSize(width, height)
 
     /**
-     * Hands the projection [surface] to the SDK. Idempotent: the SDK ignores a repeated call for
-     * an already-casting surface, and [IccoaManager] only starts the cast once.
-     */
-    fun setSurface(surface: Surface) = manager.setSurface(surface)
-
-    /**
      * Hands the projection [surface] to the SDK **along with its real pixel size**.
      *
      * The size is not cosmetic: `UCarAdapter.startCast(surface, w, h)` uses `w`/`h` only as the
@@ -128,6 +199,85 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      */
     fun setSurface(surface: Surface, width: Int, height: Int) =
         manager.setSurface(surface, width, height)
+
+    /**
+     * Tells the SDK the projection surface is gone (`surfaceDestroyed`). Without it the next bind
+     * is a no-op and the picture stays black with audio playing — full rationale and the state
+     * machine live in `IccoaManager.onSurfaceDestroyed()` / `CastGate`.
+     */
+    fun onSurfaceDestroyed() = manager.onSurfaceDestroyed()
+
+    /**
+     * Pauses the video decoder while the projection screen is still alive (`Activity.onPause`).
+     *
+     * Called *before* the surface is torn down so the SDK swaps its output to the internal dummy
+     * surface while the real one is still valid. Doing it any later is what pushes the codec into
+     * `hasError`, which makes `startCast()` rebuild the decoder on the way back — and a fresh
+     * decoder has to wait for a keyframe, i.e. the long black gap. See
+     * `IccoaManager.pauseCastWhileHidden()`.
+     */
+    fun pauseCasting() = manager.pauseCastWhileHidden()
+
+    /**
+     * 抓一张当前画面存为「最后一帧」，供下次回到投屏页时占位。
+     *
+     * **必须在 [pauseCasting] 之前调用**：那之后输出面已换成 SDK 的 dummy 面，拷到的未必是用户
+     * 最后看到的那帧；也不能放在 `surfaceDestroyed` 里 —— 那时 Surface 已失效，`PixelCopy` 必失败。
+     *
+     * 异步、只在切出时执行一次，不介入渲染管线；API &lt; 26 静默降级为不占位。
+     */
+    fun captureLastFrame(view: SurfaceView) = manager.captureLastFrame(view)
+
+    /**
+     * 缓存的最后一帧；没有 / 已过期 / 已释放时返回 null。
+     *
+     * **调用方不要 `recycle()`**：位图仍归 `IccoaManager` 所有，下次切出还要用，
+     * 用完让 ImageView 断掉引用即可（见投屏页的 `onStop`）。
+     */
+    fun lastFrame(): Bitmap? = manager.lastFrame()
+
+    /**
+     * 声明 UI 开始 / 结束显示 [lastFrame] 返回的那张位图（配对调用）。
+     *
+     * 登记期间缓存即使被作废也不会 `recycle()` 当前帧 —— 否则 ImageView 下一帧会去画一张
+     * 已回收的位图。结束显示（ImageView 断掉引用）后必须调 `false`，才会真正释放。
+     */
+    fun setLastFrameDisplayed(displayed: Boolean) = manager.setLastFrameDisplayed(displayed)
+
+    /**
+     * 兜底绑定该用哪个尺寸（判据见 `SurfaceBindPolicy.pickFallbackSize`）。
+     *
+     * 兜底是延时执行的，那时 Surface / View 已是终态；用 `surfaceChanged` 当时的快照去绑，
+     * 等于多换一次输出面、多等一个关键帧。
+     */
+    fun pickFallbackSurfaceSize(
+        surfaceW: Int,
+        surfaceH: Int,
+        viewW: Int,
+        viewH: Int,
+        cbW: Int,
+        cbH: Int,
+    ): IntArray = manager.pickFallbackSurfaceSize(surfaceW, surfaceH, viewW, viewH, cbW, cbH)
+
+    /**
+     * Re-binds the surface when the screen comes back but no `surfaceCreated`/`surfaceChanged`
+     * arrived — i.e. the activity was paused and its surface survived (car launcher drawn as an
+     * overlay, multi-window, …). Without this the decoder stays attached to the SDK's dummy surface
+     * forever, because those two callbacks are the only place that binds. Returns true if it rebound.
+     */
+    fun resumeCastingIfStillPaused(surface: Surface, width: Int, height: Int): Boolean =
+        manager.resumeCastingIfStillPaused(surface, width, height)
+
+    /**
+     * True when this `surfaceChanged` size should be **skipped** — either invalid, or the first bind
+     * of a surface whose orientation contradicts the negotiated canvas（旋转过渡态）.
+     *
+     * Binding both flips would re-attach the decoder twice within a second, and each re-attach costs
+     * a keyframe. Rule and its exception in `SurfaceBindPolicy`：已成功绑过一次的表面一律立刻绑，
+     * 避免竖屏车机每次尺寸变化都白等。
+     */
+    fun shouldDeferSurfaceBind(width: Int, height: Int): Boolean =
+        manager.shouldDeferSurfaceBind(width, height)
 
     /**
      * 反向控制：把车机屏幕上的触摸事件回传给手机（ICCOA UIBC 通道）。
@@ -151,21 +301,36 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     // ------------------------------------------------------------------
 
     override fun onLog(msg: String?) {
+        // Deliberately not folded into [state]: this runs for every SDK log line (several per
+        // second during a session) and [state] drives the on-screen status text — one main-thread
+        // round trip per log line, during projection, competing with the audio/video threads for
+        // CPU. The line is still written to the app log, which is where it gets read from.
         AppLog.i("ICCOA: $msg")
-        _state.update { it.copy(lastLog = msg) }
     }
 
     /**
      * SDK 的连接状态码是 `UCarConnectState.UCAR_DEVICE_*`：
      * `2` 已连接、`4` 投屏已连接、`1` 已断开、`5` 投屏已停止、`3` **连接失败**、`6/7` 手机回桌面/回前台。
      *
-     * 以前把 `3` 当成"已建立"，手机端一报连接失败，车机屏幕反而显示已连接；现在按真实语义映射。
+     * 注意 `3` 是**连接失败**而非「已建立」，按真实语义映射。
      */
     override fun onConnectionState(stateCode: Int) {
+        // 6 = UCAR_DEVICE_GO_TO_HOME：手机自己回桌面了（用户在镜像里按了手机的 Home/主屏手势，
+        // 或直接在手机上退出 CarWith 界面）。车机跟着回车机首页 —— 这就是「返回车机」的唯一入口，
+        // 所以投屏页不再需要一颗「返回车机」按钮。
+        // 7 = 手机回前台，与「返回车机」无关，忽略。
+        if (stateCode == UCAR_DEVICE_GO_TO_HOME) {
+            AppLog.i("ICCOA: 手机已回桌面（state=6）→ 车机跟随返回车机首页")
+            _carHomeRequested.tryEmit(Unit)
+            return
+        }
         val phase = when (stateCode) {
             2, 4 -> Phase.Connected
-            1, 3, 5 -> Phase.Advertising
-            else -> return // 6/7：手机回桌面 / 回前台，不改变界面阶段
+            // 1/3/5 都是「会话不在了」。是否回到「广播中」取决于车机侧是不是被要求停机：
+            // 用户手动断开 / 手机端主动断开 → Disconnected（等用户点「连接」）；
+            // 异常断连 → Advertising（IccoaManager 已经开始重播，手机马上能连回来）。
+            1, 3, 5 -> if (manager.isPaused) Phase.Disconnected else Phase.Advertising
+            else -> return // 7：手机回前台，不改变界面阶段
         }
         AppLog.i("ICCOA: connection state $stateCode -> $phase")
         updatePhase(phase)
@@ -186,6 +351,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     override fun onCastStarted() {
         AppLog.i("ICCOA: cast started")
         updatePhase(Phase.Connected)
+        _castStarted.tryEmit(Unit)
     }
 
     override fun onNavigation(info: UCarCommon.NavigationInfo?) {
@@ -208,5 +374,10 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
                 pinCode = if (phase == Phase.Pairing) current.pinCode else null,
             )
         }
+    }
+
+    private companion object {
+        /** `UCarConnectState.UCAR_DEVICE_GO_TO_HOME` —— 手机回桌面。 */
+        const val UCAR_DEVICE_GO_TO_HOME = 6
     }
 }

@@ -37,6 +37,7 @@ import com.andrerinas.openheadunit.utils.AppPermissions
 import android.content.res.Configuration
 import com.andrerinas.openheadunit.utils.Settings
 import android.os.SystemClock
+import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.SystemUI
 import com.bumptech.glide.Glide
 import kotlinx.coroutines.Dispatchers
@@ -247,6 +248,28 @@ class MainActivity : BaseActivity() {
     }
 
     /**
+     * Reopens the mirror when the app is brought back from the car's home screen mid-session.
+     *
+     * The mirror is a full-screen activity; leaving it with "Car home" sends the system home intent
+     * and keeps the ICCOA session running. Tapping the MiAuto icon afterwards has to land on the
+     * mirror again — otherwise the driver is dropped on the standby screen even though their phone
+     * is still projecting, and the only hint would be a contextual "Open projection" button.
+     *
+     * Guarded three ways: the session must actually be [IcocaBridge.Phase.Connected], the mirror
+     * must not already be in front, and this is only called for a launcher intent (see
+     * [handleLaunchIntent]) so backing out of the mirror cannot create a trap.
+     */
+    private fun reopenProjectionIfSessionLive() {
+        val bridge = App.provide(this).icocaBridge
+        if (bridge.state.value.phase != IcocaBridge.Phase.Connected) return
+        if (IcocaProjectionActivity.isForeground) return
+        AppLog.i("MainActivity: launcher tap with a live session — reopening the projection")
+        // The mirror is its own task; REORDER_TO_FRONT resumes the existing instance instead of
+        // rebuilding it, which is what keeps the picture from starting over on black.
+        OwnScreenStart.start(this, IcocaProjectionActivity.intent(this))
+    }
+
+    /**
      * Starts the ICCOA link and tells the SDK how big our display is.
      *
      * The screen size drives the stream resolution the phone negotiates, so it must be the real
@@ -292,27 +315,41 @@ class MainActivity : BaseActivity() {
     }
 
     /**
+     * Last ICCOA phase this screen saw, used to tell a **real** transition into `Connected` from a
+     * StateFlow re-emission when the collector restarts. Null = no baseline yet for this instance.
+     */
+    private var lastIcocaPhase: IcocaBridge.Phase? = null
+
+    /**
      * Opens the projection screen as soon as the phone session is up.
      *
      * The Surface the SDK casts into only exists while [IcocaProjectionActivity] is on screen, so
-     * without this the phone would negotiate a link and then have nowhere to draw. Guarded on
-     * [IcocaProjectionActivity.isForeground] so a re-emitted state can't stack a second copy.
+     * without this the phone would negotiate a link and then have nowhere to draw.
+     *
+     * **Opens on a transition, never on a re-subscription.** [IcocaBridge.state] is a StateFlow, so
+     * every time this screen comes back to the foreground the collector immediately receives the
+     * *current* value again. Treating that as "just connected" is what made the car's Back key
+     * bounce: pressing Back brought MiAuto home forward, the collector saw `Connected` and
+     * immediately re-opened the mirror, so the driver could never get out of it. A previous-phase
+     * field plus a first-emission baseline keeps the auto-open tied to the actual connect moment.
      */
     private fun observeIcocaState() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 App.provide(this@MainActivity).icocaBridge.state.collect { icocaState ->
-                    if (icocaState.phase == IcocaBridge.Phase.Connected) {
-                        // Open once per session: without the flag, coming back from the projection
-                        // screen would bounce the user straight back into it, with no way out.
-                        if (!icocaProjectionOpened && !IcocaProjectionActivity.isForeground) {
-                            AppLog.i("ICCOA: phone connected — opening projection")
-                            icocaProjectionOpened = true
-                            startActivity(IcocaProjectionActivity.intent(this@MainActivity))
-                        }
-                    } else {
-                        icocaProjectionOpened = false
+                    val phase = icocaState.phase
+                    val previous = lastIcocaPhase
+                    lastIcocaPhase = phase
+                    if (previous == null) {
+                        // First emission of this subscription: a baseline, not an event.
+                        AppLog.i("ICCOA: state baseline = $phase (no auto-open on subscribe)")
+                        return@collect
                     }
+                    if (phase != IcocaBridge.Phase.Connected) return@collect
+                    if (previous == IcocaBridge.Phase.Connected) return@collect
+                    if (IcocaProjectionActivity.isForeground) return@collect
+                    AppLog.i("ICCOA: phone connected ($previous -> $phase) — opening projection")
+                    OwnScreenStart.start(this@MainActivity, IcocaProjectionActivity.intent(this@MainActivity))
                 }
             }
         }
@@ -848,6 +885,14 @@ class MainActivity : BaseActivity() {
         val intentData = intent.data
         val intentAction = intent.action
 
+        // Tap on the app icon. If a CarWith session is still up — the usual case after leaving the
+        // mirror with "Car home", which does not end the session — go straight back to it instead
+        // of showing the standby screen. Only a launcher tap counts: pressing Back out of the
+        // mirror must not bounce the user straight back in.
+        if (intentAction == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            reopenProjectionIfSessionLive()
+        }
+
         if (intentAction == "com.andrerinas.openheadunit.ACTION_EXIT") {
             AppLog.i("MainActivity: Received exit action")
             val exitIntent = Intent(this, AapService::class.java).apply {
@@ -1064,12 +1109,5 @@ class MainActivity : BaseActivity() {
 
         const val ACTION_RECREATE_MAIN = "com.andrerinas.openheadunit.ACTION_RECREATE_MAIN"
 
-        /**
-         * True once the projection screen has been opened for the current ICCOA session. Reset
-         * whenever the ICCOA link leaves the Connected phase. Kept on the companion so it survives
-         * the activity recreation that a configuration change triggers.
-         */
-        @Volatile
-        var icocaProjectionOpened: Boolean = false
     }
 }

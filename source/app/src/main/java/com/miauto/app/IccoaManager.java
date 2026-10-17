@@ -2,14 +2,19 @@ package com.miauto.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.Surface;
+import android.view.SurfaceView;
 
 import com.share.connect.WifiOwnerConfig;
+import com.ucar.vehiclesdk.IAppSurfaceStateListener;
 import com.ucar.vehiclesdk.ICarConnectListener;
 import com.ucar.vehiclesdk.ICarInitCallback;
 import com.ucar.vehiclesdk.IPhoneDataListener;
@@ -67,10 +72,10 @@ public class IccoaManager {
     private Surface surface = null;
 
     /**
-     * 投屏 Surface 的实际像素尺寸 —— UIBC 坐标映射的除数基准（见 {@link #sendTouch}）。
-     * 0 表示尚未测量，此时退回协商用的 {@link #videoW}/{@link #videoH}。
+     * 投屏状态与 Surface 尺寸基准的唯一持有者（原 {@code castStarted}/{@code displayW}/{@code displayH}）。
+     * 抽成独立的纯状态机是为了能单测「Surface 销毁后切回必须重绑」这条不变式 —— 见 {@link CastGate}。
      */
-    private int displayW = 0, displayH = 0;
+    private final CastGate castGate = new CastGate();
 
     /** 车机 ID（6 字节）：SDK 用它的十六进制串做广播字段，兜底广播要与之一致。 */
     private byte[] carIdBytes = null;
@@ -90,8 +95,6 @@ public class IccoaManager {
     private static final int ST_CONNECT_FAILED = 3;
     private static final int ST_CAST_CONNECTED = 4;
     private static final int ST_CAST_DISCONNECTED = 5;
-    /** 断开原因码：用户主动断开。 */
-    private static final int DISCONNECT_BY_USER = 11;
 
     /** 兜底广播延后启动的时长：等 SDK 把本轮广播序列号写进 serial_num_prefs。 */
     private static final long FALLBACK_START_DELAY_MS = 800L;
@@ -115,7 +118,6 @@ public class IccoaManager {
 
     private volatile boolean sdkInitialized = false;
     private volatile boolean sdkReady = false;
-    private volatile boolean castStarted = false;
     private volatile String lastPinCode = null;
 
     /** SDK 是否已经真正调用过 {@code startAdvertise()}（用于 {@link #EARLY_FALLBACK_MS} 自救判定）。 */
@@ -147,6 +149,223 @@ public class IccoaManager {
     private volatile boolean sessionActive = false;
 
     /**
+     * 「等用户点连接」的停机状态。
+     *
+     * <p>用户手动断开（或手机端主动断开）后置位：此时**不再广播、不再自动重连**，车机安静下来，
+     * 直到 UI 上按「连接」（{@link #resumeLink()}）才恢复。理由见 {@link LinkStatePolicy}。
+     *
+     * <p>它与 {@link #sdkReady} 的区别：{@code sdkReady = false} 只出现在 {@link #stop()}（彻底停机），
+     * 而这里 SDK 仍然初始化好、只是不广播 —— 所以「连接」能立刻恢复，不必重启进程。
+     */
+    private volatile boolean paused = false;
+
+    /** 手机当前是否在放歌（ICCOA 的 MusicInfo）。只用于把 PLAY_PAUSE 翻成 PLAY 或 PAUSE。 */
+    private volatile boolean musicPlaying = false;
+
+    /**
+     * 本颗「播放/暂停族」物理键在 DOWN 时选定的 ICCOA 键值，供对应的 UP 复用。
+     *
+     * <p>{@link MediaKeyMap#NONE} = 当前没有按下中的此类键。没有这个缓存时，UP 会用被 DOWN
+     * 翻转过的 {@link #musicPlaying} 重新翻译，得到与 DOWN 相反的键 —— 一次按键下发
+     * {@code DOWN(PLAY)} + {@code UP(PAUSE)}，手机端两个都执行时观感仍是「按键没反应」。
+     */
+    private volatile int heldPlayPauseCode = MediaKeyMap.NONE;
+
+    /**
+     * 会话期间的链路保活锁（Wi-Fi 高性能 + CPU 部分唤醒）。
+     *
+     * <p>行为与「为什么必须要」全部在 {@link SessionKeepAlive}；这里只保留四个调用点：
+     * 连上取、失败 / 断开 / 停机放。
+     */
+    private final SessionKeepAlive keepAlive;
+
+    /** 按键回传被拒的告警只打一次，避免方向盘长按时刷屏。 */
+    private boolean keyWarned = false;
+
+    /**
+     * 投屏页是否已经「提前暂停」过视频（见 {@link #pauseCastWhileHidden()}）。
+     *
+     * <p>为 true 时 {@link #onSurfaceDestroyed()} 里的兜底 {@code pauseCast(false)} 会跳过 ——
+     * Surface 已经没了再去换输出面才有失败风险，能不做就不做。
+     */
+    private volatile boolean videoPaused = false;
+
+    /**
+     * 投屏「最后一帧」缓存。
+     *
+     * <p>存在的理由只有一个：{@code SurfaceView} 的 Surface 被回收后内容是<b>空白</b>的，而重挂
+     * 输出面之后解码器必须等手机侧推来下一个可解码帧才出画，这段空窗在车机上就是纯黑。
+     * 缓存留一张离开时的画面，回来先拿它占位。
+     *
+     * <p>生命周期与作废时机全部在 {@link LastFrameCache}。这里只保留四个调用点：
+     * 离开时抓（{@link #captureLastFrame}）、回来时取（{@link #lastFrame}）、
+     * 尺寸/设备变化时作废（{@link #setSurface} / {@code onConnectStateChanged}）、
+     * 会话结束时释放（{@link #stop()} / {@link #pauseLink(String)} / 断连与失败分支）。
+     *
+     * <p><b>为什么不放在 Activity 里</b>：缓存必须活过 Activity 的 {@code onPause→onStop}，
+     * 而这一页的 {@code onDestroy} 也可能先于「回来」发生（会话结束时本页会被 finish）。
+     * 挂在 SDK 生命周期上才有意义。
+     */
+    private final LastFrameCache lastFrame = new LastFrameCache(this::log);
+
+    // ==================================================================
+    // 首帧回调：只作诊断（为什么不能当判据，见下面 surfaceStateListener 的注释）
+    // ==================================================================
+
+    /**
+     * 本次绑定后是否已经收到过 SDK 的「首帧已渲染」回调，只用于日志。
+     *
+     * <p><b>不能拿它当「画面回来了」的判据</b>：这个回调由 {@code VideoPlayerV2} 的
+     * {@code mIsSurfaceAlReady} 触发，条件是「某个输出帧的 pts 超过重挂输出面时记录的阈值」，
+     * 而暂停期间积压的旧帧 pts 都很小 —— 画面已经出来了，回调仍可能迟到大几十秒。
+     * 基于它做「几秒没出画就催一次」的看门狗只会在画面正常时反复重挂输出面，反而把画面拖黑。
+     */
+    private volatile boolean frameRendered = false;
+
+    /** SDK 的「首帧已渲染」回调，仅用于诊断。 */
+    private final IAppSurfaceStateListener surfaceStateListener = new IAppSurfaceStateListener() {
+        @Override
+        public void onSurfaceReady() {
+            if (!frameRendered) {
+                frameRendered = true;
+                main.post(() -> log("✓ SDK 报告首帧已渲染（仅作诊断，不作为出画判据）"));
+            }
+        }
+    };
+
+
+    // ==================================================================
+    // 音频焦点（「连上了、手机在放歌、车机没声音」的主因，见 AudioFocusPolicy）
+    // ==================================================================
+
+    /**
+     * 音乐流（{@code STREAM_CAST_MUSIC}）<b>自己</b>最近一次焦点回调。
+     *
+     * <p>必须按类型分开记：SDK 的焦点状态键是 {@code focusGain_usage_contentType}，通知/播报
+     * 与音乐共用默认属性时会共用一个状态，于是「通知放完」会推给我们一个 {@code -5}，
+     * 而音乐其实好好的；反过来音乐被别的东西顶掉时，最后一个事件也可能来自别的类型。
+     * 拿全局最后一个事件做判断，这两种情况都会误判。
+     */
+    private volatile int musicFocus = AudioFocusPolicy.NO_EVENT;
+    private volatile long musicFocusAt = 0L;
+    /** 本轮已经补过几次「允许抢焦点」。 */
+    private volatile int audioFocusStrikes = 0;
+    private volatile long lastAudioFocusAttemptAt = 0L;
+
+    /** 音频看门狗的轮询周期。比 {@link AudioFocusPolicy#RETRY_INTERVAL_MS} 小，保证到点就能补。 */
+    private static final long AUDIO_FOCUS_POLL_MS = 2_000L;
+
+    /**
+     * 音频看门狗：会话期间每 2 秒看一次「手机在放歌但焦点是丢的」并补一次
+     * {@code allowGainAudioFocus()}。
+     *
+     * <p>为什么需要定时轮询而不是只在焦点回调里处理：焦点<b>丢</b>的那一刻手机很可能还没开始放歌
+     * （用户是先连接、再打开音乐），回调那次就被 {@code musicPlaying=false} 挡掉了，之后不会再有
+     * 新的焦点回调 —— 不轮询就永远等不到「该补」的那个时机。
+     */
+    private final Runnable audioFocusGuardRunnable = () -> {
+        if (!sessionActive) return;
+        maybeRearmAudioFocus();
+        // 会话还在就继续轮询（方法内部再取字段，避免 lambda 初始化时自引用）
+        if (!sessionActive) return;
+        if (audioFocusStrikes >= AudioFocusPolicy.MAX_STRIKES) {
+            // 额度用尽：对方就是不放焦点（通话中、车机策略），继续每 2 秒空转没有意义。
+            // 手机重新开始放歌时会重新 arm（见 onMusicInfoReceived），所以不需要常驻轮询。
+            log("音频看门狗：已用尽 " + AudioFocusPolicy.MAX_STRIKES
+                    + " 次补发额度 → 暂停轮询，等手机重新开始放歌再恢复");
+            return;
+        }
+        armAudioFocusGuard();
+    };
+
+    private void armAudioFocusGuard() {
+        main.removeCallbacks(audioFocusGuardRunnable);
+        main.postDelayed(audioFocusGuardRunnable, AUDIO_FOCUS_POLL_MS);
+    }
+
+    private void cancelAudioFocusGuard() {
+        main.removeCallbacks(audioFocusGuardRunnable);
+    }
+
+    /**
+     * 判断并补发一次 {@code allowGainAudioFocus()}。
+     *
+     * <p>这个调用把 SDK 内部那个一次性闩（{@code mEnabledAudioFocusGain}）重新打开，
+     * 于是下一帧音频到达时 SDK 会自己重新 {@code requestAudioFocus()} —— 声音就回来了。
+     * 判定与限额在 {@link AudioFocusPolicy}（可单测）。
+     */
+    private void maybeRearmAudioFocus() {
+        UCarAdapter a = adapter;
+        if (a == null) return;
+        long now = SystemClock.uptimeMillis();
+        if (!AudioFocusPolicy.shouldRearm(sessionActive, musicPlaying, musicFocus,
+                musicFocusAt == 0L ? Long.MAX_VALUE / 2 : now - musicFocusAt,
+                audioFocusStrikes, now - lastAudioFocusAttemptAt)) {
+            return;
+        }
+        audioFocusStrikes++;
+        lastAudioFocusAttemptAt = now;
+        try {
+            a.allowGainAudioFocus();
+            log("★ 音频焦点未恢复（musicFocus=" + audioFocusName(musicFocus)
+                    + "，手机仍在放歌）→ 第 " + audioFocusStrikes + "/" + AudioFocusPolicy.MAX_STRIKES
+                    + " 次补发「允许抢焦点」；SDK 会在下一帧音频重新申请");
+        } catch (Throwable t) {
+            log("✗ allowGainAudioFocus 异常: " + t);
+        }
+    }
+
+    /**
+     * 会话建立时把音频这条链路的初始状态打出来。
+     *
+     * <p>「连上了没声音」的现场证据就在这几行：音源是不是被静音、媒体音量是不是 0、
+     * {@code AudioManager} 的模式是不是还停在通话模式（那会把媒体声甩到听筒/通话通路）。
+     * 打印本身不改任何状态，出问题时一眼能定位到是链路还是车机音频策略。
+     */
+    private void logAudioDiagnostics() {
+        try {
+            AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            int vol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            boolean muted = android.os.Build.VERSION.SDK_INT >= 23
+                    && am.isStreamMute(AudioManager.STREAM_MUSIC);
+            log("音频环境：mode=" + audioModeName(am.getMode())
+                    + " 媒体音量=" + vol + "/" + max + (muted ? "（已静音）" : "")
+                    + " STREAM_MUSIC 是否在响=" + am.isMusicActive());
+            if (muted || vol == 0) {
+                log("! 车机把媒体音轨静音/音量 0 —— 这种情况下 SDK 播放正常但听不到声音，"
+                        + "请先把媒体音量调起来再判断");
+            }
+        } catch (Throwable t) {
+            log("音频环境读取失败: " + t);
+        }
+    }
+
+    private static String audioFocusName(int focus) {
+        switch (focus) {
+            case 1: return "GAIN";
+            case 0: return "PRE_REQUEST";
+            case -1: return "LOSS";
+            case -2: return "LOSS_TRANSIENT";
+            case -3: return "LOSS_TRANSIENT_CAN_DUCK";
+            case -4: return "REQUEST_FAILED";
+            case -5: return "ABANDONED";
+            default: return AudioFocusPolicy.NO_EVENT == focus ? "无事件" : ("未知(" + focus + ")");
+        }
+    }
+
+    private static String audioModeName(int mode) {
+        switch (mode) {
+            case AudioManager.MODE_NORMAL: return "MODE_NORMAL";
+            case AudioManager.MODE_RINGTONE: return "MODE_RINGTONE";
+            case AudioManager.MODE_IN_CALL: return "MODE_IN_CALL";
+            case AudioManager.MODE_IN_COMMUNICATION: return "MODE_IN_COMMUNICATION";
+            default: return "MODE_" + mode;
+        }
+    }
+
+    /**
      * 会话结束后的重新广播。
      *
      * <p>车机端必须一直可被发现：手机断开后若不再广播，用户就得手动重启 App 才能重连。
@@ -172,12 +391,16 @@ public class IccoaManager {
      * 已经关掉，车机只能靠重播把它重新叫出来，否则用户点开 CarWith 也发现不了车机。
      *
      * <p>避让规则：手机正在连接或已连上（{@link #sessionActive}）、或画面已经投出去
-     * （{@code castStarted}）时一律跳过，绝不打断进行中的会话。新码下发时计时会重置，
+     * （{@link CastGate#isStarted()}）时一律跳过，绝不打断进行中的会话。新码下发时计时会重置，
      * 保证用户拿到完整的 30 秒去输入。
      */
     private final Runnable autoRefreshRunnable = () -> {
         if (!sdkReady || adapter == null) return;
-        if (sessionActive || castStarted || negotiating) {
+        if (paused) {
+            log("自动刷新：已停机（等用户点「连接」），跳过本轮");
+            return;
+        }
+        if (sessionActive || castGate.isStarted() || negotiating) {
             log("自动刷新：会话进行中，跳过本轮");
             scheduleAutoRefresh();
             return;
@@ -207,7 +430,11 @@ public class IccoaManager {
      * 确实一直没有结果，就重新广播一次，让用户能重来。
      */
     private final Runnable rescueRunnable = () -> {
-        if (sessionActive || castStarted) {
+        if (paused) {
+            log("协商自救：已停机，跳过");
+            return;
+        }
+        if (sessionActive || castGate.isStarted()) {
             log("协商自救：已连上，跳过");
             return;
         }
@@ -231,23 +458,19 @@ public class IccoaManager {
     public IccoaManager(Context ctx, Listener listener) {
         this.appCtx = ctx.getApplicationContext();
         this.listener = listener;
+        this.keepAlive = new SessionKeepAlive(this.appCtx, this::log);
         this.fallback = new FallbackBleAdvertiser(this.appCtx, this::log);
     }
 
     public void setScreenSize(int w, int h) {
+        // 协商分辨率变了（换了手机、改了 DPI、车机换了屏）→ 旧画面的像素不再是同一块画布，
+        // 尺寸判定看的是 Surface 尺寸，抓不住这种情况，这里补一道。
+        boolean changed = (w != videoW || h != videoH);
         screenW = w; screenH = h; videoW = w; videoH = h;
+        if (changed) lastFrame.invalidate("协商分辨率变化（" + w + "x" + h + "）");
     }
 
     public String getLastPinCode() { return lastPinCode; }
-
-    /**
-     * Surface 就绪 / 变化（Activity 的 surfaceChanged 回调里调用）。
-     *
-     * <p>不带尺寸的旧签名保留：拿不到 View 尺寸时退回协商值（触摸映射可能与画面略有偏差）。
-     */
-    public void setSurface(Surface s) {
-        setSurface(s, 0, 0);
-    }
 
     /**
      * Surface 就绪 / 变化，并带上 **Surface 的实际像素尺寸**。
@@ -260,21 +483,201 @@ public class IccoaManager {
      */
     public void setSurface(Surface s, int viewW, int viewH) {
         this.surface = s;
+        videoPaused = false;    // 新 Surface 到位，恢复正常出帧（起播在 tryStartCast 里）
         castRetry = 0;          // 新 Surface 到位，重试预算重置
-
-        if (viewW > 0 && viewH > 0 && (viewW != displayW || viewH != displayH)) {
-            boolean wasCasting = castStarted;
+        // 分辨率 / 横竖屏变了：旧的占位图会被拉伸错位，宁可不显示也不能显示错的。
+        lastFrame.dropIfSizeChanged(viewW, viewH);
+        boolean wasCasting = castGate.isStarted();
+        if (castGate.onSurface(viewW, viewH)) {
             log("投屏 Surface 尺寸 = " + viewW + "x" + viewH
                     + "（协商值 " + videoW + "x" + videoH + "）→ 触摸坐标按 Surface 实际尺寸映射");
-            displayW = viewW;
-            displayH = viewH;
             if (wasCasting) {
                 // 旋转/尺寸变化把 Surface 从 SDK 脚下换掉了：重新绑定，否则画面与触摸都会错位。
                 log("尺寸变化，重新绑定投屏 Surface");
-                castStarted = false;
             }
         }
         tryStartCast();
+    }
+
+    /**
+     * 投屏页<b>即将不可见</b>（Activity {@code onPause}，此时 Surface 仍然有效）→ 提前暂停视频。
+     *
+     * <p><b>为什么不能只等 {@code surfaceDestroyed}</b>：那条路上 Surface 已经被系统回收，
+     * {@code CastManager.pauseCast()} 内部要把解码器的输出面换成 SDK 自己的 dummy 面，
+     * 而解码器此刻仍挂在一个已失效的 Surface 上 —— 换面失败就会把播放器置成 {@code hasError}。
+     * 之后回到投屏页，{@code CastManager.startCast()} 见 {@code hasError} 就 {@code release()} + 重建
+     * 解码器，新解码器必须等 SPS/PPS + 关键帧，而队列里全是旧数据 —— 这就是「偶尔回来黑屏很久」。
+     *
+     * <p>提前到 {@code onPause} 就能走「只换输出面、不重建解码器」的快路径
+     * （SDK 日志为 {@code init, mHasConfigured is true, reset output surface}，不会出现
+     * {@code configureDecoder}）；首帧时间取决于手机下一次出帧。
+     *
+     * <p>只暂停视频：音频走独立 RTP 通道，{@code pauseCast(false)} 不经过它，也不会向手机发
+     * {@code gotoBackground}（那是 {@code pauseCast()} 默认参数 {@code true} 的行为）。
+     */
+    public void pauseCastWhileHidden() {
+        UCarAdapter a = adapter;
+        if (a == null || videoPaused) return;
+        if (!castGate.isStarted()) {
+            // 还没绑上 Surface，没有解码器可暂停；等 setSurface 再走起播流程。
+            return;
+        }
+        try {
+            a.pauseCast(false);
+            videoPaused = true;
+            log("投屏页离开（onPause，Surface 仍有效）→ 提前 pauseCast(false)："
+                    + "只换输出面、不重建解码器，回来时不用等关键帧");
+        } catch (Throwable t) {
+            log("提前 pauseCast(false) 异常（不影响后续重建路径）: " + t);
+        }
+    }
+
+    /**
+     * 投屏 Surface 已被系统销毁（投屏页 `surfaceDestroyed`）。
+     *
+     * <p><b>不通知会黑屏</b>：用户回车机主页时 SurfaceView 的 Surface 被释放，但
+     * {@link #setSurface} 只在 <b>尺寸变化</b> 时才重置投屏标志。切回来时 View 尺寸没变 →
+     * {@link #tryStartCast()} 被「已在投屏」直接 return，新 Surface 从没交给 SDK，
+     * SDK 仍在往那个已释放的 Surface 上画 → <b>黑屏</b>。音频走独立 RTP 通道、不经过
+     * Surface，所以声音照常（即「黑屏有声，需断开重连」）。
+     *
+     * <p><b>正常路径下视频已经在 {@link #pauseCastWhileHidden()} 里停过了</b>，这里只是兜底：
+     * 配置变化、被系统直接销毁等没有经过 {@code onPause} 的情形。已经暂停过就<b>不再</b>碰
+     * 解码器 —— Surface 已经没了，能不做换面就不做（换面失败即 {@code hasError} → 重建 → 等关键帧）。
+     */
+    /**
+     * 这次 {@code surfaceChanged} 的尺寸该不该先等一等（旋转过渡态 / 无效尺寸）。
+     *
+     * <p>从车机桌面点图标回来时，SurfaceView 可能先按竖尺寸回调一次 {@code surfaceChanged}，
+     * 随后才切成终态尺寸。两次都绑就是短时间内换两次输出面，每次换面都要等一个新的关键帧。
+     *
+     * <p>判据与「已绑过一次」的例外条件都在 {@link SurfaceBindPolicy}（可单测）。
+     */
+    public boolean shouldDeferSurfaceBind(int w, int h) {
+        return SurfaceBindPolicy.decide(w, h, castGate.isStarted(), videoW, videoH)
+                == SurfaceBindPolicy.Bind.DEFER_FOR_SETTLE;
+    }
+
+    public void onSurfaceDestroyed() {
+        surface = null;
+        castRetry = 0;
+        // ★ 先记账再 reset：本次销毁之前 SDK 到底还挂没挂在我们的 Surface 上。
+        //   没挂过就不换面（对已失效的 Surface 做 setOutputSurface → hasError →
+        //   下次 startCast 重建解码器 → 等 SPS/PPS + 关键帧）。
+        boolean wasAttached = castGate.isStarted();
+        if (wasAttached) {
+            log("投屏 Surface 被系统销毁 → 重置投屏状态，切回后重新绑定新 Surface");
+        }
+        castGate.reset();
+        UCarAdapter a = adapter;
+        if (a != null && !videoPaused && wasAttached) {
+            // 只有「onPause 那条路没走过」（配置变化 / 被系统直接销毁）才需要兜底换面。
+            try { a.pauseCast(false); } catch (Throwable t) { log("pauseCast(false) 异常: " + t); }
+        } else if (a != null) {
+            log("视频已暂停，或本轮从未成功绑定过 Surface → 本次不再换面"
+                    + "（避免对已失效的 Surface 做 setOutputSurface → hasError → 重建解码器）");
+        }
+        videoPaused = false;
+    }
+
+    /**
+     * 回到投屏页时，如果视频仍停在「已暂停」态，主动重绑一次。
+     *
+     * <p><b>补的是一个确定性漏洞</b>：{@link #pauseCastWhileHidden()} 在 {@code onPause} 里就暂停了，
+     * 但「暂停」并不保证随后一定有 {@code surfaceDestroyed} —— 车机桌面若以半透明/浮层方式盖住
+     * 投屏页、或系统只是把界面挡到后台却没回收 Surface，SurfaceView 就不会重新
+     * {@code surfaceCreated / surfaceChanged}。那两条回调是<b>唯一</b>会调用 {@link #setSurface}
+     * 的地方，于是回到前台时没有任何人重绑，解码器还挂在 dummy 面上 —— 画面永远黑，直到某个
+     * 无关事件碰巧改了 Surface 尺寸（用户感知就是「黑 20 秒到 1 分钟」）。
+     *
+     * <p>{@code videoPaused} 在这里正好是最准的判据：{@link #onSurfaceDestroyed()} 会把它清掉，
+     * 所以「它还是 true」就意味着 Surface 活了下来、且没人重绑。
+     *
+     * @return true 表示这次真的重绑了
+     */
+    public boolean resumeCastingIfStillPaused(Surface s, int viewW, int viewH) {
+        if (!videoPaused) return false;
+        if (s == null || !s.isValid()) return false;   // Surface 不在了就交给 surfaceChanged 那条路
+        log("回到投屏页：Surface 未被销毁（没有 surfaceCreated/Changed）→ "
+                + "主动重新绑定，别让画面停在暂停态");
+        // 必须先把投屏标志清掉：{@link #setSurface} 只在尺寸变化时才重置它，而这里尺寸根本没变，
+        // 不清就会让 tryStartCast() 以「已在投屏」为由直接返回，等于什么都没做。
+        castGate.reset();
+        castRetry = 0;
+        setSurface(s, viewW, viewH);
+        return true;
+    }
+
+    // ==================================================================
+    // 最后一帧缓存（切出时留一张画面，切回来先占位，别让司机对着纯黑等手机出帧）
+    // ==================================================================
+
+    /**
+     * 在投屏页<b>即将不可见、Surface 仍然有效</b>的时刻抓一张当前画面存起来。
+     *
+     * <p><b>必须早于 {@link #pauseCastWhileHidden()}</b>：那之后解码器的输出面已被换成 SDK 的
+     * dummy 面，SurfaceView 这一层不会再有新内容，拷到的未必是用户最后看到的那帧。
+     *
+     * <p>异步执行（{@code PixelCopy} 拷的是 SurfaceFlinger 里那张图层，不占渲染管线），
+     * 只在切出时跑一次 —— 对推流帧率与延迟没有影响。API &lt; 26 直接降级为不占位。
+     */
+    public void captureLastFrame(SurfaceView view) {
+        if (view == null) return;
+        if (!LastFrameGrabber.supported()) return;   // 低版本不占位，静默降级
+        LastFrameGrabber.capture(view, main, new LastFrameGrabber.Callback() {
+            @Override
+            public void onCaptured(Bitmap bmp, int surfaceW, int surfaceH) {
+                // PixelCopy 是异步的：等回调落地时会话可能已经结束（手机断开 / 用户点了断开）。
+                // 那之后再存进去，就等于给「下一次连接」预留了一张上一次会话的过期画面。
+                if (!sessionActive) {
+                    log("最后一帧抓取完成时会话已结束 → 丢弃，不作占位");
+                    try { bmp.recycle(); } catch (Throwable ignored) { }
+                    return;
+                }
+                // 用「当前」的手机 ID 记账：切设备时 {@link #lastFrame} 才能认出这张是谁的。
+                lastFrame.store(bmp, lastDeviceId, surfaceW, surfaceH);
+                log("最后一帧已缓存（" + surfaceW + "x" + surfaceH + " → 位图 "
+                        + bmp.getWidth() + "x" + bmp.getHeight() + "），回来时用作占位");
+            }
+
+            @Override
+            public void onFailed(int result) {
+                log("最后一帧抓取失败（result=" + result + "）→ 回来时不显示占位，按原样等首帧");
+            }
+        });
+    }
+
+    /**
+     * 取缓存的最后一帧给 UI 显示；没有 / 过期 / 已回收则返回 null。
+     *
+     * <p><b>调用方不要 {@code recycle()} 它</b>：位图仍归 {@link #lastFrame} 所有，下次切出还要用。
+     * 用完让 ImageView 断掉引用即可（见投屏页的 {@code onStop}）。
+     */
+    public Bitmap lastFrame() {
+        return lastFrame.peek();
+    }
+
+    /**
+     * UI 声明自己开始 / 结束显示 {@link #lastFrame()} 返回的那张位图。
+     *
+     * <p>必须配对调用，否则本类不敢回收当前帧（最多滞留一张位图，约 4.6 MB）。登记期间
+     * 会话结束 / 尺寸变化只会把位图从缓存里摘掉，真正的 {@code recycle()} 推迟到 {@code false}
+     * 之后 —— 直接回收会让 ImageView 下一帧去画一张已回收的位图而崩。
+     */
+    public void setLastFrameDisplayed(boolean displayed) {
+        lastFrame.setDisplayed(displayed);
+    }
+
+    /**
+     * 兜底绑定该用哪个尺寸 —— 判据与优先级在 {@link SurfaceBindPolicy#pickFallbackSize}。
+     *
+     * <p>抽到这里而不是让 Activity 各写一遍：兜底是延时执行的，那时 Surface / View 已是终态，
+     * 用回调当时那个快照去绑等于多换一次输出面、多等一个关键帧。
+     */
+    public int[] pickFallbackSurfaceSize(int surfaceW, int surfaceH, int viewW, int viewH,
+                                         int cbW, int cbH) {
+        return SurfaceBindPolicy.pickFallbackSize(
+                surfaceW, surfaceH, viewW, viewH, cbW, cbH, videoW, videoH);
     }
 
     // ==================================================================
@@ -349,8 +752,103 @@ public class IccoaManager {
         touchWarned = false;
     }
 
-    /** 投屏是否已在跑 —— 触摸回传只有此时才有意义。 */
-    public boolean isCasting() { return castStarted; }
+    // ==================================================================
+    // 反向控制：车机方向盘/物理按键 → 手机（ICCOA 的 UIBC 按键通道）
+    // ==================================================================
+
+    /**
+     * 把车机的物理按键回传给手机（上一曲/下一曲/播放暂停/返回/方向键）。
+     *
+     * <p>MiAuto 运行期只有 ICCOA，没有 Android Auto 传输，所以方向盘按键必须走这条通道：
+     * {@code UCarAdapter#sendKeyEvent} → {@code ControlManager#sendKeyEventToPhone()}
+     * （走数据通道，不是 UIBC 触摸那条 JSON 通道）。
+     *
+     * <p>键码翻译在 {@link MediaKeyMap}（纯 JVM 可单测）。SDK 不可控的键（音量、快进…）返回 false，
+     * 由调用方决定怎么处理。
+     *
+     * @return true 表示已交给 SDK（不代表手机端已执行）
+     */
+    public boolean sendKeyToPhone(int androidKeyCode, boolean down) {
+        UCarAdapter a = adapter;
+        if (a == null || !sessionActive) return false;
+        // 按下/抬起成对解析：PLAY_PAUSE 族的目标键值取决于「按下那一刻」是否在放歌，UP 必须复用
+        // DOWN 选定的键值，否则一次按键会下发 DOWN(PLAY) + UP(PAUSE) 两个相反的动作，
+        // 手机端两个都消费时观感仍是「按键没反应」。（见 MediaKeyMap.resolve）
+        MediaKeyMap.KeyStroke stroke =
+                MediaKeyMap.resolve(androidKeyCode, down, musicPlaying, heldPlayPauseCode);
+        heldPlayPauseCode = stroke.nextHeldCode;
+        int sdkCode = stroke.sdkCode;
+        if (sdkCode == MediaKeyMap.NONE) {
+            if (!keyWarned) {
+                keyWarned = true;
+                log("! 按键 " + androidKeyCode + " 不在 ICCOA 可控键表内，忽略（音量等由车机自己处理）");
+            }
+            return false;
+        }
+        UCarCommon.KeyCodeType code = UCarCommon.KeyCodeType.fromInt(sdkCode);
+        if (code == UCarCommon.KeyCodeType.KEY_CODE_UNDEFINED) {
+            log("! 按键 " + androidKeyCode + " 映射到 SDK 键值 " + sdkCode + " 但 SDK 不认识，忽略");
+            return false;
+        }
+        // 按下瞬间把「预期播放状态」翻转过来，否则长按/连点会连发两次同一个动作（观感也是「没反应」）。
+        // 注意只翻状态、不重算本次键值：本次键值已在上面固定。
+        if (down && MediaKeyMap.isPlayPauseFamily(androidKeyCode)) {
+            if (sdkCode == UCarCommon.KeyCodeType.KEY_CODE_MEDIA_PLAY.getValue()) musicPlaying = true;
+            else if (sdkCode == UCarCommon.KeyCodeType.KEY_CODE_MEDIA_PAUSE.getValue()) musicPlaying = false;
+        }
+        boolean ok;
+        try {
+            ok = a.sendKeyEvent(
+                    down ? UCarCommon.KeyEventActionType.KEY_EVENT_ACTION_DOWN
+                         : UCarCommon.KeyEventActionType.KEY_EVENT_ACTION_UP,
+                    code, 0);
+        } catch (Throwable t) {
+            log("按键回传异常（key=" + androidKeyCode + "）: " + t);
+            return false;
+        }
+        if (!ok && !keyWarned) {
+            keyWarned = true;
+            log("✗ 按键回传被 SDK 拒绝（key=" + androidKeyCode + "）—— 多半是数据通道还没就绪");
+        } else if (ok) {
+            log("✓ 按键回传 → 手机 key=" + androidKeyCode + " → " + code + " down=" + down);
+        }
+        return ok;
+    }
+
+    /** 新会话开始时清零按键告警（并丢掉上一会话可能残留的按下缓存）。 */
+    private void resetKeyStats() {
+        keyWarned = false;
+        heldPlayPauseCode = MediaKeyMap.NONE;
+    }
+
+    // ==================================================================
+    // 会话保活：见 SessionKeepAlive（两把锁已搬到独立类）
+    // ==================================================================
+
+    /**
+     * 会话结束时清理音频侧状态：停看门狗 + 把焦点还给系统。
+     *
+     * <p>不还焦点会有两个后果：一是车机自己的收音机/导航一直以为「有个媒体应用占着焦点」，
+     * 二是 SDK 内部的焦点状态残留（{@code mHasFocus} / 一次性闩），下次连接时更容易落到
+     * 「有数据但没有焦点」这个静音分支上。
+     */
+    private void releaseAudio() {
+        cancelAudioFocusGuard();
+        musicPlaying = false;
+        audioFocusStrikes = 0;
+        musicFocus = AudioFocusPolicy.NO_EVENT;
+        musicFocusAt = 0L;
+        lastAudioFocusAttemptAt = 0L;
+        UCarAdapter a = adapter;
+        if (a != null) {
+            try {
+                a.abandonAudioFocus();
+                log("音频焦点已归还（abandonAudioFocus）");
+            } catch (Throwable t) {
+                log("! abandonAudioFocus 异常（继续）: " + t);
+            }
+        }
+    }
 
     // ==================================================================
     // 主入口
@@ -364,6 +862,10 @@ public class IccoaManager {
                 + " ABI=" + java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS)
                 + " 机型=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
         logNativeLibCheck();
+        log("加固：会话期间持 Wi-Fi 低延迟锁 + CPU 唤醒锁；手动断开后停机、不自动重连；"
+                + "异常断连立刻重播；方向盘媒体键经 UIBC 回传手机");
+        // 只有用户主动恢复才会走到这里（Activity 在应用启动时调用一次），所以一并清掉停机态。
+        paused = false;
         if (sdkInitialized && adapter != null) {
             log("重启：SDK 已初始化，仅重新广播");
             reAdvertise();
@@ -506,12 +1008,14 @@ public class IccoaManager {
         main.removeCallbacks(earlyFallbackRunnable);
         fallback.stop();   // 兜底广播同样「停-启」，否则广播帧不变手机不会重新弹窗
         sdkReady = true;
-        castStarted = false;
+        paused = false;      // 只要能重播，就说明用户/看门狗要求这条链路活着
+        castGate.reset();
         castRetry = 0;
         lastPinCode = null;
         negotiating = false;
         lastPhase = 0;
         resetTouchStats();
+        resetKeyStats();
         cancelRescue();
         doAdvertise();
     }
@@ -549,32 +1053,91 @@ public class IccoaManager {
         cancelAutoRefresh();
         cancelRescue();
         sessionActive = false;
-        castStarted = false;
+        castGate.reset();
         negotiating = false;
         sdkReady = false;
         lastPinCode = null;
+        paused = false;
+        releaseAudio();
+        keepAlive.release();
+        lastFrame.invalidate("链路彻底停止（stop）");
         resetTouchStats();
+        resetKeyStats();
         // 保留 sdkInitialized —— init() 进程一次性，重启只走 reAdvertise()。
     }
 
     /**
-     * 仅断开当前会话（用户主动点「断开」），保持广播 —— 手机可立即重新连接。
+     * 用户主动断开（投屏页的「断开连接」）：拆会话 + **停机**，不再自动重连。
      *
-     * <p>与 {@link #stop()} 的区别：{@code stop()} 会停掉广播（相当于彻底关机位），
-     * 本方法只拆会话，车机仍可被发现。
+     * <p><b>为什么不是「只拆会话、继续广播」</b>（旧行为）：车机一继续广播，手机端 CarWith 就会把
+     * 这台熟悉的 MiAutoCar 自动连回来 —— 用户按了「断开」，几秒后投屏画面又顶上来，等于按钮没生效。
+     * 现在把 SDK 广播、兜底广播、配对码看门狗、协商自救计时器全部停掉，并关掉 USB 自动发现，
+     * 车机安静下来；要重连必须由人在主页按「连接」（{@link #resumeLink()}）。
+     *
+     * <p>与 {@link #stop()} 的区别：{@code stop()} 是彻底停机（连 SDK 初始化标志都保留、监听器注销），
+     * 本方法只「暂停广播」，SDK 仍初始化可用，所以恢复是即时的、不需要重启进程。
      */
     public void disconnectSession() {
-        log("=== 断开当前会话（保持广播）===");
+        pauseLink("用户手动断开");
+    }
+
+    /**
+     * 进入「等用户点连接」的停机状态：停广播、断会话、放锁、清空计时器。
+     *
+     * @param reason 写进日志的原因（用户手动断开 / 手机端主动断开）
+     */
+    private void pauseLink(String reason) {
+        paused = true;
+        log("=== 停机：" + reason + " → 停止广播，不再自动重连 ===");
+        main.removeCallbacks(fallbackStartRunnable);
+        main.removeCallbacks(earlyFallbackRunnable);
+        main.removeCallbacks(reAdvertiseRunnable);
+        cancelAutoRefresh();
+        cancelRescue();
+        fallback.stop();
         if (adapter != null) {
             try { adapter.pauseCast(); } catch (Throwable t) { log("pauseCast 异常: " + t); }
             try { adapter.disconnect(); } catch (Throwable t) { log("disconnect 异常: " + t); }
+            try { adapter.stopAdvertise(); } catch (Throwable t) { log("stopAdvertise 异常: " + t); }
+            // 有线通道同样要停：插着数据线的手机在 AOA 通道上照样能自己连回来。
+            try { adapter.enableUsbDeviceDetection(false); } catch (Throwable t) { log("关 USB 发现异常: " + t); }
         }
         sessionActive = false;
-        castStarted = false;
+        castGate.reset();
+        castRetry = 0;
+        videoPaused = false;
+        negotiating = false;
         lastPinCode = null;
-        scheduleReAdvertise();
-        scheduleAutoRefresh();
+        releaseAudio();
+        keepAlive.release();
+        // 会话没了，画面也属于那次会话 —— 留着会让下次连接的第一帧之前闪出一台别的手机的画面。
+        lastFrame.invalidate("会话结束（停机）");
+        log("已停机 —— 车机不再广播；手机端也不会自动连回。需要时在主页点「连接」恢复。");
     }
+
+    /**
+     * 手动恢复（主页「连接」按钮）：退出停机状态并重新广播。
+     *
+     * @return true 表示已重新广播；false 表示 SDK 还没就绪（此时不改状态，让 UI 继续显示「已断开」）
+     */
+    public boolean resumeLink() {
+        if (paused) log("=== 手动连接：恢复广播 ===");
+        if (!sdkReady || adapter == null) {
+            log("✗ 恢复失败：SDK 尚未就绪（onInitSuccess 还没回来？）");
+            return false;
+        }
+        paused = false;
+        enableUsbTransport();   // 停机时关掉的 USB 自动发现，一并恢复
+        reAdvertise();
+        scheduleAutoRefresh();
+        return true;
+    }
+
+    /** 是否处于「等用户点连接」的停机状态（UI 据此显示「已断开 + 连接按钮」）。 */
+    public boolean isPaused() { return paused; }
+
+    /** 会话是否已建立（连接或投屏任一成立）。按键回传据此决定走不走 ICCOA 通道。 */
+    public boolean isSessionActive() { return sessionActive; }
 
     // ==================================================================
     // 广播 / 投屏
@@ -600,6 +1163,13 @@ public class IccoaManager {
     private final Runnable fallbackStartRunnable = this::startFallback;
 
     private void startFallback() {
+        // 会话一旦建立就必须停止广播：SDK 在建链完成时会自己 stopAdvertise()，我们这条并行广播
+        // 若继续发，手机端会把「已连接的车机」重新当成可连接设备扫描，甚至反复重置配对会话。
+        // 这里再挡一道：延后 800ms 的启动任务可能在连接成功之后才跑（见 FALLBACK_START_DELAY_MS）。
+        if (sessionActive) {
+            log("会话已建立，兜底广播不再启动");
+            return;
+        }
         fallback.start(carIdBytes);
     }
 
@@ -628,7 +1198,7 @@ public class IccoaManager {
      * 这里的十秒预算只用于「Surface 已设但尚未 valid」的短暂窗口。
      */
     private void tryStartCast() {
-        if (!sdkReady || castStarted || adapter == null) return;
+        if (!sdkReady || castGate.isStarted() || adapter == null) return;
         Surface s = surface;
         if (s == null || !s.isValid()) {
             if (castRetry < CAST_RETRY_MAX) {
@@ -639,13 +1209,22 @@ public class IccoaManager {
         }
         castRetry = 0;
         // UIBC 坐标的除数基准：优先用 Surface 实际尺寸（见 setSurface 的说明）。
-        int dw = displayW > 0 ? displayW : videoW;
-        int dh = displayH > 0 ? displayH : videoH;
-        boolean ok = adapter.startCast(s, dw, dh);
-        castStarted = ok;
-        log((ok ? "✓ " : "✗ ") + "startCast(" + dw + "x" + dh + ") = " + ok
-                + (ok ? "（触摸映射基准 " + dw + "x" + dh + "）" : ""));
+        int measuredW = castGate.width(), measuredH = castGate.height();
+        int dw = measuredW > 0 ? measuredW : videoW;
+        int dh = measuredH > 0 ? measuredH : videoH;
+        // 4 参重载带上 IAppSurfaceStateListener：SDK 会在「重挂输出面后的第一个 buffer
+        // 真的被渲染」时回调 onSurfaceReady。该回调可能迟到（见 surfaceStateListener 的注释），
+        // 所以只用来打日志，不用它做任何动作判断。
+        boolean ok = adapter.startCast(s, dw, dh, surfaceStateListener);
+        castGate.markStarted(ok);
+        // 注意 ok 的语义：UCarAdapter.startCast 返回的是「任务已投递到它自己的 worker 线程」，
+        // 真正的结果（CastManager.startCast && sendGotoForeground）只会在 SDK 日志里以
+        // 「start cast failed.」出现。所以这里不能把 ok 当成「投屏已开始」——
+        // 是否真的出画，只看后面的 onSurfaceReady（首帧看门狗）。
+        log((ok ? "✓ " : "✗ ") + "startCast(" + dw + "x" + dh + ") 已投递 = " + ok
+                + (ok ? "（触摸映射基准 " + dw + "x" + dh + "，等首帧回调确认出画）" : ""));
         if (ok) {
+            frameRendered = false;
             main.post(listener::onCastStarted);
         }
     }
@@ -678,6 +1257,8 @@ public class IccoaManager {
         @Override
         public void onConnectStateChanged(String deviceID, int state, int param) {
             lastDeviceId = deviceID;
+            // 换了手机：上一台手机的最后画面绝不能给这一台当占位图。
+            lastFrame.dropIfDeviceChanged(deviceID);
             log("onConnectStateChanged state=" + stateName(state) + " param=" + param + peerInfo());
             switch (state) {
                 case ST_CONNECTED:
@@ -687,6 +1268,35 @@ public class IccoaManager {
                     negotiating = false;
                     cancelRescue();
                     main.removeCallbacks(reAdvertiseRunnable);
+                    // ★ 会话期间必须保住 Wi-Fi 与 CPU，否则音频会被省电策略打断（见 SessionKeepAlive）。
+                    keepAlive.acquire();
+                    // ★ 每次会话建立都把音频焦点的「一次性闩」重新打开。
+                    //   SDK 只在「新建播放器」时打开它；重连时播放器已经存在（走的是 createPlayer 的
+                    //   另一条分支），闩一旦在上次会话里用掉就不会再打开，于是手机推来的每一帧音频都被
+                    //   「no focus, drop data」丢掉 —— 表现为「连上了、手机在放歌、车机没声音」。
+                    //   allowGainAudioFocus() 是 SDK 自己的公开入口，幂等，重复调用只会让下一次音频帧
+                    //   重新申请一次焦点。
+                    audioFocusStrikes = 0;
+                    // 上个会话的焦点事件不再作数：本会话里 SDK 会因为上面的 allowGainAudioFocus
+                    // 自己重新申请一次，届时（成功 1 / 被拒 -4）会有新的回调。
+                    musicFocus = AudioFocusPolicy.NO_EVENT;
+                    musicFocusAt = 0L;
+                    try {
+                        adapter.allowGainAudioFocus();
+                        log("音频焦点：已允许 SDK 重新抢占（allowGainAudioFocus），"
+                                + "防止重连后闩已用掉导致静音");
+                    } catch (Throwable t) {
+                        log("! allowGainAudioFocus 异常（继续）: " + t);
+                    }
+                    armAudioFocusGuard();
+                    logAudioDiagnostics();
+                    // ★ SDK 在建链完成时会自己 stopAdvertise()，我们的兜底广播必须同步停 ——
+                    //   会话期间还在广播，手机端会把车机当成「可连接的陌生设备」反复重扫，
+                    //   廉价蓝牙/Wi-Fi 共用前端时还会互相抢时隙（掉线、卡顿的来源之一）。
+                    if (fallback.isRunning()) {
+                        log("会话已建立 → 停止兜底广播（SDK 侧此时也已停止广播）");
+                        fallback.stop();
+                    }
                     break;
 
                 case ST_CONNECT_FAILED:
@@ -694,10 +1304,17 @@ public class IccoaManager {
                     log("✗✗ 连接失败：错误码 " + param + "（" + errorName(param) + "）"
                             + "；中止于阶段 " + lastPhaseName() + "；稍后自动重播供手机重试");
                     sessionActive = false;
-                    castStarted = false;
+                    castGate.reset();
                     negotiating = false;
                     lastPinCode = null;
                     cancelRescue();
+                    releaseAudio();
+                    keepAlive.release();
+                    lastFrame.invalidate("连接失败（会话未建立）");
+                    if (paused) {
+                        log("（已停机，不再重播）");
+                        break;
+                    }
                     scheduleReAdvertise();
                     scheduleAutoRefresh();
                     final int code = param;
@@ -706,14 +1323,37 @@ public class IccoaManager {
 
                 case ST_DISCONNECTED:
                 case ST_CAST_DISCONNECTED:
-                    // 会话结束（含手机自己退出投屏）。清掉过期配对码并延时重播：手机端 CarWith
-                    // 会重新发现车机、触发一次全新配对（新的 onPinCode）。
+                    // 会话结束。分两种，判定在 LinkStatePolicy（可单测）：
+                    //   · 人要求的断开（车机手动 / 手机端主动）→ 停机，绝不自动连回去；
+                    //   · 异常断连（链路抖动、Wi-Fi 掉组、心跳超时…）→ 立刻重播，让手机自动连回来。
+                    //
+                    // ★ 为什么 5（CAST_DISCONNECTED）也在这里彻底收尾、并且可以安全地放掉保活锁：
+                    //   反编译源里 `UCarAdapter.onWfdSinkStopped()` 的实现是
+                    //   `if (isConnected()) mConnectProxy.disconnect(); notifyConnectStateChanged(id, 5, -1);`
+                    //   —— 即「投屏停止」由 SDK 自己顺手把链路拆掉，随后 `notifyDisconnected()` 还会补一个
+                    //   state=1。所以 5 之后链路不会残留：先放锁再重播不会打断一条还活着的链路，
+                    //   而紧接着的 state=1 会把 scheduleReAdvertise 重新计时（removeCallbacks + post），
+                    //   最终只有一次重播。
+                    //   （若将来 SDK 改成「5 只停投屏、链路保留」，这里就必须按 state 分开处理。）
                     sessionActive = false;
-                    castStarted = false;
+                    castGate.reset();
                     negotiating = false;
                     lastPinCode = null;
                     cancelRescue();
-                    if (param == DISCONNECT_BY_USER) log("（断开原因：用户主动断开）");
+                    releaseAudio();
+                    keepAlive.release();
+                    // 会话结束 = 那台手机的画面到此为止；留着会在下次连接的第一帧之前闪出旧画面。
+                    lastFrame.invalidate("会话断开");
+                    if (LinkStatePolicy.onDisconnected(param, paused) == LinkStatePolicy.Action.STAY_STOPPED) {
+                        if (!paused) {
+                            log("（断开原因：手机端用户主动断开 param=" + param + "）");
+                            pauseLink("手机端主动断开");
+                        } else {
+                            log("（已停机，忽略本次断开回调）");
+                        }
+                        break;
+                    }
+                    log("★ 异常断连（param=" + param + "）→ 自动重连：立即重新广播");
                     scheduleReAdvertise();
                     scheduleAutoRefresh();
                     break;
@@ -775,11 +1415,43 @@ public class IccoaManager {
             listener.onNavigation(info);
         }
 
-        @Override public void onMusicInfoReceived(String phoneId, UCarCommon.MusicInfo info) { }
+        @Override public void onMusicInfoReceived(String phoneId, UCarCommon.MusicInfo info) {
+            // 两个用途：
+            //  1. 把「播放/暂停」这一颗按键翻成 PLAY 或 PAUSE（见 MediaKeyMap）；
+            //  2. 音频看门狗拿它当「现在应该有声音」的唯一信号（见 AudioFocusPolicy）。
+            if (info != null) {
+                boolean playing = info.isPlaying();
+                boolean wasPlaying = musicPlaying;
+                if (!playing) audioFocusStrikes = 0;   // 停了就重新给满额度
+                if (playing != wasPlaying) {
+                    log("音乐状态：" + (playing ? "播放中" : "已停止/暂停")
+                            + (playing ? "（若此时没声音，看门狗会补发焦点申请）" : ""));
+                }
+                musicPlaying = playing;
+                // 额度用尽后看门狗会停摆（避免空转），这里在「重新开始放歌」时把它叫醒。
+                if (playing && !wasPlaying) armAudioFocusGuard();
+            }
+        }
         @Override public void onCallInfoReceived(String phoneId, UCarCommon.CallInfo info) { }
         @Override public void onPhoneStateInfoReceived(String phoneId, UCarCommon.PhoneStateInfo info) { }
         @Override public void onPOIReceived(String phoneId, UCarCommon.POIAddress poi) { }
-        @Override public void onAudioFocusChanged(UCarCommon.AudioType type, int focus) { }
+        @Override
+        public void onAudioFocusChanged(UCarCommon.AudioType type, int focus) {
+            // SDK 的焦点状态机走这里。它自己只会「申请一次」，失败或永久丢失之后不再重试
+            // （一次性闩，见 AudioFocusPolicy），所以必须由我们把事件记下来、在合适的时候补。
+            boolean isMusic = type != null
+                    && type.getValue() == UCarCommon.AudioType.STREAM_CAST_MUSIC.getValue();
+            if (isMusic) {
+                musicFocus = focus;
+                musicFocusAt = SystemClock.uptimeMillis();
+                audioFocusStrikes = AudioFocusPolicy.strikesAfterFocusEvent(audioFocusStrikes, focus);
+            }
+            log("音频焦点 type=" + type + " focus=" + focus + "（" + audioFocusName(focus) + "）"
+                    + (isMusic ? " ← 音乐流" : ""));
+            if (isMusic && AudioFocusPolicy.isNotHolding(focus)) {
+                log("（音乐流当前没有焦点：系统不会再回调；手机若仍在放歌，看门狗会补发 allowGainAudioFocus）");
+            }
+        }
 
         @Override
         @SuppressWarnings("rawtypes")
@@ -811,7 +1483,7 @@ public class IccoaManager {
         int densityDpi = dm.densityDpi;
         int dpi = clamp(320, 120, 640);
         int realDpi = clamp(densityDpi, 120, 640);
-        int fps = clamp(60, 15, 60);
+        int fps = castFps();
         int sw = Math.max(1, screenW), sh = Math.max(1, screenH);
         int vw = Math.max(1, videoW), vh = Math.max(1, videoH);
 
@@ -857,6 +1529,38 @@ public class IccoaManager {
     /** 建链方式偏好的存储位置（键 {@code transport}，取值 p2p / ap / both）。 */
     private static final String PREF_FILE = "mi_auto_lowend";
     private static final String PREF_TRANSPORT = "transport";
+    /** 投屏帧率偏好（键 {@code cast_fps}，取值 15..60）。 */
+    private static final String PREF_CAST_FPS = "cast_fps";
+
+    /**
+     * 投屏帧率：默认 **30**，可写偏好覆盖（15..60）。
+     *
+     * <p><b>为什么从 60 降到 30</b>：这条链路里音频和视频共用同一块 Wi-Fi 带宽和同一个 SoC，
+     * 60fps 的 H.264 解码在低端车机上会把 CPU 吃到接近满载 —— 解码、合成、音频播放三个线程争
+     * 同样的核，音频线程一旦错过 AudioTrack 的写入窗口就是一次可听的断续；同时 60fps 的码率也
+     * 更容易在 P2P 链路上打出瞬时拥塞，反过来拖累音频 RTP 包（表现为「卡顿 + 偶发掉线」）。
+     * 30fps 对车机 UI（导航、列表、音乐）完全够用，换来的是稳定的 CPU 余量与带宽余量。
+     *
+     * <p>确实需要 60 的车机（性能好）可以用 adb 改回来，无需重编译：
+     * <pre>
+     * adb shell run-as com.miauto.app sh -c 'mkdir -p /data/data/com.miauto.app/shared_prefs'
+     * printf '%s' '&lt;map&gt;&lt;int name="cast_fps" value="60" /&gt;&lt;/map&gt;' \
+     *   | adb shell run-as com.miauto.app sh -c 'cat &gt; /data/data/com.miauto.app/shared_prefs/mi_auto_lowend.xml'
+     * adb shell am force-stop com.miauto.app
+     * </pre>
+     */
+    private int castFps() {
+        int fps = 30;
+        try {
+            fps = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_FPS, 30);
+        } catch (Throwable t) {
+            log("! 读 cast_fps 失败，按 30 处理: " + t);
+        }
+        fps = clamp(fps, 15, 60);
+        // 30 是刻意选择，不是默认值漏改 —— 日志里写清楚，排查时不会被误当成 bug。
+        log("投屏帧率 = " + fps + "fps" + (fps == 30 ? "（低端车机默认值，减少音频线程饥饿与带宽拥塞）" : "（偏好覆盖）"));
+        return fps;
+    }
 
     /**
      * 建链方式：{@code p2p}（默认）/ {@code ap} / {@code both}。

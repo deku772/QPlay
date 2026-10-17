@@ -19,6 +19,11 @@
     <string name="da_settings">Ajustes</string>
     <string name="da_settings_hint">Pantalla, cuadro y HUD.</string>
     <string name="da_close">Inicio del coche</string>
+    <string name="da_reconnect">Conectar</string>
+    <string name="da_resuming">Restaurando la pantalla del teléfono…</string>
+    <string name="da_connect_failed">El servicio de enlace aún no está listo; inténtalo de nuevo en un momento.</string>
+    <string name="da_stopped">Desconectado</string>
+    <string name="da_stopped_hint">Has finalizado la sesión. Pulsa Conectar cuando quieras emparejar el teléfono de nuevo.</string>
     <string name="da_pair">Emparejar un teléfono</string>
     <string name="da_no_paired">Primero empareja tu teléfono con el coche. Vuelve aquí cuando termine el emparejamiento.</string>
     <string name="da_bluetooth_off">Activa Bluetooth en los ajustes del coche para conectar el teléfono.</string>

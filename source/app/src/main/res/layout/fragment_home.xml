@@ -170,6 +170,23 @@
 
                     <!-- Contextual only: appears when a phone is already connected, so leaving the
                          projection screen does not strand the user on a screen with no way back. -->
+                    <!-- Manual resume: only visible in the "stopped by the user" state. The link is
+                         not advertising then, so the phone cannot find the car at all — without
+                         this button the only way back would be restarting the app. -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/connect_button"
+                        android:layout_width="match_parent"
+                        android:layout_height="68dp"
+                        android:layout_marginTop="14dp"
+                        android:gravity="center"
+                        android:text="@string/da_reconnect"
+                        android:textAllCaps="false"
+                        android:textColor="@color/da_background"
+                        android:textSize="18sp"
+                        android:visibility="gone"
+                        app:backgroundTint="@color/da_accent"
+                        app:cornerRadius="20dp" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/wifi_button"
                         android:layout_width="match_parent"
@@ -185,6 +202,7 @@
                         app:cornerRadius="20dp" />
 
                     <TextView
+                        android:id="@+id/hint_text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
@@ -236,6 +254,24 @@
                     android:text="@string/da_settings_hint"
                     android:textColor="@color/da_muted"
                     android:textSize="14sp" />
+                <!-- 断开当前会话，并让车机停机（不再广播、不自动重连）。
+                     放在设置下方：投屏页本身不再有任何按钮（压在镜像上的按钮会误触到手机），
+                     断开动作统一收到这里。仅在会话已连接时显示，见 HomeFragment.render()。 -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/disconnect_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="68dp"
+                    android:layout_marginTop="18dp"
+                    android:gravity="center"
+                    android:text="@string/shortcut_disconnect_title"
+                    android:textAllCaps="false"
+                    android:textColor="@color/da_text"
+                    android:textSize="18sp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/da_surface"
+                    app:cornerRadius="20dp" />
+
+
             </LinearLayout>
         </LinearLayout>
 

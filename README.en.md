@@ -9,6 +9,7 @@ This project is a reverse engineering research project of an Android vehicle con
 - **EasyLog Logging Framework**: Lightweight Android logging tool supporting multiple log levels and lazy-loaded printing
 - **Guava Library**: Google Core Libraries for Java, containing common utility classes
 - **Cold Start Performance Test Data**: Cold start performance test logs and screenshots across different versions
+- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the installable APK and its checksum are in `releases/MiAuto-0.1.8.apk` (`.sha256` next to it), release notes in `docs/releases/v0.1.8.md`
 
 ## Main Components
 
@@ -60,6 +61,18 @@ The project integrates core functionalities of the Google Guava library:
   - LoadingCache: Cache supporting automatic loading
   - CacheStats: Cache statistics
 
+### Projection Frame Cache (added in 0.1.8)
+
+Located in `source/app/src/main/java/com/miauto/app/`, removes the black gap when leaving the projection
+screen and coming back:
+
+- **LastFrameGrabber**: captures the current frame with `PixelCopy` when leaving the projection screen
+  (Android 8.0 / API 26 and above; older versions simply skip the placeholder)
+- **LastFrameCache**: holds that frame and shows it as a placeholder on return; released immediately when
+  the session ends, the projecting phone changes, or the resolution/orientation changes
+- **SurfaceBindPolicy**: decides whether a `surfaceChanged` size is a rotation transition, so only the
+  final size is bound and the decoder output surface is not swapped twice
+
 ## Performance Test Data
 
 The project contains relevant files for cold start performance testing:
@@ -89,6 +102,9 @@ The project contains relevant files for cold start performance testing:
   - Google Guava (Core Utility Library)
   - AndroidX (Android Extension Library)
   - AppCompat (Android Compatibility Library)
+- **Connectivity Protocol**: ICCOA CarLink (Xiaomi CarWith / OPPO Car+ / vivo Jovi InCar)
+- **Build Environment**: Gradle 8.13 + JDK 21, project directory `source/`; artifacts in
+  `source/app/build/outputs/apk/github/{release,debug}/`
 
 ## Version History
 
@@ -98,6 +114,7 @@ The project contains relevant files for cold start performance testing:
 | 0.1.5 | Optimized Version |
 | 0.1.6 | Beta Test Version |
 | 0.1.7 | Official Release Version |
+| 0.1.8 | Black-screen fix on screen switch and "last frame" placeholder, steering-wheel key passback, audio focus guard (`versionCode 16`, current version) |
 
 ## Usage Instructions
 

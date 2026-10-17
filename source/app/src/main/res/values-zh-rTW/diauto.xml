@@ -19,6 +19,11 @@
     <string name="da_settings">設定</string>
     <string name="da_settings_hint">顯示、儀表與 HUD。</string>
     <string name="da_close">車輛主畫面</string>
+    <string name="da_reconnect">連接</string>
+    <string name="da_resuming">正在恢復投屏畫面…</string>
+    <string name="da_connect_failed">車機連線服務尚未就緒，請稍後再試。</string>
+    <string name="da_stopped">已中斷</string>
+    <string name="da_stopped_hint">你已主動中斷。需要時點上方「連接」重新配對手機。</string>
     <string name="da_pair">配對手機</string>
     <string name="da_no_paired">請先將手機與車輛配對，完成後返回此處。</string>
     <string name="da_bluetooth_off">請在車輛設定中開啟藍牙以連線手機。</string>

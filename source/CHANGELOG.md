@@ -1,3 +1,14 @@
+# MiAuto 0.1.8 — 2026-10-17
+
+- Coming back to the projection screen no longer shows a black gap: the last frame is kept while the surface is re-attached, and the live picture fades in over it. What is left of the gap depends on when the phone next encodes a frame and cannot be removed from the car side.
+- Steering-wheel media keys reach the phone again (previous / next track, play-pause), and a single press no longer sends two opposite actions.
+- Disconnecting stays disconnected: the car stops advertising, so the phone cannot slip back in on its own. Links dropped by the network still reconnect automatically.
+- Fixed "connected, the phone is playing, but the car is silent": audio focus is taken as soon as the session starts and is tracked per audio type.
+- Low-end head units: a fallback legacy BLE advertiser, Wi-Fi Direct / local hotspot and USB pairing, and diagnostic report export that works down to Android 9.
+- During projection the car holds a Wi-Fi low-latency lock and a partial CPU wake lock; the frame rate defaults to 30 fps on low-end head units.
+
+Other head units and sustained performance are not guaranteed.
+
 # MiAuto 0.1.1 — 2026-10-13
 
 - Wording only; behaviour is identical to 0.1.0. ICCOA CarLink is a standard jointly initiated by Xiaomi, OPPO and vivo, so the home screen, the About and Support screens, the legal notice and the documentation now name Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar together instead of Xiaomi alone.

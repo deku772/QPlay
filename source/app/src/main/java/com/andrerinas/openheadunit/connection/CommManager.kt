@@ -5,6 +5,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import com.andrerinas.openheadunit.aap.AapSslContext
 import com.andrerinas.openheadunit.aap.AapTransport
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.aap.KeyDebouncePolicy
 import com.andrerinas.openheadunit.aap.MediaKeyRoutingPolicy
 import com.andrerinas.openheadunit.aap.PlaybackFocusPolicy
@@ -584,10 +585,17 @@ class CommManager(
      * @param source   where this delivery came from, for the log. One press reaching several
      *                 sources is the normal case on these head units, and naming them is what makes
      *                 a user's log readable.
+     * @return true when the event was actually handed to a transport. Callers that own the screen
+     *         (the projection activity) use this to decide whether to consume the key or let the
+     *         framework have it — Back must still close the mirror when no session exists.
      */
-    fun sendKey(keyCode: Int, isPress: Boolean, downTime: Long? = null, source: String = "unknown") {
-        if (_connectionState.value !is ConnectionState.TransportStarted) {
-            return
+    fun sendKey(keyCode: Int, isPress: Boolean, downTime: Long? = null, source: String = "unknown"): Boolean {
+        // MiAuto runs ICCOA only: an AA transport never exists, so gating on `TransportStarted`
+        // alone would drop every steering-wheel press. Ask either transport here; the send below
+        // picks whichever one is actually up.
+        val icocaUp = runCatching { App.provide(context).icocaBridge.isSessionUp }.getOrDefault(false)
+        if (!icocaUp && _connectionState.value !is ConnectionState.TransportStarted) {
+            return false
         }
 
         // 1. Remapping (Physical -> Logical)
@@ -601,7 +609,7 @@ class CommManager(
         // Sending them directly to AA would result in KEYCODE_UNKNOWN.
         if (keyCode >= 1000 && logicalCode == keyCode) {
             AppLog.v("CommManager: Ignoring unmapped proprietary key $keyCode")
-            return
+            return false
         }
 
         // [FIX] BMW/Rotary Enter remapping: Most AA apps expect DPAD_CENTER (23) for selection,
@@ -620,7 +628,7 @@ class CommManager(
             if (!MediaKeyRoutingPolicy.shouldForward(routing, true, btMediaLinkForKeys())) {
                 AppLog.v("CommManager: Not sending media key $logicalCode to Android Auto " +
                         "(routing=$routing, src=$source)")
-                return
+                return false
             }
         }
 
@@ -637,16 +645,37 @@ class CommManager(
 
         if (!decision.forward) {
             AppLog.v("CommManager: Dropping key $logicalCode (isPress=$isPress, src=$source) - ${decision.dropReason}")
-            return
+            return false
         }
 
         if (decision.releaseFirst) {
             AppLog.i("CommManager: Key $logicalCode was still held from an earlier press with no release - releasing it first")
-            _transport?.send(logicalCode, false)
+            sendToPeer(logicalCode, false, icocaUp)
         }
 
-        AppLog.i("CommManager: TX Key -> AA=$logicalCode (isPress=$isPress) src=$source")
+        AppLog.i("CommManager: TX Key -> ${if (icocaUp) "ICCOA" else "AA"}=$logicalCode (isPress=$isPress) src=$source")
+        return sendToPeer(logicalCode, isPress, icocaUp)
+    }
+
+    /**
+     * Hands one key event to whichever transport is actually up.
+     *
+     * ICCOA wins when a CarWith session exists: it is the only link MiAuto can have at runtime, and
+     * its key channel (`UCarAdapter.sendKeyEvent`) is what makes the steering wheel drive the
+     * phone's player. The AA transport is kept for the (unused, but still compiled) parity path.
+     */
+    private fun sendToPeer(logicalCode: Int, isPress: Boolean, icocaUp: Boolean): Boolean {
+        if (icocaUp) {
+            val sent = runCatching {
+                App.provide(context).icocaBridge.forwardKey(logicalCode, isPress)
+            }.getOrDefault(false)
+            if (!sent) {
+                AppLog.v("CommManager: ICCOA key channel refused key $logicalCode (isPress=$isPress)")
+            }
+            return sent
+        }
         _transport?.send(logicalCode, isPress)
+        return _transport != null
     }
 
     /**

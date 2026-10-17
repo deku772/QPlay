@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -16,6 +17,9 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.connection.IcocaBridge
 import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
+import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.OwnScreenStart
+import com.andrerinas.openheadunit.utils.SystemHome
 import kotlinx.coroutines.launch
 
 /**
@@ -41,11 +45,29 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
-        // Going back to the car does not tear down a connection or disable reconnect.
+        // Going back to the car does not tear down a connection or disable reconnect. It must
+        // actually reach the car's own launcher though — moveTaskToBack() only revealed whatever
+        // happened to be behind us (often this very app, when a service started it at boot).
         view.findViewById<View>(R.id.exit_button).setOnClickListener {
-            requireActivity().moveTaskToBack(true)
+            SystemHome.go(requireContext())
         }
         view.findViewById<View>(R.id.wifi_button).setOnClickListener { openProjection() }
+        // Disconnect lives here rather than on the mirror: the projection page is a full-screen
+        // phone image with no room for a control that cannot be mis-hit (an overlay button there
+        // swallowed its own taps and leaked the rest to the phone). Ends the session *and* stops
+        // the link — no auto-reconnect — so the card flips to "Disconnected" + "Connect".
+        view.findViewById<View>(R.id.disconnect_button)?.setOnClickListener {
+            AppLog.i("Home: disconnect tapped — ending the session")
+            app.icocaBridge.disconnectSession()
+        }
+        // Manual "Connect": the link is deliberately stopped after a user-initiated disconnect
+        // (no advertising at all, so the phone cannot come back by itself). This is the only way
+        // to bring it back — hence a first-class button rather than a settings item.
+        view.findViewById<View>(R.id.connect_button)?.setOnClickListener {
+            if (!app.icocaBridge.connect()) {
+                Toast.makeText(requireContext(), R.string.da_connect_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
         // Manual "refresh pairing code". The link already re-broadcasts itself every 30 seconds,
         // but a car has no keyboard and a phone whose dialog was dismissed will not come back on
         // its own — this gives the driver an immediate retry without waiting out the cycle.
@@ -80,6 +102,7 @@ class HomeFragment : Fragment() {
             IcocaBridge.Phase.Idle,
             IcocaBridge.Phase.Advertising -> getString(R.string.da_ready)
 
+            IcocaBridge.Phase.Disconnected -> getString(R.string.da_stopped)
             IcocaBridge.Phase.Pairing -> getString(R.string.da_connecting)
             IcocaBridge.Phase.Connected -> getString(R.string.da_connected)
         }
@@ -102,16 +125,31 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.wifi_button)?.visibility =
             if (connected) View.VISIBLE else View.GONE
 
+        // Disconnecting only makes sense while there is a session to end.
+        view.findViewById<View>(R.id.disconnect_button)?.visibility =
+            if (connected) View.VISIBLE else View.GONE
+
+        // Stopped by the user: the car is no longer advertising, so "Connect" is the only way back.
+        val stopped = state.phase == IcocaBridge.Phase.Disconnected
+        view.findViewById<View>(R.id.connect_button)?.visibility =
+            if (stopped) View.VISIBLE else View.GONE
+
         // Refresh is pointless once a session is up, so it is the mirror image of "Open projection".
+        // While stopped there is nothing to refresh either — advertising is off entirely.
         view.findViewById<View>(R.id.refresh_pin_button)?.visibility =
-            if (connected) View.GONE else View.VISIBLE
+            if (connected || stopped) View.GONE else View.VISIBLE
+
+        // The instructions under the card change with the state: while stopped, telling the driver
+        // to "open CarWith and tap this car" would be actively wrong — the car is not advertising.
+        view.findViewById<TextView>(R.id.hint_text)?.setText(
+            if (stopped) R.string.da_stopped_hint else R.string.da_hint
+        )
     }
 
     private fun openProjection() {
-        // Mark as opened so MainActivity's auto-open observer doesn't immediately re-launch the
-        // projection the moment this fragment's host resumes.
-        MainActivity.icocaProjectionOpened = true
-        startActivity(IcocaProjectionActivity.intent(requireContext()))
+        // REORDER_TO_FRONT: the mirror lives in its own task, so this either re-creates it (first
+        // time) or just brings the existing instance forward — surface and decoder stay as they are.
+        OwnScreenStart.start(requireActivity(), IcocaProjectionActivity.intent(requireContext()))
     }
 
     companion object {

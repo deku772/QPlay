@@ -9,6 +9,8 @@ MiAuto 是一款基于 Android 平台的汽车互联应用，提供车辆远程�
 - **EasyLog 日志框架**：轻量级 Android 日志工具，支持多种日志级别和懒加载打印
 - **Guava 库**：Google Core Libraries for Java，包含常用的工具类
 - **冷启动性能测试数据**：不同版本的冷启动性能测试日志和截图
+- **车机端应用工程**：`source/` 下的 ICCOA CarLink 车机端实现（投屏、反向控制、BLE 兜底广播）；
+  安装包与校验值见 `releases/MiAuto-0.1.8.apk`（同目录 `.sha256` 文件），发布说明见 `docs/releases/v0.1.8.md`
 
 ## 主要组件
 
@@ -60,6 +62,14 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
   - LoadingCache：支持自动加载的缓存
   - CacheStats：缓存统计
 
+### 投屏画面缓存（0.1.8 新增）
+
+位于 `source/app/src/main/java/com/miauto/app/`，用于消除「切出投屏页再回来」期间的黑屏：
+
+- **LastFrameGrabber**：切出投屏页时用 `PixelCopy` 拷下当前画面（Android 8.0 / API 26 起；更低版本自动不占位）
+- **LastFrameCache**：缓存该帧，回来时先作占位图显示；会话结束、切换投屏设备、分辨率或横竖屏变化时立即释放
+- **SurfaceBindPolicy**：判定某次 `surfaceChanged` 的尺寸是否为旋转过渡态，只绑定终态那一次，避免重复换输出面
+
 ## 性能测试数据
 
 项目中包含了冷启动性能测试的相关文件：
@@ -89,6 +99,8 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
   - Google Guava (核心工具库)
   - AndroidX (Android 扩展库)
   - AppCompat (Android 兼容库)
+- **互联协议**：ICCOA CarLink（小米 CarWith / OPPO Car+ 车联 / vivo Jovi InCar）
+- **构建环境**：Gradle 8.13 + JDK 21，工程目录 `source/`；产物在 `source/app/build/outputs/apk/github/{release,debug}/`
 
 ## 版本历史
 
@@ -98,6 +110,7 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 | 0.1.5 | 优化版本 |
 | 0.1.6 | Beta 测试版本 |
 | 0.1.7 | 正式发布版本 |
+| 0.1.8 | 切页黑屏处置与「最后一帧保持」、方向盘按键回传、投屏音频焦点看护（`versionCode 16`，当前版本） |
 
 ## 使用说明
 

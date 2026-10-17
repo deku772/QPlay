@@ -87,8 +87,8 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.1.7-lowend"
+        versionCode = 16
+        versionName = "0.1.8"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -444,16 +444,22 @@ val injectIccoaDex = tasks.register("injectIccoaDex") {
 
             // --- 3. 重签（release 用发布密钥，其余沿用默认 debug keystore）---
             require(iccoaApksignerJar.exists()) { "找不到 apksigner.jar：$iccoaApksignerJar" }
-            val signArgs = if (isRelease) {
+            // key.properties 读到的字段可能为 null，拼进命令行会得到 "pass:null" 这种假参数，
+            // apksigner 随后报一个完全不指向根因的错误 —— 这里显式要求齐全。
+            fun requireProp(key: String): String =
+                requireNotNull(releaseKeyProps?.getProperty(key)) {
+                    "key.properties 缺 $key（需 storeFile/storePassword/keyAlias/keyPassword 四项）"
+                }
+            val signArgs: List<String>? = if (isRelease) {
                 if (releaseKeystore != null && releaseKeyProps != null) {
                     listOf(
                         "--ks", releaseKeystore.absolutePath,
-                        "--ks-key-alias", releaseKeyProps.getProperty("keyAlias"),
-                        "--ks-pass", "pass:" + releaseKeyProps.getProperty("storePassword"),
-                        "--key-pass", "pass:" + releaseKeyProps.getProperty("keyPassword")
+                        "--ks-key-alias", requireProp("keyAlias"),
+                        "--ks-pass", "pass:" + requireProp("storePassword"),
+                        "--key-pass", "pass:" + requireProp("keyPassword")
                     )
                 } else {
-                    logger.warn(">>> 未找到 key.properties/miauto-release-key.jks，${apk.name} 未重签（安装可能失败）")
+                    logger.warn(">>> 未找到 key.properties/miauto-release-key.jks，${apk.name} 将按未签名输出")
                     null
                 }
             } else if (iccoaDebugKeystore.exists()) {
@@ -464,9 +470,11 @@ val injectIccoaDex = tasks.register("injectIccoaDex") {
                     "--key-pass", "pass:android"
                 )
             } else {
-                logger.warn(">>> 未找到 debug.keystore，${apk.name} 未重签（安装可能失败）")
+                logger.warn(">>> 未找到 debug.keystore，${apk.name} 将按未签名输出")
                 null
             }
+            // 日志文案由分支内部赋值：判定只有一处，物理上不可能出现「日志说重签了、实际没签」。
+            val sealNote: String
             if (signArgs != null) {
                 exec {
                     commandLine(
@@ -474,10 +482,20 @@ val injectIccoaDex = tasks.register("injectIccoaDex") {
                             signArgs + listOf("--out", apk.absolutePath, tmpAligned.absolutePath)
                     )
                 }
+                sealNote = " 并重签"
+            } else {
+                // 没有密钥时不能只打个警告就走人：上面这一步 apksigner 不只是"重签"，它还是
+                // **把注入后的包写回成品路径的唯一出口**。跳过它，下面 delete() 掉的就是含
+                // SDK dex 的那份，成品 APK 停留在 AGP 原始输出 —— 没有 classesN.dex，
+                // 装上车也连不了手机，而日志照样打印"已注入"，极具误导性。
+                // 这里显式把对齐后的包拷回成品：保持"未签名但完整"，事后任何密钥补签即可。
+                tmpAligned.copyTo(apk, overwrite = true)
+                logger.warn(">>> ${apk.name} 无可用签名密钥 → 已保留注入后的未签名包（完整但需补签后才能安装）")
+                sealNote = "（未签名）"
             }
             tmpInjected.delete()
             tmpAligned.delete()
-            logger.lifecycle(">>> MiAuto APK 已注入 ICCOA SDK 并重签：${apk.absolutePath}")
+            logger.lifecycle(">>> ${apk.name} 已注入 ICCOA SDK$sealNote：${apk.absolutePath}")
         }
     }
 }
