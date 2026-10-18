@@ -9,7 +9,7 @@ This project is a reverse engineering research project of an Android vehicle con
 - **EasyLog Logging Framework**: Lightweight Android logging tool supporting multiple log levels and lazy-loaded printing
 - **Guava Library**: Google Core Libraries for Java, containing common utility classes
 - **Cold Start Performance Test Data**: Cold start performance test logs and screenshots across different versions
-- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the installable APK is published as a Gitee Release attachment (`MiAuto-0.1.8.apk`; binaries are no longer stored in the repository); its checksum is in `releases/MiAuto-0.1.8.apk.sha256`, release notes in `docs/releases/v0.1.8.md`
+- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the installable APK is published as a Gitee Release attachment (`MiAuto-0.1.8.1.apk`; binaries are no longer stored in the repository); its checksum is in `releases/MiAuto-0.1.8.1.apk.sha256`, release notes in `docs/releases/v0.1.8.1.md`
 
 ## Main Components
 
@@ -72,6 +72,14 @@ screen and coming back:
   the session ends, the projecting phone changes, or the resolution/orientation changes
 - **SurfaceBindPolicy**: decides whether a `surfaceChanged` size is a rotation transition, so only the
   final size is bound and the decoder output surface is not swapped twice
+- **Picture probe (added in 0.1.8.1)**: the placeholder is dismissed by `LastFrameGrabber.sample()`,
+  which samples a thumbnail on a timer — it fades out only once the projected picture really shows
+  content. A phone that sends no frames keeps the last frame on screen; there is no "dismiss on
+  timeout" any more
+- **DeviceDisplay (added in 0.1.8.1)**: the single source of resolution and screen density, read from the
+  system at run time (API 30+ uses `WindowManager#getCurrentWindowMetrics`, otherwise
+  `Display#getRealMetrics`). When the values cannot be read it reports "not ready" and the caller
+  retries; nothing falls back to a hardcoded width, height or DPI, and nothing is cached
 
 ## Performance Test Data
 
@@ -114,7 +122,8 @@ The project contains relevant files for cold start performance testing:
 | 0.1.5 | Optimized Version |
 | 0.1.6 | Beta Test Version |
 | 0.1.7 | Official Release Version |
-| 0.1.8 | Black-screen fix on screen switch and "last frame" placeholder, steering-wheel key passback, audio focus guard (`versionCode 16`, current version) |
+| 0.1.8 | Black-screen fix on screen switch and "last frame" placeholder, steering-wheel key passback, audio focus guard (`versionCode 16`) |
+| 0.1.8.1 | The placeholder is now dismissed by a picture probe (a phone that sends no frames keeps the last frame; no maximum hold time), and withdrawn at once on an abnormal disconnect; the last frame is cached at the projected picture's native resolution; resolution and screen density are read at run time; frozen picture after rapid screen switching fixed (background re-bind caused `hasError`) (`versionCode 17`, current version) |
 
 ## Usage Instructions
 

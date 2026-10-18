@@ -139,10 +139,11 @@ final class LastFrameGrabber {
      * 探测 {@code Surface} 此刻是否已经<b>真的出画</b>（异步，结果在 {@code handler} 所在线程回调）。
      *
      * <p>与 {@link #capture} 的区别：抓帧要的是能看清的画面，这里只要一个「有 / 没有内容」的
-     * 布尔值，所以拷一张 64x36 的缩略图就够 —— 它是「切回投屏页后要不要撤掉最后一帧占位图」
-     * 的判据，而占位图可能要盖好几秒甚至一直盖着，探测必须便宜。
+     * 布尔值，拷一张 64x36 缩略图就够（4.6 KB，缩放由 SurfaceFlinger 完成）。缩略图由本类创建
+     * 并在回调前回收，调用方只拿到布尔值。
      *
-     * <p>缩略图由本类创建并在回调前回收，调用方拿到的只是一个布尔值。
+     * <p>为什么需要这条判据、为什么不能用 SDK 的「首帧已渲染」回调，见
+     * {@code IccoaManager#probeSurfaceContent}。
      */
     static boolean sample(SurfaceView view, Handler handler, SampleCallback cb) {
         if (view == null || cb == null) return false;

@@ -80,11 +80,37 @@ class IcocaProjectionActivity : AppCompatActivity() {
     private val probeRunnable = Runnable { runProbe() }
 
     /**
-     * 连续「探测不到内容」的次数，只用于诊断日志节流。
+     * 回前台后「主动重绑」：Surface 熬过了这次切页（不会有 `surfaceCreated/Changed`）时，
+     * 解码器还停在 SDK 的 dummy 面上，必须主动绑一次，否则画面永远不回来。
      *
-     * 这条链没有次数上限（手机不出帧就该一直保留最后一帧），所以它的失效形态是静默的：
-     * 若某个 ROM 的 {@code PixelCopy} 对 {@code SurfaceView} 永远返回全黑缩略图，占位图会
-     * 一直盖着实时画面，日志里却一行都没有。隔一段时间打一条，至少现场能看出「探到了但没内容」。
+     * <p><b>它必须能在离开时取消</b>（见 [onPause]），且执行时页面必须真的在前台。否则会出现
+     * 这条链路（实测日志）：离开后 700ms 它在后台 `startCast` → 紧接着 `surfaceDestroyed`
+     * 见「已投屏且未暂停」→ 对已失效的 Surface 再 `pauseCast(false)` → 失败即 `hasError`
+     * → 下次进来 SDK 重建解码器等 SPS/PPS + 关键帧；手机此时不出帧，车机就笼在一帧不动的画面上。
+     */
+    private val resumeRebindRunnable = Runnable {
+        if (!pageResumed) {
+            AppLog.i("ICCOA projection: 页面已不在前台 → 放弃本次重绑（不在后台重启投屏）")
+            return@Runnable
+        }
+        val surface = surfaceView.holder?.surface
+        if (surface?.isValid == true) {
+            // 优先用 Surface 真实像素尺寸：View 未测量完时 width/height 是 0，
+            // 传 0 会让 UIBC 触摸坐标基准整个失效。
+            val size = resolveBindSize(surfaceView.width, surfaceView.height)
+            bridge.resumeCastingIfStillPaused(surface, size[0], size[1])
+        }
+    }
+
+    /** 页面是否处于「已 resume」状态 —— 只有这时才允许重绑/重启投屏。 */
+    private var pageResumed = false
+
+    /**
+     * 连续「探测不到内容」的次数：驱动日志节流与 [STUCK_RESTART_PROBES] 那一次自救。
+     *
+     * 这条链没有次数上限，失效形态是静默的：某个 ROM 的 {@code PixelCopy} 若对
+     * {@code SurfaceView} 永远返回全黑缩略图，占位图会一直盖着实时画面而日志一行都没有。
+     * 所以按「每 [PROBE_LOG_EVERY] 次」打一条，现场至少能看出「探到了但没内容」。
      */
     private var emptyProbes = 0
 
@@ -301,22 +327,6 @@ class IcocaProjectionActivity : AppCompatActivity() {
         super.onStart()
         AppLog.i("ICCOA projection: onStart ${Integer.toHexString(System.identityHashCode(this))}")
         isForeground = true
-        // Surface 若熬过了这次切页（不会有 surfaceCreated/surfaceChanged），解码器还停在 SDK 的
-        // dummy 面上，必须在这里重绑，否则一直黑屏。
-        //
-        // 刻意延时：返回过快时旧 Surface 的 surfaceDestroyed 还在收尾，此刻绑上去会命中
-        // 「往将死的 Surface 换面」→ setOutputSurface failed → hasError → 重建解码器等关键帧。
-        // 等 700ms 让收尾先落地，那时会由 surfaceCreated/surfaceChanged 完成绑定，这里自然空转。
-        ui.postDelayed({
-            val holder = surfaceView.holder
-            val surface = holder.surface
-            if (surface?.isValid == true) {
-                // 优先用 Surface 真实像素尺寸：View 未测量完时 width/height 是 0，
-                // 传 0 会让 UIBC 触摸坐标基准整个失效。
-                val size = resolveBindSize(surfaceView.width, surfaceView.height)
-                bridge.resumeCastingIfStillPaused(surface, size[0], size[1])
-            }
-        }, RESUME_REBIND_DELAY_MS)
         // 回来先拿最后一帧占位：Surface 重建后内容是空白的，解码器要等手机推来下一个可解码帧才出画。
         val hasPlaceholder = showLastFramePlaceholder()
         // 「手机回桌面」那条路刻意退回文字遮罩：手机停在自己的 launcher 上几乎不出帧，
@@ -377,9 +387,9 @@ class IcocaProjectionActivity : AppCompatActivity() {
 
     private fun runProbe() {
         if (!probing) return
-        // 刻意不设探测次数上限：手机息屏 / 停在桌面时缩略图会一直是空的，而那正是「没有新帧就
-        // 一直留着最后一帧」要覆盖的场景，换成到点就撤又回到定时黑屏。代价是手机真在播一张
-        // 全黑画面时占位图也不会撤 —— 那种画面与「没有新帧」在本判据下无法区分，留着更体面。
+        // 刻意不设探测次数上限：手机息屏 / 停在桌面时缩略图会一直是空的，那正是「没有新帧就
+        // 一直留着最后一帧」要覆盖的场景。代价是手机真在播全黑画面时占位也不会撤 —— 两种情形
+        // 在本判据下无法区分，留着更体面。
         bridge.probeSurfaceContent(surfaceView, IccoaManager.ContentProbe { hasContent ->
             // 探测是异步的：结果落地时占位图可能已经被撤掉（页面 stop / destroy / 会话结束），
             // 那时一个 View 都不要再碰。
@@ -391,6 +401,13 @@ class IcocaProjectionActivity : AppCompatActivity() {
                 emptyProbes++
                 if (emptyProbes == 1 || emptyProbes % PROBE_LOG_EVERY == 0) {
                     AppLog.w("ICCOA projection: 第 $emptyProbes 次探测仍无画面 → 继续保留最后一帧占位")
+                }
+                // 兜底自救：连续 STUCK_RESTART_PROBES 个周期没画面，说明解码器多半挂在一张
+                // 已失效 / 已换成 dummy 的输出面上（见 forceRestartCast）。占位图盖着，用户看不到闪。
+                if (emptyProbes == STUCK_RESTART_PROBES) {
+                    val rebound = bridge.forceRestartCast()
+                    AppLog.w("ICCOA projection: 连续 $emptyProbes 个周期无画面 → 主动重绑输出面"
+                            + if (rebound) "已发起" else "失败（Surface 不可用，等 surfaceChanged）")
                 }
                 ui.postDelayed(probeRunnable, PROBE_INTERVAL_MS)
             }
@@ -463,6 +480,10 @@ class IcocaProjectionActivity : AppCompatActivity() {
      */
     override fun onPause() {
         AppLog.i("ICCOA projection: onPause — pausing video while the surface is still alive")
+        // ★ 页面一离开就必须撤掉 700ms 的重绑任务，否则它会在后台重启投屏（链路见
+        //   [resumeRebindRunnable] 的注释，这是「回来画面冻结」的根因）。
+        pageResumed = false
+        ui.removeCallbacks(resumeRebindRunnable)
         // ★ 先抓帧，再暂停：pauseCasting() 之后输出面已换成 dummy 面，拷到的未必是用户最后看到
         //   的那帧；也不能挪到 surfaceDestroyed —— 那时 Surface 已经没了，PixelCopy 必然失败。
         //   PixelCopy 不占渲染管线、只在切出时跑一次，对推流帧率与延迟没有影响。
@@ -471,6 +492,24 @@ class IcocaProjectionActivity : AppCompatActivity() {
         }
         App.provide(this).icocaBridge.pauseCasting()
         super.onPause()
+    }
+
+    /**
+     * 回到前台才排「主动重绑」。
+     *
+     * <p>刻意延时 [RESUME_REBIND_DELAY_MS]：返回过快时旧 Surface 的 `surfaceDestroyed` 还在
+     * 收尾，此刻绑上去会命中「往将死的 Surface 换面」→ `setOutputSurface` failed → `hasError`
+     * → 重建解码器等关键帧。等 700ms 让收尾先落地，那时多由 `surfaceCreated/surfaceChanged`
+     * 完成绑定，这里自然空转。
+     *
+     * <p>放在 `onResume` 而不是 `onStart`：只有「真的在前台」才允许重绑。`onStart` 之后可能
+     * 紧跟 `onPause`（快速切走），那时重绑就是灾难性的（见 [resumeRebindRunnable]）。
+     */
+    override fun onResume() {
+        super.onResume()
+        pageResumed = true
+        ui.removeCallbacks(resumeRebindRunnable)
+        ui.postDelayed(resumeRebindRunnable, RESUME_REBIND_DELAY_MS)
     }
 
     /**
@@ -541,19 +580,25 @@ class IcocaProjectionActivity : AppCompatActivity() {
         private const val BIND_SIZE_RETRY_MS = 400L
 
         /**
-         * 「Surface 是否已经出画」的探测周期，也用作第一探的延后时长。
+         * 「Surface 是否已经出画」的探测周期（第一探另有 [FIRST_PROBE_DELAY_MS]）。
          *
-         * 占位图撤掉的时刻由内容决定、不由时间决定：手机侧不出帧时缩略图一直是空的，
-         * 就一直留着最后一帧 —— 这正是「切回来只看得到一两秒就黑屏」的反面。
-         * 因此没有上限定时器，代价只是一次 4.6 KB 缩略图的 {@code PixelCopy}。
-         *
-         * 取 600ms 而非更密：每次探测都是一次 GPU 回读，弱 CPU 的低端车机上放慢一档省下的
-         * 远比「晚 200ms 撤占位图」值钱 —— 撤图动画本身也才 350ms。
+         * 撤占位图的时刻由内容决定、不由时间决定，所以没有上限定时器，代价只是一次
+         * 4.6 KB 缩略图的 {@code PixelCopy}。取 600ms 而非更密：每次探测都是一次 GPU 回读，
+         * 弱 CPU 的低端车机上放慢一档省下的远比「晚 200ms 撤图」值钱（淡出动画本身也才 350ms）。
          */
         private const val PROBE_INTERVAL_MS = 600L
 
         /** 探测链没有次数上限，日志按「每 N 次」节流（N × 600ms ≈ 30 秒一条）。 */
         private const val PROBE_LOG_EVERY = 50
+
+        /**
+         * 画面连续多少个探测周期没回来就主动重绑一次输出面（14 × 600ms ≈ 8.4 秒）。
+         *
+         * <p>取 8 秒多：手机正常出帧时首帧通常在 1 秒内到；「手机停在自己的 launcher 上不出帧」
+         * 那条路可能要十几秒（实测有过 20.7 秒），但那种情况重绑一次也不破坏什么 ——
+         * 解码器本来就停在 dummy 面上，重绑只是再挂一次，仍会等同一帧关键帧。
+         */
+        private const val STUCK_RESTART_PROBES = 14
 
         /** 占位图淡出时长。交叉淡出，避免底层 Surface 从黑跳到画面时闪一下。 */
         private const val LAST_FRAME_FADE_MS = 350L

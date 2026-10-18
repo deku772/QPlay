@@ -237,6 +237,15 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         manager.probeSurfaceContent(view, cb)
 
     /**
+     * 把当前 Surface 重新交给 SDK 一次 —— 长时间等不到画面时的自救。
+     *
+     * 只有「画面一帧不动且没有任何错误回调」这一种情形需要它；调用方必须节流。
+     *
+     * @return true 表示确实发起了重绑（不代表随后一定出画）
+     */
+    fun forceRestartCast(): Boolean = manager.forceRestartCast()
+
+    /**
      * 缓存的最后一帧；没有 / 已过期 / 已释放时返回 null。
      *
      * **调用方不要 `recycle()`**：位图仍归 `IccoaManager` 所有，下次切出还要用，

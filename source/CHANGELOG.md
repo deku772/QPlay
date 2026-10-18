@@ -1,5 +1,6 @@
 # MiAuto 0.1.8.1 — 2026-10-18
 
+- Fixed a frozen picture after switching back and forth between the projection screen and the rest of the app in quick succession: the deferred re-bind posted on return kept running after the page was left, re-attaching the cast to a surface that was about to be destroyed, and the pause that followed then failed and made the SDK rebuild the decoder (which waits for the phone's next keyframe). The re-bind now runs only while the page is really in the foreground and is cancelled on leave; as a safety net, one re-bind is forced if no picture arrives for about 8 seconds.
 - After coming back to the projection screen, the last frame is kept until the phone really delivers a new one. The placeholder is now removed when the projected surface actually shows a picture, not when a timer expires, so there is no maximum hold time left to run out. Until now, a phone that was asleep or sitting on its launcher stopped encoding, the placeholder was dropped on schedule, and the blank surface below it showed through.
 - The "restoring the picture" notice is dismissed together with the placeholder at that moment.
 - A link dropped by the network now removes the placeholder at once, so the previous session's picture is not left on the screen.

@@ -616,6 +616,31 @@ public class IccoaManager {
     }
 
     /**
+     * 把<b>当前</b> Surface 重新交给 SDK 一次（重绑输出面 + 重新起播）。
+     *
+     * <p><b>用途只有一个</b>：投屏页长时间等不到画面时的自救。SDK 没有任何回调会告诉我们
+     * 「解码器的输出面已经不对了」—— {@code pauseCast} 失败、输出面被系统换掉、{@code startCast}
+     * 与 {@code pauseCast} 在 SDK 工作线程上交错，这几种情况都只会表现为「一帧不动、也不报错」。
+     * 此时把同一个 Surface 再绑一次，就能让它重走 {@code init, mHasConfigured is true,
+     * reset output surface} 的快路径，而<b>不会</b>重建解码器。
+     *
+     * <p>调用方负责节流（见投屏页的 {@code STUCK_RESTART_PROBES}）：这里每次都真的重绑，
+     * 密集调用等于定时重启投屏，反而会把「等关键帧」的时间拖长。
+     *
+     * @return true 表示确实发起了重绑（不代表随后一定出画）
+     */
+    public boolean forceRestartCast() {
+        Surface s = surface;
+        if (s == null || !s.isValid()) return false;
+        int w = castGate.width(), h = castGate.height();
+        if (w <= 0 || h <= 0) return false;   // 从没绑过 → 交给 surfaceChanged 那条路
+        log("! 长时间无画面 → 主动重绑输出面（" + w + "x" + h + "）");
+        castGate.reset();                     // 不清就会被 tryStartCast() 的「已在投屏」挡掉
+        setSurface(s, w, h);
+        return true;
+    }
+
+    /**
      * 回到投屏页时，如果视频仍停在「已暂停」态，主动重绑一次。
      *
      * <p><b>补的是一个确定性漏洞</b>：{@link #pauseCastWhileHidden()} 在 {@code onPause} 里就暂停了，
@@ -1314,9 +1339,9 @@ public class IccoaManager {
         // 注意 ok 的语义：UCarAdapter.startCast 返回的是「任务已投递到它自己的 worker 线程」，
         // 真正的结果（CastManager.startCast && sendGotoForeground）只会在 SDK 日志里以
         // 「start cast failed.」出现。所以这里不能把 ok 当成「投屏已开始」——
-        // 是否真的出画，只看后面的 onSurfaceReady（首帧看门狗）。
+        // 是否真的出画由投屏页的出画探测判定（{@link #probeSurfaceContent}）。
         log((ok ? "✓ " : "✗ ") + "startCast(" + dw + "x" + dh + ") 已投递 = " + ok
-                + (ok ? "（触摸映射基准 " + dw + "x" + dh + "，等首帧回调确认出画）" : ""));
+                + (ok ? "（触摸映射基准 " + dw + "x" + dh + "）" : ""));
         if (ok) {
             frameRendered = false;
             main.post(listener::onCastStarted);
