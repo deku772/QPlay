@@ -10,8 +10,8 @@ MiAuto 是一款基于 Android 平台的汽车互联应用，提供车辆远程�
 - **Guava 库**：Google Core Libraries for Java，包含常用的工具类
 - **冷启动性能测试数据**：不同版本的冷启动性能测试日志和截图
 - **车机端应用工程**：`source/` 下的 ICCOA CarLink 车机端实现（投屏、反向控制、BLE 兜底广播）；
-  安装包见本仓库 Gitee Releases 附件（`MiAuto-0.1.8.apk`，仓库内不再随库存放二进制）；
-  SHA-256 校验值见 `releases/MiAuto-0.1.8.apk.sha256`，发布说明见 `docs/releases/v0.1.8.md`
+  安装包见本仓库 Gitee Releases 附件（`MiAuto-0.1.8.1.apk`，仓库内不再随库存放二进制）；
+  SHA-256 校验值见 `releases/MiAuto-0.1.8.1.apk.sha256`，发布说明见 `docs/releases/v0.1.8.md`
 
 ## 主要组件
 
@@ -37,6 +37,7 @@ EasyLog.e("Tag", "Error message", exception);
 ### Android 资源文件
 
 R.java 文件包含了 Android 应用的标准资源引用，包括：
+
 - 动画 (anim)
 - 属性 (attr)
 - 颜色 (color)
@@ -70,12 +71,15 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 - **LastFrameGrabber**：切出投屏页时用 `PixelCopy` 拷下当前画面（Android 8.0 / API 26 起；更低版本自动不占位）
 - **LastFrameCache**：缓存该帧，回来时先作占位图显示；会话结束、切换投屏设备、分辨率或横竖屏变化时立即释放
 - **SurfaceBindPolicy**：判定某次 `surfaceChanged` 的尺寸是否为旋转过渡态，只绑定终态那一次，避免重复换输出面
+- **出画探测（0.1.8.1 新增）**：占位图的撤销由 `LastFrameGrabber.sample()` 周期性拷一张缩略图判定 —— 只有投屏画面上真的出画了才淡出。手机不出帧就一直保留最后一帧，不再有到点必定黑屏的定时器
+- **DeviceDisplay（0.1.8.1 新增）**：分辨率与屏幕密度的唯一数据源，运行时向系统读取（API 30+ 用 `WindowManager#getCurrentWindowMetrics`，否则用 `Display#getRealMetrics`）。取不到时返回「未就绪」由调用方延迟重试，不退回任何写死的宽高或 DPI；取值不缓存，每次调用都现问系统（旋转、窗口缩放、切换外接屏后拿到的就是新值）
 
 ## 性能测试数据
 
 项目中包含了冷启动性能测试的相关文件：
 
 ### 日志文件
+
 - `cold-start-0.1.4.log` - 0.1.4 版本冷启动日志
 - `cold-start-0.1.5.log` - 0.1.5 版本冷启动日志
 - `cold-start-0.1.6.log` - 0.1.6 版本冷启动日志
@@ -83,11 +87,13 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 - `cold-start-0.1.7.log` - 0.1.7 版本冷启动日志
 
 ### 性能截图
+
 - `cold-0.1.4.png` - 0.1.4 版本性能截图
 - `cold-0.1.5.png` - 0.1.5 版本性能截图
 - `cold-0.1.7.png` - 0.1.7 版本性能截图
 
 ### 构建日志
+
 - `build-0.1.5.log`
 - `build-0.1.6.log`
 - `build-0.1.7.log`
@@ -111,7 +117,8 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 | 0.1.5 | 优化版本 |
 | 0.1.6 | Beta 测试版本 |
 | 0.1.7 | 正式发布版本 |
-| 0.1.8 | 切页黑屏处置与「最后一帧保持」、方向盘按键回传、投屏音频焦点看护（`versionCode 16`，当前版本） |
+| 0.1.8 | 切页黑屏处置与「最后一帧保持」、方向盘按键回传、投屏音频焦点看护（`versionCode 16`） |
+| 0.1.8.1 | 手机不出帧时一直保留最后一帧（撤占位图的判据改为「真的出画」，取消最长停留时间），异常断连立即撤掉占位图；最后一帧按投屏画面真实分辨率缓存，恢复时不再发虚；分辨率与屏幕密度改为运行时从系统读取，取不到时延迟重试而非退回写死常量（`versionCode 17`，当前版本） |
 
 ## 使用说明
 

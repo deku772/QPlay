@@ -1,3 +1,11 @@
+# MiAuto 0.1.8.1 — 2026-10-18
+
+- After coming back to the projection screen, the last frame is kept until the phone really delivers a new one. The placeholder is now removed when the projected surface actually shows a picture, not when a timer expires, so there is no maximum hold time left to run out. Until now, a phone that was asleep or sitting on its launcher stopped encoding, the placeholder was dropped on schedule, and the blank surface below it showed through.
+- The "restoring the picture" notice is dismissed together with the placeholder at that moment.
+- A link dropped by the network now removes the placeholder at once, so the previous session's picture is not left on the screen.
+- The last-frame placeholder is cached at the projected picture's native resolution instead of being downscaled, so the first frame on the way back is no longer soft: a 2880x1800 picture used to be stored as 1920x1200 and then stretched 1.5x to fill the screen. If memory is tight the capture falls back to half size, and only gives up on the placeholder if even that fails.
+- Resolution and screen density are now read from the system at run time; no screen width or height is hardcoded any more. The negotiated size used to default to 1920x720 and the reported DPI was a fixed 320 with the physical/logical roles inverted, so on a head unit with a different panel the phone encoded for the wrong canvas (stretched picture, offset touches). When the values cannot be read the link retries instead of falling back to a "typical" number, and nothing is cached — every call asks the system again.
+
 # MiAuto 0.1.8 — 2026-10-17
 
 - Coming back to the projection screen no longer shows a black gap: the last frame is kept while the surface is re-attached, and the live picture fades in over it. What is left of the gap depends on when the phone next encodes a frame and cannot be removed from the car side.

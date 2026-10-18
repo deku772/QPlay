@@ -453,7 +453,35 @@ public class IccoaManager {
     }
 
     // ---- 屏幕尺寸 ----
-    private int screenW = 1920, screenH = 720, videoW = 1920, videoH = 720;
+    //
+    // 0 = 还没量到（窗口未 attach / Display 不可用）。刻意<b>不给</b>「常见值」兜底：
+    // 这两个数会直接进 UCarConfig 报给手机端，手机一旦按 1920x720 协商完编码分辨率，后面
+    // 没有任何环节会纠正它 —— 画面会一直按错误的画布拉伸，UIBC 触摸也整体偏移。
+    // 宁可等一帧重试（见 MainActivity.startIcocaLink），也不要静默用错的值。
+    // 真实分辨率由 DeviceDisplay 在运行时量出，经 setScreenSize() 灌进来。
+    private volatile int screenW = 0, screenH = 0, videoW = 0, videoH = 0;
+
+    /** 屏幕尺寸是否已经量到 —— {@link #refreshScreenSizeIfNeeded} 的短路判据。 */
+    boolean screenSizeReady() {
+        return screenW > 0 && screenH > 0;
+    }
+
+    /**
+     * 兜底刷新：外部还没灌进有效尺寸时，直接问系统要一次。
+     *
+     * <p>正常路径是 {@link #setScreenSize}；这条只用于「没人告诉过我」的情形（例如从广播
+     * 拉起、Activity 还没走完 onCreate）。仍拿不到就返回 false，由调用方重试。
+     *
+     * @return 是否拿到了有效尺寸
+     */
+    public boolean refreshScreenSizeIfNeeded() {
+        if (screenSizeReady()) return true;
+        int[] size = DeviceDisplay.realSizePx(appCtx);
+        if (size[0] <= 0 || size[1] <= 0) return false;
+        setScreenSize(Math.max(size[0], size[1]), Math.min(size[0], size[1]));
+        log("屏幕分辨率（兜底量取）= " + screenW + "x" + screenH);
+        return true;
+    }
 
     public IccoaManager(Context ctx, Listener listener) {
         this.appCtx = ctx.getApplicationContext();
@@ -463,10 +491,17 @@ public class IccoaManager {
     }
 
     public void setScreenSize(int w, int h) {
-        // 协商分辨率变了（换了手机、改了 DPI、车机换了屏）→ 旧画面的像素不再是同一块画布，
-        // 尺寸判定看的是 Surface 尺寸，抓不住这种情况，这里补一道。
+        if (w <= 0 || h <= 0) {
+            // 无效值绝不落库：宁可维持「未量到」状态让上层重试，也不要把 0 或负数报给手机端。
+            log("! 忽略无效的屏幕尺寸 " + w + "x" + h + " —— 保留上一次的有效值，等重试");
+            return;
+        }
+        // 协商分辨率变了（换了手机、改了 DPI、车机换了屏、或旋转后重新量）→ 旧画面的像素
+        // 不再是同一块画布，尺寸判定看的是 Surface 尺寸，抓不住这种情况，这里补一道。
         boolean changed = (w != videoW || h != videoH);
         screenW = w; screenH = h; videoW = w; videoH = h;
+        // 最后一帧缓存的上限跟着屏幕长边走，保证占位图永远按投屏画面的原尺寸留存。
+        lastFrame.setMaxEdge(Math.max(w, h));
         if (changed) lastFrame.invalidate("协商分辨率变化（" + w + "x" + h + "）");
     }
 
@@ -624,7 +659,13 @@ public class IccoaManager {
     public void captureLastFrame(SurfaceView view) {
         if (view == null) return;
         if (!LastFrameGrabber.supported()) return;   // 低版本不占位，静默降级
-        LastFrameGrabber.capture(view, main, new LastFrameGrabber.Callback() {
+        int maxEdge = lastFrame.maxEdge();
+        if (maxEdge <= 0) {
+            // 屏幕还没量到：缓存一张尺寸不明的图没有意义，下一次切出时会自动重试。
+            log("屏幕分辨率未就绪 → 跳过本次最后一帧抓取，下次切出再试");
+            return;
+        }
+        LastFrameGrabber.capture(view, main, maxEdge, new LastFrameGrabber.Callback() {
             @Override
             public void onCaptured(Bitmap bmp, int surfaceW, int surfaceH) {
                 // PixelCopy 是异步的：等回调落地时会话可能已经结束（手机断开 / 用户点了断开）。
@@ -647,6 +688,35 @@ public class IccoaManager {
         });
     }
 
+    /** 「投屏 Surface 是否已经真的出画」的探测结果回调。 */
+    public interface ContentProbe {
+        void onResult(boolean hasContent);
+    }
+
+    /**
+     * 探测投屏 {@code Surface} 此刻是否已经<b>真的出画</b>（异步，结果在主线程回调）。
+     *
+     * <p><b>为什么需要它</b>：切回投屏页后 {@code SurfaceView} 新拿到的 Surface 是<b>空白</b>的，
+     * 要等手机侧推来下一个可解码帧才有画面。以前占位图是定时撤的（1.2 秒），手机侧不出帧时
+     * 一到点就露出纯黑 —— 这正是「切回来只看到一两秒就黑屏」的来源。改成只有探测到内容才撤：
+     * 手机不出帧就一直留着最后一帧。
+     *
+     * <p><b>为什么不能改用 SDK 的「首帧已渲染」回调</b>（见 {@link #surfaceStateListener}）：
+     * 那个回调由「输出帧 pts 越过重挂输出面时的阈值」触发，暂停期间积压的旧帧 pts 都很小，
+     * 画面早就出来了，回调仍可能迟到大几十秒。拿它当判据会在画面正常时把占位图多盖几十秒。
+     *
+     * <p><b>回调必有且仅有一次</b>：调用方的轮询链靠它续命，漏掉一次就再也不会撤占位图了。
+     * 因此参数非法、Surface 还没就绪、位图开不出来这些情况都统一回 {@code false}。
+     */
+    public void probeSurfaceContent(SurfaceView view, ContentProbe cb) {
+        if (cb == null) return;
+        if (view == null) {
+            cb.onResult(false);
+            return;
+        }
+        LastFrameGrabber.sample(view, main, cb::onResult);
+    }
+
     /**
      * 取缓存的最后一帧给 UI 显示；没有 / 过期 / 已回收则返回 null。
      *
@@ -660,7 +730,8 @@ public class IccoaManager {
     /**
      * UI 声明自己开始 / 结束显示 {@link #lastFrame()} 返回的那张位图。
      *
-     * <p>必须配对调用，否则本类不敢回收当前帧（最多滞留一张位图，约 4.6 MB）。登记期间
+     * <p>必须配对调用，否则本类不敢回收当前帧（最多滞留一张位图；现行上限 {@code 2880x1800} 的
+     * {@code RGB_565} 约 10 MB，仅 API 26+ 才走抓帧，且像素算在 native 堆上）。登记期间
      * 会话结束 / 尺寸变化只会把位图从缓存里摘掉，真正的 {@code recycle()} 推迟到 {@code false}
      * 之后 —— 直接回收会让 ImageView 下一帧去画一张已回收的位图而崩。
      */
@@ -1195,7 +1266,8 @@ public class IccoaManager {
      *
      * <p>重试有上限：停车待机页没有 Surface，无上限重试会变成一个永不停止的 500ms 定时器
      * （待机页常驻，等于白耗电）。Surface 稍后就绪的常见情形由 {@link #setSurface} 兜底，
-     * 这里的十秒预算只用于「Surface 已设但尚未 valid」的短暂窗口。
+     * 这里的十秒预算只用于「Surface 已设但尚未 valid」「分辨率基准还没量到」这两种短暂窗口。
+     * 两条重试路径共用一个 {@code castRetry} 预算，复位点在真正起投之前（见方法内注释）。
      */
     private void tryStartCast() {
         if (!sdkReady || castGate.isStarted() || adapter == null) return;
@@ -1207,11 +1279,33 @@ public class IccoaManager {
             }
             return;
         }
-        castRetry = 0;
+        // 这里刻意不重置 castRetry：下面「分辨率基准还没拿到」那条重试要靠它计数。若在尺寸检查
+        // 之前清零，每次重试都从 0 重来，预算永远到不了上限，500ms 定时器会无限自续。
         // UIBC 坐标的除数基准：优先用 Surface 实际尺寸（见 setSurface 的说明）。
         int measuredW = castGate.width(), measuredH = castGate.height();
         int dw = measuredW > 0 ? measuredW : videoW;
         int dh = measuredH > 0 ? measuredH : videoH;
+        if (dw <= 0 || dh <= 0) {
+            // 两个来源都还没有：大概是没人灌过尺寸（广播拉起 / Activity 还没走完 onCreate），
+            // 自己量一次再试。
+            refreshScreenSizeIfNeeded();
+            dw = measuredW > 0 ? measuredW : videoW;
+            dh = measuredH > 0 ? measuredH : videoH;
+        }
+        if (dw <= 0 || dh <= 0) {
+            // 拿 0 去 startCast 会让 SDK 用 0 当除数，触摸映射整个失效（点了没反应、或位置全错）。
+            // 分辨率是运行时量出来的、窗口一 attach 就有，所以等一帧重试好过带着错的基准起投。
+            if (castRetry < CAST_RETRY_MAX) {
+                castRetry++;
+                log("! 分辨率基准还没拿到（surface=" + measuredW + "x" + measuredH
+                        + " 协商=" + videoW + "x" + videoH + "）→ 第 " + castRetry + " 次重试延后执行");
+                main.postDelayed(this::tryStartCast, 500);
+            } else {
+                log("! 分辨率基准始终拿不到 → 放弃起播，等下一次 Surface 就绪");
+            }
+            return;
+        }
+        castRetry = 0;   // 走到这里才是「真的起投」，两条重试路径共用这份预算（见方法头注释）
         // 4 参重载带上 IAppSurfaceStateListener：SDK 会在「重挂输出面后的第一个 buffer
         // 真的被渲染」时回调 onSurfaceReady。该回调可能迟到（见 surfaceStateListener 的注释），
         // 所以只用来打日志，不用它做任何动作判断。
@@ -1479,10 +1573,18 @@ public class IccoaManager {
             log("! carId 长度异常，强制随机 6 字节");
         }
         carIdBytes = carId;   // 兜底广播要与 SDK 用同一个 carId
-        android.util.DisplayMetrics dm = appCtx.getResources().getDisplayMetrics();
-        int densityDpi = dm.densityDpi;
-        int dpi = clamp(320, 120, 640);
-        int realDpi = clamp(densityDpi, 120, 640);
+        // DPI 口径必须对上：setDpi 报<b>逻辑</b>密度（手机端做 UI 缩放用），setRealDpi 报
+        // <b>物理</b>密度（每英寸真实像素数）。以前是反的 —— dpi 写死 320、realDpi 却传了
+        // 逻辑密度 densityDpi —— 手机端据此算出的缩放系数与物理像素对不上，画面要么被拉伸
+        // 要么偏小。两者都从 DeviceDisplay 运行时取，取不到就如实记一条日志。
+        int logicalDpi = DeviceDisplay.logicalDpi(appCtx);
+        int physicalDpi = DeviceDisplay.physicalDpi(appCtx);
+        if (logicalDpi <= 0 || physicalDpi <= 0) {
+            log("! 屏幕密度未取到（logical=" + logicalDpi + " physical=" + physicalDpi
+                    + "）→ 按下限 120 上报，画面缩放可能与实机不符");
+        }
+        int dpi = clamp(logicalDpi, 120, 640);
+        int realDpi = clamp(physicalDpi, 120, 640);
         int fps = castFps();
         int sw = Math.max(1, screenW), sh = Math.max(1, screenH);
         int vw = Math.max(1, videoW), vh = Math.max(1, videoH);

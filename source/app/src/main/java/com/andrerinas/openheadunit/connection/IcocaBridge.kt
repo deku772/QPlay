@@ -229,6 +229,14 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     fun captureLastFrame(view: SurfaceView) = manager.captureLastFrame(view)
 
     /**
+     * 探测投屏 Surface 此刻是否已经真的出画（异步，结果在主线程回调）。
+     *
+     * 投屏页据此决定何时撤掉最后一帧占位图：手机侧不出帧就不撤，避免到点露出纯黑。
+     */
+    fun probeSurfaceContent(view: SurfaceView, cb: IccoaManager.ContentProbe) =
+        manager.probeSurfaceContent(view, cb)
+
+    /**
      * 缓存的最后一帧；没有 / 已过期 / 已释放时返回 null。
      *
      * **调用方不要 `recycle()`**：位图仍归 `IccoaManager` 所有，下次切出还要用，

@@ -9,7 +9,7 @@ import android.os.SystemClock;
  * <p>投屏页用的是 {@code SurfaceView}，其 Surface 被系统回收再重建后内容是<b>空白</b>的；
  * 重挂输出面后解码器还要等手机侧推来下一个可解码帧才出画，这段空窗在车机上就是纯黑。
  * 本类缓存的是<b>已渲染出来的像素</b>（{@link LastFrameGrabber} 用 {@code PixelCopy} 拷出），
- * 只有一张缩略到 {@link #MAX_EDGE} 的 {@code RGB_565} 位图，随会话作废。
+ * 只有一张与投屏画面同尺寸（长边超过 {@link #maxEdge} 时才缩）的 {@code RGB_565} 位图，随会话作废。
  *
  * <p>作废时机（缺一个就会显示过期画面）：会话结束、切换投屏设备、分辨率或横竖屏变化、
  * 超过 {@link #MAX_AGE_MS}。
@@ -23,8 +23,22 @@ final class LastFrameCache {
         void line(String msg);
     }
 
-    /** 缓存位图的最大长边，超过就等比缩小；把内存控制在 5 MB 以内。 */
-    static final int MAX_EDGE = 1920;
+    /**
+     * 缓存位图的最大长边（<b>运行时</b>由 {@link #setMaxEdge} 注入，取屏幕真实长边）。
+     *
+     * <p><b>为什么不是常量</b>：它必须让投屏画面<b>原尺寸留存</b> —— 占位图按 {@code fitCenter}
+     * 铺满整屏，小于 Surface 的位图会被放大显示，放大多少就糊多少（2880x1800 被限到 1920x1200
+     * 再放大 1.5 倍，就是用户看到的「恢复时第一帧发虚」）。写死成任何一个数，在屏幕更长或更短
+     * 的车机上都会失效：大了白吃内存，小了就糊。所以跟着 {@code DeviceDisplay} 量到的真实屏走。
+     *
+     * <p>{@code 0} = 屏幕还没量到（见 {@link DeviceDisplay#NOT_READY}），此时不抓帧也不占位 ——
+     * 拿不到分辨率就先不缓存，下一次切出时再试，比缓存一张尺寸不明的图安全。
+     *
+     * <p>内存账：{@code 2880x1800} 的 {@code RGB_565} 约 10 MB（Android 8+ 算在 native 堆上，
+     * 不占 Java 堆上限），只在「切出投屏页」到「下次切出」之间持有。真 OOM 时
+     * {@link LastFrameGrabber} 会退到半尺寸重试。
+     */
+    private int maxEdge = 0;
 
     /** 缓存有效期。超过就当作废，避免隔了很久给用户看一张过期画面。 */
     static final long MAX_AGE_MS = 10 * 60 * 1000L;
@@ -53,24 +67,43 @@ final class LastFrameCache {
     // 纯判定（可单测，不碰 Android 对象）
     // ------------------------------------------------------------------
 
+    /** 当前生效的最大长边；{@code 0} 表示屏幕还没量到。 */
+    synchronized int maxEdge() {
+        return maxEdge;
+    }
+
     /**
-     * 按 {@link #MAX_EDGE} 等比缩到目标位图尺寸。
+     * 注入屏幕的真实长边（像素），由 {@link IccoaManager#setScreenSize} 在量到分辨率后调用。
      *
-     * @return {@code int[]{w, h}}；输入非法时返回 {@code {0, 0}}（调用方据此放弃抓帧）
+     * <p>只在<b>变大</b>时更新：投屏中途换到更大的屏（外接显示器 / 旋转后重新量）时上限要跟上，
+     * 而一次量歪（多窗口下窗口被压缩）不该把已经缓存好的原尺寸图判成超限。
      */
-    static int[] fitSize(int w, int h) {
-        if (w <= 0 || h <= 0) return new int[]{0, 0};
+    synchronized void setMaxEdge(int longSidePx) {
+        if (longSidePx > maxEdge) maxEdge = longSidePx;
+    }
+
+    /**
+     * 按 {@code maxEdge} 等比缩到目标位图尺寸。长边不超过上限时<b>原样返回</b>（不缩放）。
+     *
+     * <p>上限是参数而非常量：它由运行时量到的屏幕尺寸决定（见 {@link #maxEdge}），
+     * 单测里显式传值即可，不必依赖某个「典型屏幕」。
+     *
+     * @return {@code int[]{w, h}}；输入非法或上限未就绪时返回 {@code {0, 0}}（调用方据此放弃抓帧）
+     */
+    static int[] fitSize(int w, int h, int maxEdge) {
+        if (w <= 0 || h <= 0 || maxEdge <= 0) return new int[]{0, 0};
         int longEdge = Math.max(w, h);
-        if (longEdge <= MAX_EDGE) return new int[]{w, h};
+        if (longEdge <= maxEdge) return new int[]{w, h};
         int outW, outH;
         if (w >= h) {
-            outW = MAX_EDGE;
-            outH = Math.max(1, Math.round(h * (float) MAX_EDGE / w));
+            outW = maxEdge;
+            outH = Math.max(1, Math.round(h * (float) maxEdge / w));
         } else {
-            outH = MAX_EDGE;
-            outW = Math.max(1, Math.round(w * (float) MAX_EDGE / h));
+            outH = maxEdge;
+            outW = Math.max(1, Math.round(w * (float) maxEdge / h));
         }
         // 偶数对齐：RGB_565 缩放时奇数边会在边缘留出色带。
+        // 只有下面这条缩小分支才需要 —— 上面原尺寸留存时不重采样，也就没有色带问题。
         outW &= ~1;
         outH &= ~1;
         return new int[]{Math.max(2, outW), Math.max(2, outH)};
@@ -206,8 +239,9 @@ final class LastFrameCache {
      * {@code recycle()} 其中任何一张，都有机会正好回收掉屏幕上那张。
      *
      * <p>所以这里只保留最后一张待回收的，更早的那些直接丢给 GC（{@code Bitmap} 的
-     * {@code BitmapFinalizer} 会释放其 native 像素）。代价是最多滞留一张 4.6 MB 的位图，
-     * 且只在「显示期间缓存被连续作废两次」这种罕见交错下发生 —— 比崩在绘制里划算得多。
+     * {@code BitmapFinalizer} 会释放其 native 像素）。代价是最多滞留一张位图 ——
+     * {@code 2880x1800} 的 {@code RGB_565} 约 10 MB —— 且只在「显示期间缓存被连续作废两次」
+     * 这种罕见交错下发生 —— 比崩在绘制里划算得多。
      */
     private void discard(Bitmap bmp) {
         if (bmp == null) return;

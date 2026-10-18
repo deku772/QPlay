@@ -40,6 +40,7 @@ import android.os.SystemClock
 import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.SystemUI
 import com.bumptech.glide.Glide
+import com.miauto.app.DeviceDisplay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -276,9 +277,24 @@ class MainActivity : BaseActivity() {
      * panel size rather than a hardcoded one. We normalise to long-side-first because a car head
      * unit is landscape and the SDK expects a landscape canvas.
      */
-    private fun startIcocaLink() {
+    private fun startIcocaLink(attempt: Int = 0) {
+        if (isFinishing || isDestroyed) return
+        val size = DeviceDisplay.realSizePx(this)
+        if (size[0] <= 0 || size[1] <= 0) {
+            // 窗口还没 attach 时 WindowManager 给不出尺寸。这时要<b>重试</b>，不能拿一个
+            // 「常见分辨率」顶上 —— 顶上去的值会一路带进协商结果（手机端按它决定编码画布），
+            // 之后没有任何环节会纠正，画面会一直按错误的比例拉伸、触摸也会整体偏移。
+            if (attempt >= SCREEN_SIZE_RETRY_MAX) {
+                AppLog.w("ICCOA: 屏幕分辨率始终取不到（已重试 $attempt 次）→ 本轮不建链")
+                return
+            }
+            // postDelayed 而不是 post：窗口若迟迟不 attach，post 会永远排队，重试上限形同虚设。
+            window.decorView.postDelayed({ startIcocaLink(attempt + 1) }, SCREEN_SIZE_RETRY_DELAY_MS)
+            return
+        }
+        val longSide = maxOf(size[0], size[1])
+        val shortSide = minOf(size[0], size[1])
         val bridge = App.provide(this).icocaBridge
-        val (longSide, shortSide) = currentScreenSize()
         bridge.setScreenSize(longSide, shortSide)
         AppLog.i("ICCOA: display ${longSide}x$shortSide — starting link")
         bridge.start()
@@ -302,17 +318,6 @@ class MainActivity : BaseActivity() {
         startIcocaLink()
     }
 
-    /** Real panel size in pixels, long side first. */
-    private fun currentScreenSize(): Pair<Int, Int> {
-        val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bounds = windowManager.currentWindowMetrics.bounds
-            bounds.width() to bounds.height()
-        } else {
-            val dm = resources.displayMetrics
-            dm.widthPixels to dm.heightPixels
-        }
-        return maxOf(w, h) to minOf(w, h)
-    }
 
     /**
      * Last ICCOA phase this screen saw, used to tell a **real** transition into `Connected` from a
@@ -1060,6 +1065,13 @@ class MainActivity : BaseActivity() {
     companion object {
         private const val permissionRequestCode = 97
         const val EXTRA_LAUNCH_SOURCE = "launch_source"
+
+        /**
+         * 分辨率重试上限与间隔。窗口 attach 通常一帧内完成，2 秒足够宽松；
+         * 超过就本轮不建链 —— 比按错误的画布协商好。
+         */
+        private const val SCREEN_SIZE_RETRY_MAX = 10
+        private const val SCREEN_SIZE_RETRY_DELAY_MS = 200L
 
         /** Launch sources that mean the app opened itself, with nobody necessarily watching. */
         private val AUTOMATIC_LAUNCH_SOURCES = setOf(

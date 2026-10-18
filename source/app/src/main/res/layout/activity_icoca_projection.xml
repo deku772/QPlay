@@ -21,8 +21,10 @@
       刻意 **不 clickable**：占位期间触摸要继续透传给下面的 SurfaceView（→ 手机）。它显示的就是
       用户离开前的那一帧，照着点是对的。
 
-      fitCenter 而不是 fitXY：缓存位图按长边 1920 缩小过，宽高比与 Surface 一致，居中放大即可铺满，
-      即便将来出现宽高比偏差也只是留黑边，不会把画面拉变形。
+      fitCenter 而不是 fitXY：缓存位图与投屏画面同尺寸、宽高比一致（见 LastFrameCache 的
+      maxEdge，长边超过它才缩），本 View 与 SurfaceView 又都是 match_parent，所以铺满屏时正好
+      1:1 —— 若把位图缩得比 Surface 小，这里就会被放大而发虚。即便将来出现宽高比偏差也只是留
+      黑边，不会把画面拉变形。
     -->
     <ImageView
         android:id="@+id/icoca_last_frame"

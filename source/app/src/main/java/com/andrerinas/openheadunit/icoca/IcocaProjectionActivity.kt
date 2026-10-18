@@ -23,6 +23,7 @@ import com.andrerinas.openheadunit.main.MainActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.SystemHome
+import com.miauto.app.IccoaManager
 import kotlinx.coroutines.launch
 
 /**
@@ -64,17 +65,28 @@ class IcocaProjectionActivity : AppCompatActivity() {
      */
     private var bindGeneration = 0
 
-    /** 占位图当前是否显示中（避免重复淡出 / 重复 arm）。 */
+    /** 占位图当前是否显示中（避免重复淡出 / 重复探测）。 */
     private var placeholderShown = false
 
-    /** 这一次的占位图该停留多久再淡出（「手机回桌面」那条路会放宽，见 [LAST_FRAME_HOLD_SLOW_MS]）。 */
-    private var placeholderHoldMs = LAST_FRAME_HOLD_MS
+    /**
+     * 出画探测是否在进行中。
+     *
+     * 只有占位图盖着时才有意义 —— 撤掉占位图的同一瞬间就置 false，
+     * 于是已经在飞的 {@code PixelCopy} 回调回来时不会再碰任何 View。
+     */
+    private var probing = false
 
-    /** 淡出占位图（延时跑）。 */
-    private val fadePlaceholder = Runnable { hideLastFramePlaceholder(fade = true) }
+    /** 探一次：缩略图里有内容就撤占位图，没有就到下一周期再探。 */
+    private val probeRunnable = Runnable { runProbe() }
 
-    /** 兜底撤掉占位图（万一 `castStarted` 一直不来）。 */
-    private val dropPlaceholder = Runnable { hideLastFramePlaceholder(fade = false) }
+    /**
+     * 连续「探测不到内容」的次数，只用于诊断日志节流。
+     *
+     * 这条链没有次数上限（手机不出帧就该一直保留最后一帧），所以它的失效形态是静默的：
+     * 若某个 ROM 的 {@code PixelCopy} 对 {@code SurfaceView} 永远返回全黑缩略图，占位图会
+     * 一直盖着实时画面，日志里却一行都没有。隔一段时间打一条，至少现场能看出「探到了但没内容」。
+     */
+    private var emptyProbes = 0
 
     /**
      * 此刻该用哪个尺寸去绑 Surface：取「此刻」的真实值，而不是回调当时的快照
@@ -230,19 +242,22 @@ class IcocaProjectionActivity : AppCompatActivity() {
                         val connected = state.phase == IcocaBridge.Phase.Connected
                         findViewById<View>(R.id.icoca_hint)?.visibility =
                             if (connected) View.GONE else View.VISIBLE
-                        if (!connected) findViewById<View>(R.id.icoca_resuming)?.visibility = View.GONE
+                        if (!connected) {
+                            findViewById<View>(R.id.icoca_resuming)?.visibility = View.GONE
+                            // 会话不在了就必须连占位图一起撤掉：缓存那侧此刻已经作废，
+                            // 不会再有新画面来顶掉它，留着就是给别人看上一轮会话的残留。
+                            // 异常断连（阶段回到「广播中」）不会销毁本页，这条是唯一的收口。
+                            hideLastFramePlaceholder(fade = false)
+                        }
                     }
                 }
                 launch {
-                    // 画面回来了：解码器重挂面之后首帧还要一会儿，故延时撤恢复态。
+                    // 解码器已重新挂面：首帧还要一会儿，故延时撤恢复态。
+                    // 占位图不走这条时间线 —— 它自己会等 [probeRunnable] 探测到真出画才撤。
                     bridge.castStarted.collect {
                         findViewById<View>(R.id.icoca_resuming)?.let { overlay ->
                             ui.postDelayed({ overlay.visibility = View.GONE }, RESUME_HOLD_MS)
                         }
-                        // 占位图走同一条时间线淡出。SDK 没有可用的「首帧已渲染」信号，
-                        // 只能按「重挂面 + 首帧耗时」定时 —— 宁可多盖半秒，也不要先闪一下黑。
-                        ui.removeCallbacks(fadePlaceholder)
-                        ui.postDelayed(fadePlaceholder, placeholderHoldMs)
                     }
                 }
                 launch {
@@ -302,17 +317,13 @@ class IcocaProjectionActivity : AppCompatActivity() {
                 bridge.resumeCastingIfStillPaused(surface, size[0], size[1])
             }
         }, RESUME_REBIND_DELAY_MS)
-        // 每次回来都从默认值起算：只有下面「已知要等很久」的那条路才放宽；
-        // 不复位的话，走过一次「手机回桌面」后所有普通 BACK 往返都会多盖一秒，反而挡住实时画面。
-        placeholderHoldMs = LAST_FRAME_HOLD_MS
         // 回来先拿最后一帧占位：Surface 重建后内容是空白的，解码器要等手机推来下一个可解码帧才出画。
         val hasPlaceholder = showLastFramePlaceholder()
-        // 「手机回桌面」那条路：手机停在自己的 launcher 上几乎不出帧，首帧可能要好几秒 ——
-        // 占位图留久一点，且没有占位图时才退回文字遮罩。
-        // 普通的 BACK 往返刻意不盖遮罩：那条路手机正在出帧，而遮罩会吃掉司机的触摸。
+        // 「手机回桌面」那条路刻意退回文字遮罩：手机停在自己的 launcher 上几乎不出帧，
+        // 首帧可能要好几秒；没有占位图时才需要它（有占位图时遮罩会盖住画面）。
+        // 普通的 BACK 往返不盖遮罩：那条路手机正在出帧，而遮罩会吃掉司机的触摸。
         if (resumeStatePending) {
             resumeStatePending = false
-            placeholderHoldMs = LAST_FRAME_HOLD_SLOW_MS
             if (!hasPlaceholder) armResumeState()
         }
     }
@@ -338,10 +349,58 @@ class IcocaProjectionActivity : AppCompatActivity() {
         // 登记「正在显示」：缓存这才知道这张位图还不能回收。
         bridge.setLastFrameDisplayed(true)
         placeholderShown = true
-        // 兜底：castStarted 一直不来也不能永远盖着。
-        ui.removeCallbacks(dropPlaceholder)
-        ui.postDelayed(dropPlaceholder, LAST_FRAME_MAX_MS)
+        startProbe()
         return true
+    }
+
+    /**
+     * 周期性探测投屏 Surface 是否已经真的出画。
+     *
+     * <p><b>为什么不能用定时器</b>：占位图盖着的是一张纯黑的空白 Surface，手机侧不出帧就永远
+     * 不会有画面。定时撤掉等于「到点必定黑屏」，无论首帧此前到没到。
+     * 判据只能是「Surface 上真的有内容了」。
+     */
+    private fun startProbe() {
+        ui.removeCallbacks(probeRunnable)
+        probing = true
+        emptyProbes = 0
+        // 第一探刻意延后（比轮询间隔更长，见 [FIRST_PROBE_DELAY_MS]）：刚回来时 Surface 有可能
+        // 还在被系统回收、重建，此刻探到的是旧 Surface 上残留的画面，撤掉占位图就会正好露出
+        // 随后那张空白 Surface —— 而且这条路上探测链会就此终止，之后再也不会撤图。
+        ui.postDelayed(probeRunnable, FIRST_PROBE_DELAY_MS)
+    }
+
+    private fun stopProbe() {
+        probing = false
+        ui.removeCallbacks(probeRunnable)
+    }
+
+    private fun runProbe() {
+        if (!probing) return
+        // 刻意不设探测次数上限：手机息屏 / 停在桌面时缩略图会一直是空的，而那正是「没有新帧就
+        // 一直留着最后一帧」要覆盖的场景，换成到点就撤又回到定时黑屏。代价是手机真在播一张
+        // 全黑画面时占位图也不会撤 —— 那种画面与「没有新帧」在本判据下无法区分，留着更体面。
+        bridge.probeSurfaceContent(surfaceView, IccoaManager.ContentProbe { hasContent ->
+            // 探测是异步的：结果落地时占位图可能已经被撤掉（页面 stop / destroy / 会话结束），
+            // 那时一个 View 都不要再碰。
+            if (!probing) return@ContentProbe
+            if (hasContent) {
+                AppLog.i("ICCOA projection: 探测到 Surface 已出画 → 撤掉最后一帧占位")
+                onPictureBack()
+            } else {
+                emptyProbes++
+                if (emptyProbes == 1 || emptyProbes % PROBE_LOG_EVERY == 0) {
+                    AppLog.w("ICCOA projection: 第 $emptyProbes 次探测仍无画面 → 继续保留最后一帧占位")
+                }
+                ui.postDelayed(probeRunnable, PROBE_INTERVAL_MS)
+            }
+        })
+    }
+
+    /** 画面真的回来了：恢复态遮罩与最后一帧占位一起撤掉，交回实时画面。 */
+    private fun onPictureBack() {
+        findViewById<View>(R.id.icoca_resuming)?.visibility = View.GONE
+        hideLastFramePlaceholder(fade = true)
     }
 
     /**
@@ -350,14 +409,16 @@ class IcocaProjectionActivity : AppCompatActivity() {
      * <p>撤掉时必须 {@code setImageDrawable(null)}（见 [clearPlaceholderImage]）：位图归
      * `LastFrameCache` 所有，会被 `recycle()`；ImageView 若仍持有引用就会画到已回收的位图。
      *
-     * @param fade true 走淡出动画；false 立即撤（页面已不可见 / 兜底超时）
+     * @param fade true 走淡出动画；false 立即撤（页面已不可见 / 会话已结束 / 尺寸已变）
      */
     private fun hideLastFramePlaceholder(fade: Boolean) {
-        ui.removeCallbacks(dropPlaceholder)
-        ui.removeCallbacks(fadePlaceholder)
+        stopProbe()
+        // 先落状态再取 View：取不到 View 时提前 return，若此时 placeholderShown 还是 true，
+        // 下一次 showLastFramePlaceholder() 会以为「已经盖着」而直接返回 —— 而探测链已经在
+        // 上面被停掉了，那张占位图就再也撤不下来。
+        placeholderShown = false
         val view = findViewById<ImageView>(R.id.icoca_last_frame) ?: return
         // 淡出途中 view 仍是 VISIBLE（只是 alpha 在降），所以判据不能只看 placeholderShown。
-        placeholderShown = false
         if (!fade || view.visibility != View.VISIBLE) {
             view.animate().cancel()          // 取消会走 onAnimationCancel → finish()，这里再兜一次
             clearPlaceholderImage(view)
@@ -461,7 +522,9 @@ class IcocaProjectionActivity : AppCompatActivity() {
     companion object {
         /**
          * 下一次 onStart 走的是「已知要等很久」的那条路（由「手机回桌面」置位）：
-         * 占位图停留放宽到 [LAST_FRAME_HOLD_SLOW_MS]，且没有占位图时退回文字遮罩。
+         * 手机停在自己的 launcher 上几乎不出帧，且没有占位图时才退回文字遮罩。
+         *
+         * 占位图本身不受影响 —— 它什么时候撤，一律由 [probeRunnable] 探测到的内容决定。
          */
         @Volatile
         private var resumeStatePending = false
@@ -478,26 +541,40 @@ class IcocaProjectionActivity : AppCompatActivity() {
         private const val BIND_SIZE_RETRY_MS = 400L
 
         /**
-         * 占位图在「解码器已重新挂上面」之后还要停留多久才开始淡出。
+         * 「Surface 是否已经出画」的探测周期，也用作第一探的延后时长。
          *
-         * 取值偏向「多盖一会儿」：多留几百毫秒只是画面晚一点变实时，提前撤掉则会先看到一段纯黑。
+         * 占位图撤掉的时刻由内容决定、不由时间决定：手机侧不出帧时缩略图一直是空的，
+         * 就一直留着最后一帧 —— 这正是「切回来只看得到一两秒就黑屏」的反面。
+         * 因此没有上限定时器，代价只是一次 4.6 KB 缩略图的 {@code PixelCopy}。
+         *
+         * 取 600ms 而非更密：每次探测都是一次 GPU 回读，弱 CPU 的低端车机上放慢一档省下的
+         * 远比「晚 200ms 撤占位图」值钱 —— 撤图动画本身也才 350ms。
          */
-        private const val LAST_FRAME_HOLD_MS = 1_200L
+        private const val PROBE_INTERVAL_MS = 600L
 
-        /** 「手机回桌面」那条路的占位图停留时间：手机几乎不出帧，首帧可能要好几秒。 */
-        private const val LAST_FRAME_HOLD_SLOW_MS = 2_500L
+        /** 探测链没有次数上限，日志按「每 N 次」节流（N × 600ms ≈ 30 秒一条）。 */
+        private const val PROBE_LOG_EVERY = 50
 
         /** 占位图淡出时长。交叉淡出，避免底层 Surface 从黑跳到画面时闪一下。 */
         private const val LAST_FRAME_FADE_MS = 350L
-
-        /** 兜底：`castStarted` 一直没来（手机静止不出帧）也不能永远盖着。 */
-        private const val LAST_FRAME_MAX_MS = 6_000L
 
         /** 判定为旋转过渡态后，等终态尺寸的时长；超时仍无终态就用当前尺寸兜底绑一次。 */
         private const val ORIENTATION_SETTLE_MS = 1_200L
 
         /** 回前台后延迟多久再检查「Surface 还在但没人重绑」——避开 surfaceDestroyed 的收尾竞态。 */
         private const val RESUME_REBIND_DELAY_MS = 700L
+
+        /**
+         * 第一探的延后时长 —— <b>必须晚于</b> [RESUME_REBIND_DELAY_MS] 那次重绑。
+         *
+         * 重绑之前探到的是将死的旧 Surface 上残留的画面：那时撤占位图，露出的正是重绑后那张
+         * 空白 Surface，而探测链在撤图那一刻就终止了，之后手机不出帧就一直黑着。宁可让占位图
+         * 多盖 100ms，也不要抢在重绑前面。
+         *
+         * （必须声明在 [RESUME_REBIND_DELAY_MS] 之后：companion object 里的 {@code const val}
+         * 不支持前向引用。）
+         */
+        private const val FIRST_PROBE_DELAY_MS = RESUME_REBIND_DELAY_MS + 100L
 
         /** 首帧到达前的等待，到点撤掉恢复态。 */
         private const val RESUME_HOLD_MS = 2_500L
