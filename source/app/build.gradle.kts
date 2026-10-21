@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmOptions
 import java.util.Properties
 import java.io.FileInputStream
+import java.io.InputStreamReader
 // 顶层 `java` 被 Gradle 扩展名遮蔽：java.util.zip / java.io 的全限定名无法解析，
 // 必须显式 import 这些 JDK 类后用短名（否则末尾的 dex 注入任务编译不过）。
 import java.util.zip.ZipFile
@@ -87,8 +88,8 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.1.8.1"
+        versionCode = 19
+        versionName = "0.1.9"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -148,7 +149,10 @@ android {
 
             if (keyfile.exists()) {
                 val keyprops = Properties()
-                keyprops.load(FileInputStream(keyfile))
+                // 显式按 UTF-8 解码：Properties.load(InputStream) 用 ISO-8859-1，
+                // storeFile 含非 ASCII 目录（如中文 home 路径）时会被静默解成乱码 → 无签名产物。
+                InputStreamReader(FileInputStream(keyfile), Charsets.UTF_8)
+                    .use { s -> keyprops.load(s) }
 
                 // key.properties lives at the repo root, so resolve a relative storeFile
                 // against the root project too — `file(...)` would resolve it against the
@@ -163,7 +167,8 @@ android {
                 if (keyprops.containsKey("keyPassword")) keyPassword = keyprops.getProperty("keyPassword")
             } else if (signingPropsFile.exists()) {
                 val props = Properties()
-                props.load(FileInputStream(signingPropsFile))
+                InputStreamReader(FileInputStream(signingPropsFile), Charsets.UTF_8)
+                    .use { s -> props.load(s) }
 
                 storePassword = props.getProperty("HEADUNIT_KEYSTORE_PASSWORD")
                 keyPassword = props.getProperty("HEADUNIT_KEY_PASSWORD")
@@ -344,9 +349,23 @@ dependencies {
 // =====================================================================
 val sdkDex = file("libs/icar-sdk.dex")
 val sdkDexBytes: ByteArray = if (sdkDex.exists()) sdkDex.readBytes() else ByteArray(0)
-val iccoaSdkHome = (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT"))
-    ?.let { file(it) }
-    ?: file("C:/Users/Administrator/AppData/Local/Android/Sdk")
+// SDK 根目录探测顺序：ANDROID_HOME / ANDROID_SDK_ROOT 环境变量 → local.properties 的 sdk.dir
+// → 用户目录下默认的 Android/Sdk。
+// （Windows 侧原先在此硬编码回退到 C:/Users/Administrator/AppData/Local/Android/Sdk，
+//   换机器/换系统一律失效；改成跨平台探测，本机为 /home/administrator/Android/Sdk。）
+val iccoaSdkFallback = file(System.getProperty("user.home")).resolve("Android/Sdk")
+val iccoaSdkHome = listOfNotNull(
+    System.getenv("ANDROID_HOME")?.let { file(it) },
+    System.getenv("ANDROID_SDK_ROOT")?.let { file(it) },
+    Properties().let { p ->
+        val lp = rootProject.file("local.properties")
+        if (lp.exists()) {
+            InputStreamReader(FileInputStream(lp), Charsets.UTF_8).use { s -> p.load(s) }
+        }
+        p.getProperty("sdk.dir")?.let { file(it) }
+    },
+    iccoaSdkFallback,
+).firstOrNull { it.exists() } ?: iccoaSdkFallback
 val iccoaBuildToolsDir = iccoaSdkHome.resolve("build-tools").listFiles()
     ?.filter { it.isDirectory }
     ?.filter { it.resolve("zipalign").exists() && it.resolve("lib/apksigner.jar").exists() }
@@ -378,8 +397,10 @@ val injectIccoaDex = tasks.register("injectIccoaDex") {
         // Signing material for the release variant is resolved here (rather than reusing
         // android.signingConfigs) so a missing/misconfigured key.properties degrades into a
         // loud warning instead of an exec() crash mid-build.
-        val releaseKeyProps = rootProject.file("key.properties").takeIf { it.exists() }?.let {
-            Properties().apply { FileInputStream(it).use { s -> load(s) } }
+        val releaseKeyProps = rootProject.file("key.properties").takeIf { it.exists() }?.let { kf ->
+            Properties().apply {
+                InputStreamReader(FileInputStream(kf), Charsets.UTF_8).use { s -> load(s) }
+            }
         }
         val releaseKeystore = releaseKeyProps?.getProperty("storeFile")?.let { declared ->
             listOf(rootProject.file(declared), file(declared)).firstOrNull { it.exists() }

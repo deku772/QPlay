@@ -843,6 +843,15 @@ class MainActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Every spontaneous "MiAuto came to the front on its own" arrives through here, and until now
+        // it logged nothing at all — a singleTask relaunch is invisible in a report, which is exactly
+        // why the Bluetooth auto-start jumps were so hard to attribute. `onCreate` logs a launch
+        // source, but a relaunch never reaches `onCreate`.
+        AppLog.i(
+            "MainActivity: onNewIntent action=${intent.action ?: "none"} " +
+                    "launcher=${intent.hasCategory(Intent.CATEGORY_LAUNCHER)} " +
+                    "source=${intent.getStringExtra(EXTRA_LAUNCH_SOURCE) ?: "none"}"
+        )
         handleLaunchIntent(intent)
     }
 

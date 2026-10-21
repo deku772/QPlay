@@ -50,3 +50,9 @@ source/.idea/
 # 仓库内 releases/ 只保留 MiAuto-<version>.apk.sha256。
 releases/*.apk
 releases/*.idsig
+
+# ---------- 8. 桩 jar 重建脚本的中间产物 ----------
+# rebuild-audio-attributes.sh 先把新 jar 写成 .tmp 再原子替换；只有被强杀时才会留下残骸。
+# 安全副本刻意写到系统临时目录而不是这里（见脚本注释）—— 仓库里已经有这份 jar 的历史。
+source/app/stubs/*.tmp
+source/app/stubs/*.jar.before-*

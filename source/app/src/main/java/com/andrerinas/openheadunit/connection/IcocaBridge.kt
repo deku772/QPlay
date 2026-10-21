@@ -2,6 +2,7 @@ package com.andrerinas.openheadunit.connection
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceView
@@ -86,6 +87,17 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     val carHomeRequested: SharedFlow<Unit> = _carHomeRequested.asSharedFlow()
 
     /**
+     * When the car last followed a `GO_TO_DESKTOP` report, and when the cast last (re)started —
+     * the two inputs [PhoneGoHomePolicy] needs.
+     *
+     * Plain fields are enough: [IccoaManager] funnels every callback through its main-thread
+     * `Handler` (`main.post` for both `onCastStarted` and `onConnectionState`), so both are written
+     * and read on the car's main thread and can never be observed half-updated.
+     */
+    private var lastGoHomeAtMs: Long? = null
+    private var lastCastStartedAtMs: Long? = null
+
+    /**
      * Fires whenever the SDK re-attaches the decoder to a surface (`onCastStarted`).
      *
      * Not the same as [state] becoming [Phase.Connected]: when the driver comes back to the mirror
@@ -129,6 +141,22 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     }
 
     val isStarted: Boolean get() = started
+
+    /**
+     * True while a phone session is established.
+     *
+     * Anything that would put another screen on top of a running projection has to check this. The
+     * equivalent Android Auto guard, `CommManager.isConnected`, cannot stand in for it: MiAuto ships
+     * as an ICCOA-only build, so that one reads false for the entire drive and every "are we
+     * projecting?" check built on it silently never fires.
+     *
+     * Deliberately **excludes** [Phase.Pairing], which is the opposite case: pairing needs the car to
+     * show the PIN, the link is only ever started from `MainActivity`, and a session can be pairing
+     * while the app sits backgrounded on someone else's screen. Suppressing an auto-start there would
+     * strand the driver with the phone pairing into a screen nobody can see.
+     */
+    val isSessionConnected: Boolean
+        get() = state.value.phase == Phase.Connected
 
     /**
      * Drops the current session **and stays down**: the link stops advertising, so the phone cannot
@@ -335,10 +363,29 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         // 6 = UCAR_DEVICE_GO_TO_HOME：手机自己回桌面了（用户在镜像里按了手机的 Home/主屏手势，
         // 或直接在手机上退出 CarWith 界面）。车机跟着回车机首页 —— 这就是「返回车机」的唯一入口，
         // 所以投屏页不再需要一颗「返回车机」按钮。
-        // 7 = 手机回前台，与「返回车机」无关，忽略。
-        if (stateCode == UCAR_DEVICE_GO_TO_HOME) {
-            AppLog.i("ICCOA: 手机已回桌面（state=6）→ 车机跟随返回车机首页")
-            _carHomeRequested.tryEmit(Unit)
+        // 7 = UCAR_DEVICE_BACK_TO_FOREGROUND：手机回到自己的投屏界面，是 6 的反向信号。
+        //
+        // 这两个状态合起来走 [PhoneGoHomePolicy]：实测手机会在车机每次重新绑定画面后约 2 秒回报
+        // 一次 6（而不是只在用户真按 Home 时报一次），无条件跟随就把司机卡在「投屏 ↔ 车机桌面」
+        // 的弹跳圈里。判定规则与取证都在那个纯策略类里。
+        if (stateCode == UCAR_DEVICE_GO_TO_HOME || stateCode == UCAR_DEVICE_BACK_TO_FOREGROUND) {
+            val event = if (stateCode == UCAR_DEVICE_GO_TO_HOME) {
+                PhoneGoHomePolicy.Event.GO_TO_DESKTOP
+            } else {
+                PhoneGoHomePolicy.Event.BACK_TO_FOREGROUND
+            }
+            val now = SystemClock.elapsedRealtime()
+            val decision = PhoneGoHomePolicy.decide(event, now, lastGoHomeAtMs, lastCastStartedAtMs)
+            if (decision.goHome) {
+                lastGoHomeAtMs = now
+                AppLog.i("ICCOA: 手机已回桌面（state=6）→ 车机跟随返回车机首页")
+                _carHomeRequested.tryEmit(Unit)
+            } else {
+                AppLog.i("ICCOA: ${decision.detail.orEmpty()}")
+                // 手机明确回到了自己的投屏界面：上一笔「已跟随回桌面」到此为止，
+                // 否则司机关掉手机投屏后紧接着的那次真 Home 会被误当成重复上报。
+                if (decision.ignored == PhoneGoHomePolicy.Ignore.BACK_TO_FOREGROUND) lastGoHomeAtMs = null
+            }
             return
         }
         val phase = when (stateCode) {
@@ -347,9 +394,15 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
             // 用户手动断开 / 手机端主动断开 → Disconnected（等用户点「连接」）；
             // 异常断连 → Advertising（IccoaManager 已经开始重播，手机马上能连回来）。
             1, 3, 5 -> if (manager.isPaused) Phase.Disconnected else Phase.Advertising
-            else -> return // 7：手机回前台，不改变界面阶段
+            else -> return // 其它未识别的状态码：不改界面阶段
         }
         AppLog.i("ICCOA: connection state $stateCode -> $phase")
+        // 会话边界：上一轮会话里「已经跟随过一次回桌面」不该影响这一轮，同理换面回声窗口。
+        // lastCastStartedAtMs 只在断开时清 —— 连接分支紧接着就会由 onCastStarted 重新写。
+        if (phase == Phase.Disconnected || phase == Phase.Advertising) {
+            lastGoHomeAtMs = null
+            lastCastStartedAtMs = null
+        }
         updatePhase(phase)
     }
 
@@ -367,6 +420,9 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
 
     override fun onCastStarted() {
         AppLog.i("ICCOA: cast started")
+        // 车机（重新）把解码器挂到一块新表面上，手机侧往往把这一眼当成「投屏被切走」，几秒后回报
+        // 一次 GO_TO_DESKTOP。把这个时刻交给 [PhoneGoHomePolicy] 用来认回声。
+        lastCastStartedAtMs = SystemClock.elapsedRealtime()
         updatePhase(Phase.Connected)
         _castStarted.tryEmit(Unit)
     }
@@ -396,5 +452,8 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     private companion object {
         /** `UCarConnectState.UCAR_DEVICE_GO_TO_HOME` —— 手机回桌面。 */
         const val UCAR_DEVICE_GO_TO_HOME = 6
+
+        /** `UCarConnectState.UCAR_DEVICE_BACK_TO_FOREGROUND` —— 手机回到投屏界面，6 的反向信号。 */
+        const val UCAR_DEVICE_BACK_TO_FOREGROUND = 7
     }
 }

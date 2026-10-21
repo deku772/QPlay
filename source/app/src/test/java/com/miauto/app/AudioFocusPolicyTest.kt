@@ -89,4 +89,37 @@ class AudioFocusPolicyTest {
         assertEquals(3, AudioFocusPolicy.strikesAfterFocusEvent(3, -1))
         assertEquals(3, AudioFocusPolicy.strikesAfterFocusEvent(3, 0))
     }
+
+    @Test
+    fun `a focus we abandoned ourselves is re-armed sooner than a focus we were stripped of`() {
+        // -5 is reported only by stopPlayer()/abandonAudioFocus(), i.e. WE handed focus back, so there
+        // is nobody to wait out; -1/-4 mean somebody else holds it (or the policy refused us) and a
+        // grab that soon would evict the car's radio/navigation and start a fresh GAIN-LOSS round.
+        //
+        // This is the measured majority of the dropout: 3 of the 5 music-focus gaps in
+        // DiAuto-report-20261021-083257 (28.6s of 42.4s) started with -5, at 6.3s / 9.9s / 12.5s each.
+        assertTrue(AudioFocusPolicy.shouldRearm(true, true, -5, 2_000, 0, 60_000))
+        assertFalse(AudioFocusPolicy.shouldRearm(true, true, -1, 2_000, 0, 60_000))
+        assertFalse(AudioFocusPolicy.shouldRearm(true, true, -4, 2_000, 0, 60_000))
+    }
+
+    @Test
+    fun `the faster grace still leaves a beat for the SDK to re-arm its own latch`() {
+        // createPlayer() opens the latch by itself when focusGain == 1, so an abandon followed by a
+        // player rebuild needs no help from us. Do not spend a strike inside that window.
+        assertFalse(AudioFocusPolicy.shouldRearm(true, true, -5, 500, 0, 60_000))
+        assertTrue(AudioFocusPolicy.shouldRearm(true, true, -5, AudioFocusPolicy.REARM_AFTER_ABANDON_MS, 0, 60_000))
+    }
+
+    @Test
+    fun `the fast path does not bypass the throttle or the budget`() {
+        // Spacing between re-arms and the give-up cap exist to stop us hammering requestAudioFocus;
+        // shortening only the initial grace must not quietly remove either.
+        assertFalse(AudioFocusPolicy.shouldRearm(true, true, -5, 60_000, 1, 1_000))
+        assertFalse(
+            AudioFocusPolicy.shouldRearm(
+                true, true, -5, 60_000, AudioFocusPolicy.MAX_STRIKES, 60_000
+            )
+        )
+    }
 }

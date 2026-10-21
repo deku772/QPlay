@@ -10,9 +10,12 @@ import androidx.core.app.NotificationCompat
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
+import com.andrerinas.openheadunit.aap.AutoStartUiPolicy
 import com.andrerinas.openheadunit.main.MainActivity
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.ProjectionVisibility
 import com.andrerinas.openheadunit.utils.Settings
+import android.os.SystemClock
 import android.os.UserManager
 import android.os.Build
 
@@ -58,6 +61,22 @@ class AutoStartReceiver : BroadcastReceiver() {
                 } catch (e: Exception) {
                     serviceStarted = false
                     AppLog.e("Failed to start AapService from background: ${e.message}")
+                }
+
+                // Only this connect may show something — see AutoStartUiPolicy. The phone's Bluetooth
+                // link flaps in bursts, and every ACL_CONNECTED used to drag MainActivity in front of
+                // the mirror. Starting the service above is untouched; this gates the visible half
+                // only, exactly where the regression was. The stamp is shared with the Wi-Fi
+                // auto-start, which AapService re-runs from right here.
+                val decision = AutoStartUiPolicy.evaluate(
+                    projectionOnScreen = !isLocked && ProjectionVisibility.isOnScreen(context),
+                    now = SystemClock.elapsedRealtime(),
+                )
+                if (!decision.launch) {
+                    // INFO, not debug: the in-app report collects INFO, and this line is the whole
+                    // proof that a spontaneous jump was correctly refused.
+                    AppLog.i("AutoStartReceiver: 本次蓝牙自启动不拉起界面（${decision.suppressed}）")
+                    return
                 }
 
                 // Also attempt to start the UI (might be blocked on Android 10+ without special permission)

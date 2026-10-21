@@ -289,6 +289,8 @@ class IcocaProjectionActivity : AppCompatActivity() {
                 launch {
                     // 手机端按 Home：SDK 上报 UCAR_DEVICE_GO_TO_HOME，车机跟着回桌面。
                     // 会话保持运行 —— 只是换屏，音频继续，点图标可直接回投屏。
+                    // 哪些上报算「真的回了桌面」由 IcocaBridge 里的 PhoneGoHomePolicy 判定：手机会在
+                    // 车机每次换面后约 1~2 秒回声一次，这里收到的已经是筛过的。
                     bridge.carHomeRequested.collect {
                         AppLog.i("ICCOA projection: phone went home — car home (activity kept)")
                         resumeStatePending = true

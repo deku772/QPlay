@@ -21,6 +21,7 @@ import com.ucar.vehiclesdk.IPhoneDataListener;
 import com.ucar.vehiclesdk.UCarAdapter;
 import com.ucar.vehiclesdk.UCarCommon;
 import com.ucar.vehiclesdk.UCarConfig;
+import com.ucar.vehiclesdk.audio.UCarAudioManager;
 
 import java.util.List;
 import java.util.Random;
@@ -159,6 +160,12 @@ public class IccoaManager {
      */
     private volatile boolean paused = false;
 
+    /**
+     * 本会话内<b>连续</b>「无线建链类失败」（10003/10006/10008）的次数，用于 {@link ReconnectBackoff}
+     * 的指数退避档位。连接成功、或走通一次重播即复位。
+     */
+    private int wirelessFailStreak = 0;
+
     /** 手机当前是否在放歌（ICCOA 的 MusicInfo）。只用于把 PLAY_PAUSE 翻成 PLAY 或 PAUSE。 */
     private volatile boolean musicPlaying = false;
 
@@ -256,6 +263,90 @@ public class IccoaManager {
     private static final long AUDIO_FOCUS_POLL_MS = 2_000L;
 
     /**
+     * 非音乐流预缓冲水位的写入通道。
+     *
+     * <p>{@code UCarAdapter.handleOnAudioPlayerControl(AudioPlayerControl)} 在真实 dex 里是
+     * <b>private</b>，而 {@code stubs/icar-sdk-stubs.jar} 也没有声明它；反过来 {@code AudioPlayerControl}
+     * 这个类本身在桩里是齐的（公开无参构造 + 三个 setter）。所以对象构造保持类型安全，只有这一次调用
+     * 走反射 + {@code setAccessible}。不补桩是因为给 {@code UCarAdapter} 重新生成桩等于手工复刻它全部
+     * 成员，漏一个签名的坏法和其余 500 个类一样安静（编译期看不出、运行时才炸）。
+     *
+     * <p>探测只做一次并缓存：拿不到方法就永久放弃（{@code null} + {@link #bufferingEntryProbed}
+     * 标记），行为退回今天的 100ms 下限，不影响任何其它音频逻辑。
+     */
+    private java.lang.reflect.Method bufferingEntry;
+    private boolean bufferingEntryProbed;
+    /**
+     * 已就哪个音源打过水位日志（存 {@code UCarCommon.AudioType} 取值）。
+     *
+     * <p>台账<b>按音源</b>记而不是一个总开关：一个 boolean 会让第一个命中的音源（实际是
+     * STREAM_NOTIFICATION）把日志吃光，导航明明也被抬了却在报告里查不到 —— 在车上就会误判成
+     * "导航没生效"。判据与状态转移都在 NonMusicBufferingPolicy（可单测）。
+     */
+    private int[] bufferingFloorAnnounced = new int[0];
+
+    /**
+     * 把导航播报 / 通知音的预缓冲水位从 SDK 下限 100ms 抬到 200ms。取 200、为什么只动这两个音源、
+     * 为什么能在播放器未建时推，全部记在 {@link NonMusicBufferingPolicy}。
+     *
+     * @param type 目标音源；不在表里的（音乐、通话、未覆盖音源）直接返回，绝不推
+     */
+    private void applyBufferingFloor(UCarCommon.AudioType type) {
+        UCarAdapter a = adapter;
+        if (a == null || type == null) return;
+        final int ms = NonMusicBufferingPolicy.bufferingMsFor(type.getValue());
+        if (ms <= 0) return;
+        try {
+            if (!bufferingEntryProbed) {
+                bufferingEntryProbed = true;
+                try {
+                    // 必须是 getDeclaredMethod：这个方法在真实 dex 里是 PRIVATE
+                    // （`access : 0x0002`，与同为 SDK 入口的 allowGainAudioFocus 的 `0x0001 PUBLIC` 相对）。
+                    // jadx 把它渲染成了 public，只核"名字+签名存在"是查不出来的 —— 第一次上车就是这样
+                    // 白跑了一趟。getMethod 只找 public，会静默抛 NoSuchMethodException。
+                    // 它 private 意味着这是 SDK 内部接收手机消息的入口，我们从外面喂它是越界用法；
+                    // 但这是应用侧唯一能设水位的门，且失败会自动退回今天的行为，故可接受。
+                    java.lang.reflect.Method m = UCarAdapter.class.getDeclaredMethod(
+                            "handleOnAudioPlayerControl", UCarAudioManager.AudioPlayerControl.class);
+                    m.setAccessible(true);   // 本进程内自己的 dex，不受框架隐藏 API 名单约束
+                    bufferingEntry = m;
+                } catch (NoSuchMethodException e) {
+                    bufferingEntry = null;
+                    log("! SDK 未提供 handleOnAudioPlayerControl → 导航/通知水位保持默认 100ms（"
+                            + e.getMessage() + "）");
+                }
+            }
+            java.lang.reflect.Method m = bufferingEntry;
+            if (m == null) return;
+            UCarAudioManager.AudioPlayerControl c = new UCarAudioManager.AudioPlayerControl();
+            c.setAudioType(type);
+            c.setBufferingCount(ms);
+            c.setSpeedAdjustStep(NonMusicBufferingPolicy.speedAdjustStepMs());
+            m.invoke(a, c);
+            // 每个被抬的音源各打一行，之后同一音源不再刷；INFO 级是硬要求 —— DiAuto 报告只收
+            // INFO 以上，否则改了什么在车上根本看不出来。
+            if (NonMusicBufferingPolicy.shouldAnnounce(bufferingFloorAnnounced, type.getValue())) {
+                bufferingFloorAnnounced =
+                        NonMusicBufferingPolicy.noteAnnounced(bufferingFloorAnnounced, type.getValue());
+                log(NonMusicBufferingPolicy.announceLine(type.getValue(), String.valueOf(type)));
+            }
+        } catch (Throwable t) {
+            log("! 写入音频水位失败（保持默认，不影响播放）: " + t);
+        }
+    }
+
+    /** 会话建立时用：把该抬的音源先推一遍，值会存进 mPlayersParams，等建播放器时立刻生效。 */
+    private void primeBufferingFloors() {
+        UCarAdapter a = adapter;
+        if (a == null) return;
+        bufferingFloorAnnounced = new int[0];   // 新会话：每个音源都要重新报一次，便于上车逐条核对
+        for (int typeValue : NonMusicBufferingPolicy.typesToPrime()) {
+            UCarCommon.AudioType t = UCarCommon.AudioType.fromInt(typeValue);
+            if (t != null) applyBufferingFloor(t);
+        }
+    }
+
+    /**
      * 音频看门狗：会话期间每 2 秒看一次「手机在放歌但焦点是丢的」并补一次
      * {@code allowGainAudioFocus()}。
      *
@@ -322,6 +413,40 @@ public class IccoaManager {
      * {@code AudioManager} 的模式是不是还停在通话模式（那会把媒体声甩到听筒/通话通路）。
      * 打印本身不改任何状态，出问题时一眼能定位到是链路还是车机音频策略。
      */
+    /**
+     * 导航播报播放侧 usage 的运行时覆盖，供上车扫「车机把哪个 usage 认成它那一路导航通道」。
+     *
+     * <p>用 {@code Settings.Global} 而不是隐藏 API {@code SystemProperties} 或 SharedPreferences：
+     * 它公开、adb 一行可改、release 签名包也不需要 root（{@code SharedPreferences} 那条在 release 包上
+     * adb 根本写不进去，{@code run-as} 只对 debuggable 有效）。读是免费权限。
+     *
+     * <p>车机上：{@code adb shell settings put global miauto_nav_usage 12}（13 / 16 / 22 / 1 依次试），
+     * 每改一次重新触发一次导航播报即可，不用重编包。返回 0 = 未设置/非法，策略表用默认值。
+     */
+    private static final String NAV_USAGE_SETTING = "miauto_nav_usage";
+
+    private int guidanceUsageOverride() {
+        try {
+            String raw = android.provider.Settings.Global.getString(
+                    appCtx.getContentResolver(), NAV_USAGE_SETTING);
+            if (raw == null || raw.trim().isEmpty()) return 0;
+            int requested = Integer.parseInt(raw.trim());
+            // 传 0 当 fallback：返回 0 就说明这个值被策略挡掉了（会命中通话态或语义冲突）。
+            int accepted = AudioFocusAttributionPolicy.acceptedGuidanceUsage(requested, 0);
+            if (accepted == 0) {
+                log("! 导航 usage 覆盖值 " + requested + " 被拒绝（会命中 SDK 通话态 / 与哨兵值冲突）→ 用默认");
+                return 0;
+            }
+            if (accepted != requested) {
+                log("导航 usage 覆盖值 " + requested + " 未识别 → 用默认");
+                return 0;
+            }
+            return accepted;
+        } catch (Throwable t) {
+            return 0;   // 读不到就当没设，走默认
+        }
+    }
+
     private void logAudioDiagnostics() {
         try {
             AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
@@ -337,8 +462,110 @@ public class IccoaManager {
                 log("! 车机把媒体音轨静音/音量 0 —— 这种情况下 SDK 播放正常但听不到声音，"
                         + "请先把媒体音量调起来再判断");
             }
+            logAudioTopology(am);
         } catch (Throwable t) {
             log("音频环境读取失败: " + t);
+        }
+    }
+
+    /**
+     * 车机音频拓扑快照。
+     *
+     * <p>存在的理由很实际：「导航音该用哪个 usage 才会被送到车机留给导航的那一路功放通道」这件事，
+     * 映射表整个在应用层之下（audio policy / HAL / ACDB），而 {@code AudioDeviceInfo.getMaxChannels()}
+     * 是 API 30、车机是 API 29，<b>应用在车上根本查不到</b>。DiAuto 报告又只收应用日志，拿不到系统音频
+     * tag。于是把还能查的东西在会话建立时打全，让下一次上车那份报告至少能说清：车暴露了哪些输出、
+     * 有没有 TYPE_BUS 这类独立总线、哪些音量组真的存在。没有这些数据，通道映射适配只能是猜。
+     *
+     * <p>每个调用都单独 try/catch 并带 SDK_INT 判断：这里只列了 API 23/24 就稳定的方法，但车机 ROM 是
+     * 定制过的，不能让一句诊断把会话建立带崩。
+     */
+    private void logAudioTopology(AudioManager am) {
+        if (android.os.Build.VERSION.SDK_INT < 23) {
+            log("音频拓扑：跳过（getDevices 需 API 23，当前 " + android.os.Build.VERSION.SDK_INT + "）");
+            return;
+        }
+        try {
+            StringBuilder devices = new StringBuilder();
+            int bus = 0;
+            for (android.media.AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                if (d == null || !d.isSink()) continue;
+                if (d.getType() == AudioFocusAttributionPolicy.DEVICE_TYPE_BUS) bus++;
+                devices.append(' ').append(deviceTypeName(d.getType()))
+                        .append("(addr=").append(d.getAddress().isEmpty() ? "-" : d.getAddress()).append(')');
+            }
+            log("音频拓扑·输出设备:" + (devices.length() == 0 ? " 无" : devices.toString())
+                    + "；TYPE_BUS 总线数=" + bus
+                    + (bus > 0 ? " ← 车机确实暴露了可独立映射的音频总线" : ""));
+        } catch (Throwable t) {
+            log("音频拓扑·输出设备读取失败: " + t);
+        }
+        try {
+            StringBuilder groups = new StringBuilder();
+            // 逐个音量组问一遍：车机往往有定制组（导航、提示、语音），打印 max>0 的那些，
+            // 就能看出它把「压低」做在哪个组上 —— 这直接决定 usage 该报成什么。
+            // 只标确定的名字，其余按编号原样输出，不在这里靠记忆猜。
+            int[] candidates = {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14};
+            for (int s : candidates) {
+                try {
+                    int m = am.getStreamMaxVolume(s);
+                    if (m <= 0) continue;
+                    groups.append(' ').append(streamName(s)).append('=').append(am.getStreamVolume(s))
+                            .append('/').append(m);
+                } catch (Throwable ignored) {
+                    // 这台车没有这个组，跳过
+                }
+            }
+            log("音频拓扑·音量组：" + (groups.length() == 0 ? " 仅默认" : groups.toString())
+                    + "；speakerphoneOn=" + am.isSpeakerphoneOn());
+        } catch (Throwable t) {
+            log("音频拓扑·音量组读取失败: " + t);
+        }
+    }
+
+    private static String deviceTypeName(int type) {
+        switch (type) {
+            case 1: return "earpiece";
+            case 2: return "speaker";
+            case 3: return "wired_headset";
+            case 4: return "wired_headphones";
+            case 5: return "line_analog";
+            case 6: return "line_digital";
+            case 7: return "bt_sco";
+            case 8: return "bt_a2dp";
+            case 9: return "hdmi";
+            case 10: return "hdmi_arc";
+            case 11: return "usb_device";
+            case 12: return "usb_accessory";
+            case 13: return "dock";
+            case 14: return "fm";
+            case 15: return "builtin_mic";
+            case 19: return "aux_line";
+            case 21: return "BUS";
+            case 22: return "usb_headset";
+            case 23: return "hearing_aid";
+            case 24: return "speaker_safe";
+            case 25: return "remote_submix";
+            case 26: return "ble_headset";
+            case 27: return "ble_speaker";
+            case 29: return "hdmi_earc";
+            default: return "type" + type;
+        }
+    }
+
+    private static String streamName(int id) {
+        switch (id) {
+            case 0: return "call";
+            case 1: return "system";
+            case 2: return "ring";
+            case 3: return "media";
+            case 4: return "alarm";
+            case 5: return "notif";
+            case 6: return "bt_sco";
+            case 7: return "system_ed";
+            case 8: return "dtmf";
+            case 10: return "accessib";
+            default: return "stream" + id;
         }
     }
 
@@ -380,9 +607,27 @@ public class IccoaManager {
     };
 
     private void scheduleReAdvertise() {
-        main.removeCallbacks(reAdvertiseRunnable);
-        main.postDelayed(reAdvertiseRunnable, RE_ADVERTISE_DELAY_MS);
+        scheduleReAdvertiseAfter(RE_ADVERTISE_DELAY_MS);
     }
+
+    /** 可指定延时的重播排程；{@link ReconnectBackoff} 用它对无线建链失败做指数退避。 */
+    private void scheduleReAdvertiseAfter(long delayMs) {
+        main.removeCallbacks(reAdvertiseRunnable);
+        main.postDelayed(reAdvertiseRunnable, delayMs);
+    }
+
+    /**
+     * defer state=5 的兜底：万一配对的 {@code DISCONNECTED(1)} 回调没来（不同手机/固件时序差异），
+     * 3 秒后按「异常断连」补一次重播，绝不把会话永久留在悬空状态。真 state=1 到达时会取消它。
+     */
+    private static final long CAST_STOP_RECONSIDER_MS = 3_000L;
+    private final Runnable castStopReconsiderRunnable = () -> {
+        if (paused || sessionActive || castGate.isStarted()) return;
+        log("★ 投屏停止(5)后 " + (CAST_STOP_RECONSIDER_MS / 1000)
+                + " 秒仍无 DISCONNECTED(1) → 按异常断连补一次重播");
+        scheduleReAdvertise();
+        scheduleAutoRefresh();
+    };
 
     /**
      * 配对码看门狗：每隔 {@link #AUTO_REFRESH_INTERVAL_MS} 检查一次，仍未连上就重播一次。
@@ -1385,8 +1630,10 @@ public class IccoaManager {
                     // 真连上了：撤销待执行的重新广播，免得刚连上就被重播打断。
                     sessionActive = true;
                     negotiating = false;
+                    wirelessFailStreak = ReconnectBackoff.resetStreak();   // 链路活了，退避复位
                     cancelRescue();
                     main.removeCallbacks(reAdvertiseRunnable);
+                    main.removeCallbacks(castStopReconsiderRunnable);
                     // ★ 会话期间必须保住 Wi-Fi 与 CPU，否则音频会被省电策略打断（见 SessionKeepAlive）。
                     keepAlive.acquire();
                     // ★ 每次会话建立都把音频焦点的「一次性闩」重新打开。
@@ -1409,6 +1656,9 @@ public class IccoaManager {
                     }
                     armAudioFocusGuard();
                     logAudioDiagnostics();
+                    // 会话一建立就把非音乐流的预缓冲水位抬起来：此刻导航/通知的播放器还没建，
+                    // 但参数会被存进 mPlayersParams，建播放器时立刻被读取应用，所以不用等第一句播报。
+                    primeBufferingFloors();
                     // ★ SDK 在建链完成时会自己 stopAdvertise()，我们的兜底广播必须同步停 ——
                     //   会话期间还在广播，手机端会把车机当成「可连接的陌生设备」反复重扫，
                     //   廉价蓝牙/Wi-Fi 共用前端时还会互相抢时隙（掉线、卡顿的来源之一）。
@@ -1434,7 +1684,16 @@ public class IccoaManager {
                         log("（已停机，不再重播）");
                         break;
                     }
-                    scheduleReAdvertise();
+                    // 无线建链类失败（P2P/热点没建成、握手无疾而终）说明射频还在回收，硬撞只会拉长
+                    // 恢复时间 → 按连续次数指数退避；其它错误码与射频无关，维持固定 base 间隔。
+                    wirelessFailStreak = ReconnectBackoff.streakAfterFailure(wirelessFailStreak, param);
+                    boolean wireless = ReconnectBackoff.isWirelessBringupFailure(param);
+                    long backoffMs = ReconnectBackoff.nextDelayMs(wireless, wirelessFailStreak);
+                    if (wireless && backoffMs > RE_ADVERTISE_DELAY_MS) {
+                        log("  ↳ 连续无线建链失败 " + wirelessFailStreak
+                                + " 次 → 退避 " + backoffMs + "ms 后重播，等 P2P 组干净回收");
+                    }
+                    scheduleReAdvertiseAfter(backoffMs);
                     scheduleAutoRefresh();
                     final int code = param;
                     main.post(() -> listener.onConnectFailed(code));
@@ -1445,6 +1704,8 @@ public class IccoaManager {
                     // 会话结束。分两种，判定在 LinkStatePolicy（可单测）：
                     //   · 人要求的断开（车机手动 / 手机端主动）→ 停机，绝不自动连回去；
                     //   · 异常断连（链路抖动、Wi-Fi 掉组、心跳超时…）→ 立刻重播，让手机自动连回来。
+                    // 真断开回调到达，取消 state=5 的悬空兜底计时。
+                    main.removeCallbacks(castStopReconsiderRunnable);
                     //
                     // ★ 为什么 5（CAST_DISCONNECTED）也在这里彻底收尾、并且可以安全地放掉保活锁：
                     //   反编译源里 `UCarAdapter.onWfdSinkStopped()` 的实现是
@@ -1463,6 +1724,15 @@ public class IccoaManager {
                     keepAlive.release();
                     // 会话结束 = 那台手机的画面到此为止；留着会在下次连接的第一帧之前闪出旧画面。
                     lastFrame.invalidate("会话断开");
+                    // state=5 的 param 恒为 -1（SDK 只在此报「投屏停止」），真实断开原因挂在随后
+                    // 到达的 DISCONNECTED(1) 上。此处先完成统一收尾，但把「重连 / 停机」的判定让给
+                    // 那条带真因的回调，避免对手机端主动断开抢跑一次多余的「异常断连 → 立即重播」。
+                    if (LinkStatePolicy.shouldDeferCastStop(state, param, paused)) {
+                        log("投屏停止(5)：收尾完成，重连/停机判定交给随后的 DISCONNECTED(1)");
+                        main.removeCallbacks(castStopReconsiderRunnable);
+                        main.postDelayed(castStopReconsiderRunnable, CAST_STOP_RECONSIDER_MS);
+                        break;
+                    }
                     if (LinkStatePolicy.onDisconnected(param, paused) == LinkStatePolicy.Action.STAY_STOPPED) {
                         if (!paused) {
                             log("（断开原因：手机端用户主动断开 param=" + param + "）");
@@ -1570,6 +1840,10 @@ public class IccoaManager {
             if (isMusic && AudioFocusPolicy.isNotHolding(focus)) {
                 log("（音乐流当前没有焦点：系统不会再回调；手机若仍在放歌，看门狗会补发 allowGainAudioFocus）");
             }
+            // PRE_REQUEST(0) 是 SDK 真的去申请焦点的那一刻，也就是一句话对应的播放器刚刚存在。
+            // 在这里补一次水位：万一手机中途下发过更小的值把它盖回去，下一句就又被抬起来。
+            // 表里没有的音源（音乐、通话）在 applyBufferingFloor 里直接返回，不会被碰。
+            if (focus == 0) applyBufferingFloor(type);
         }
 
         @Override
@@ -1582,7 +1856,37 @@ public class IccoaManager {
 
         @Override
         public UCarCommon.AudioAttributes getAudioAttributesByType(UCarCommon.AudioType type) {
-            return null;
+            // 焦点身份按音源拆开（修断音），播放身份与之一致（让车机把它认成导航那条通道）——
+            // 取值表、为什么播放侧也要一致、以及为什么通话仍交回 SDK，都记在
+            // AudioFocusAttributionPolicy 里。这里只做两件事：读运行时覆盖、翻译成 SDK 的四参构造。
+            if (type == null) return null;
+            // android.media.AudioAttributes 是 API 21 才有的类；老设备上保持既有行为（交回 SDK 默认）。
+            if (android.os.Build.VERSION.SDK_INT < 21) return null;
+            int t = type.getValue();
+            AudioFocusAttributionPolicy.Spec spec =
+                    AudioFocusAttributionPolicy.specFor(t, guidanceUsageOverride());
+            if (spec == null) return null;
+            try {
+                android.media.AudioAttributes playback = new android.media.AudioAttributes.Builder()
+                        .setUsage(spec.playbackUsage)
+                        .setContentType(spec.playbackContentType)
+                        .build();
+                android.media.AudioAttributes focus = new android.media.AudioAttributes.Builder()
+                        .setUsage(spec.focusUsage)
+                        .setContentType(spec.focusContentType)
+                        .build();
+                // 上车扫通道映射时，这一行就是「这条流当时到底以什么身份开出去的」的唯一凭据；
+                // INFO 级是硬要求 —— DiAuto 报告只收 INFO 以上。
+                log("音源身份 " + type + "：焦点(" + spec.focusGain + "," + spec.focusUsage + ","
+                        + spec.focusContentType + ") 键=" + AudioFocusAttributionPolicy.focusKey(spec)
+                        + "，播放(" + spec.playbackUsage + "," + spec.playbackContentType + ")");
+                return new UCarCommon.AudioAttributes(
+                        playback, focus, spec.focusGain, spec.streamType);
+            } catch (Throwable t2) {
+                // 建不出来就退回 null = 本改动之前的行为，别让一个音频属性异常把整条会话带下去。
+                log("! 构造音频属性失败（退回 SDK 默认）: " + t2);
+                return null;
+            }
         }
     };
 

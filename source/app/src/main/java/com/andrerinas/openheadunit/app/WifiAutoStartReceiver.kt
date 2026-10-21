@@ -14,9 +14,12 @@ import android.app.PendingIntent
 import androidx.core.app.NotificationCompat
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
+import com.andrerinas.openheadunit.aap.AutoStartUiPolicy
 import com.andrerinas.openheadunit.main.MainActivity
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.ProjectionVisibility
 import com.andrerinas.openheadunit.utils.Settings
+import android.os.SystemClock
 import android.os.Build
 
 class WifiAutoStartReceiver : BroadcastReceiver() {
@@ -70,6 +73,21 @@ class WifiAutoStartReceiver : BroadcastReceiver() {
                     ContextCompat.startForegroundService(context, serviceIntent)
                 } catch (e: Exception) {
                     AppLog.e("Failed to start AapService from background: ${e.message}")
+                }
+
+                // Same gate as the Bluetooth auto-start, sharing its cooldown: this path raises
+                // MainActivity too, and on API 29+ it does so through a full-screen-intent
+                // notification, which is exactly the escape hatch background-activity-start blocking
+                // leaves open. Waking the service above is untouched — only the visible half is
+                // gated. Note this also runs from AapService's startup check, which the Bluetooth
+                // path itself triggers, so without a shared window the two would fire back to back.
+                val decision = AutoStartUiPolicy.evaluate(
+                    projectionOnScreen = ProjectionVisibility.isOnScreen(context),
+                    now = SystemClock.elapsedRealtime(),
+                )
+                if (!decision.launch) {
+                    AppLog.i("WifiAutoStartReceiver: 本次 WiFi 自启动不拉起界面（${decision.suppressed}）")
+                    return
                 }
 
                 val launchIntent = Intent(context, MainActivity::class.java).apply {
