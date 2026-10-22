@@ -11,6 +11,18 @@ class BydChannelDiagnosticsTest {
 
     private fun group(id: String, vararg checks: BydGateCheck) = BydGateGroup(id, checks.toList())
 
+    /** The three environment checks a real report always carries; a verdict needs all of them. */
+    private fun firmware(
+        sdk: Boolean = true,
+        packageName: Boolean = true,
+        fingerprint: Boolean = true,
+    ) = group(
+        BydChannelDiagnostics.GROUP_FIRMWARE,
+        check("sdk", sdk),
+        check("package", packageName),
+        check("fingerprint", fingerprint),
+    )
+
     @Test
     fun `a group passes unless one of its checks actually failed`() {
         assertTrue(group("g", check("a", true)).ok)
@@ -53,7 +65,7 @@ class BydChannelDiagnosticsTest {
     fun `the standalone receiver wins outright when it passes, exactly like the runtime picks it`() {
         val channels = BydChannelDiagnostics.activeChannels(
             listOf(
-                group(BydChannelDiagnostics.GROUP_FIRMWARE, check("sdk", true)),
+                firmware(),
                 group(BydChannelDiagnostics.GROUP_STANDALONE, check("clusterDebugInstalled", true)),
                 group(BydChannelDiagnostics.GROUP_AMAP, check("amapService", true)),
                 group(BydChannelDiagnostics.GROUP_SOME_IP, check("someIpService", true)),
@@ -67,7 +79,7 @@ class BydChannelDiagnosticsTest {
     fun `the two fallback channels run side by side when the standalone receiver is unusable`() {
         val channels = BydChannelDiagnostics.activeChannels(
             listOf(
-                group(BydChannelDiagnostics.GROUP_FIRMWARE, check("fingerprint", false)),
+                firmware(fingerprint = false),
                 group(BydChannelDiagnostics.GROUP_STANDALONE, check("clusterDebugInstalled", true)),
                 group(BydChannelDiagnostics.GROUP_AMAP, check("amapService", true)),
                 group(BydChannelDiagnostics.GROUP_SOME_IP, check("someIpService", true)),
@@ -83,7 +95,7 @@ class BydChannelDiagnosticsTest {
     fun `no channel is reported when every gate fails`() {
         val channels = BydChannelDiagnostics.activeChannels(
             listOf(
-                group(BydChannelDiagnostics.GROUP_FIRMWARE, check("sdk", false)),
+                firmware(sdk = false),
                 group(BydChannelDiagnostics.GROUP_STANDALONE, check("clusterDebugInstalled", false)),
                 group(BydChannelDiagnostics.GROUP_AMAP, check("amapService", false)),
                 group(BydChannelDiagnostics.GROUP_SOME_IP, check("someIpService", false)),
@@ -93,10 +105,34 @@ class BydChannelDiagnosticsTest {
     }
 
     @Test
-    fun `a group that is missing from the report counts as unusable rather than as a pass`() {
+    fun `a channel group missing from the report counts as unusable rather than as a pass`() {
+        val channels = BydChannelDiagnostics.activeChannels(
+            listOf(
+                firmware(),
+                group(BydChannelDiagnostics.GROUP_AMAP, check("amapService", true)),
+            )
+        )
+        assertEquals(listOf(BydChannelDiagnostics.GROUP_AMAP), channels)
+    }
+
+    @Test
+    fun `an installed fallback service cannot outvote a platform below API 28`() {
+        val channels = BydChannelDiagnostics.activeChannels(
+            listOf(
+                firmware(sdk = false),
+                group(BydChannelDiagnostics.GROUP_AMAP, check("amapService", true)),
+                group(BydChannelDiagnostics.GROUP_SOME_IP, check("someIpService", true)),
+            )
+        )
+        // Nothing in the BYD stack can even be probed below 28, so reporting a channel would lie.
+        assertTrue(channels.isEmpty())
+    }
+
+    @Test
+    fun `a report without an sdk verdict is treated as unprobeable`() {
         val channels = BydChannelDiagnostics.activeChannels(
             listOf(group(BydChannelDiagnostics.GROUP_AMAP, check("amapService", true)))
         )
-        assertEquals(listOf(BydChannelDiagnostics.GROUP_AMAP), channels)
+        assertTrue(channels.isEmpty())
     }
 }

@@ -990,7 +990,6 @@
     <string name="byd_diag_group_other">Otros</string>
     <string name="byd_diag_group_someip">Canal B · HUD del parabrisas (SOME/IP)</string>
     <string name="byd_diag_group_standalone">Canal A · receptor original directo</string>
-    <string name="byd_diag_hidden">oculto</string>
     <string name="byd_diag_off">desactivado</string>
     <string name="byd_diag_on">activado</string>
     <string name="byd_diag_package">ID de la aplicación, debe estar en la lista blanca del HUD</string>
@@ -1001,8 +1000,6 @@
     <string name="byd_diag_setting">El interruptor de navegación del HUD está en: %1$s</string>
     <string name="byd_diag_someip">com.ts.car.someip.service instalado</string>
     <string name="byd_diag_title">Diagnóstico del canal BYD</string>
-    <string name="byd_diag_toggle">Interruptor del HUD: %1$s</string>
-    <string name="byd_diag_visible">visible</string>
     <string name="cluster_map_description">Refleja la imagen de Android Auto en la pantalla del cuadro de instrumentos. Función experimental: solo funciona en vehículos cuya zona del cuadro esté compartida con las aplicaciones, y requiere reconectar para surtir efecto.</string>
     <string name="cluster_map_title">Reflejo del mapa en el cuadro</string>
     <string name="cluster_map_trigger_always">Siempre</string>

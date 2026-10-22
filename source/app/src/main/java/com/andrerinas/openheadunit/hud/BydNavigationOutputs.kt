@@ -1,46 +1,94 @@
 package com.andrerinas.openheadunit.hud
 
+import android.content.ComponentName
 import android.content.Context
-import android.os.Build
+import android.content.Intent
 import android.util.Log
 import com.andrerinas.openheadunit.utils.Settings
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 object BydNavigationOutputs {
-    private const val AMAP_PACKAGE = "com.byd.amapservice"
-    private const val SOMEIP_PACKAGE = "com.ts.car.someip.service"
+    private const val AMAP_PACKAGE = BydClusterOutput.PACKAGE
+    private const val SOMEIP_PACKAGE = BydHudBridge.SOMEIP_PACKAGE
 
-    /** Recover a journaled interrupted output when the app opens, even before a phone reconnects. */
-    fun onAppOpened(context: Context) { if (BydStandaloneHudOutput.available(context)) start(context) }
-    fun setDiagnosticHold(hold: Boolean) { BydStandaloneHudOutput.syntheticHold = hold }
     private val latest = LatestNavigationOutput()
     @Volatile private var active = false
     // While a debug synthetic sequence runs, the scheduled outputs must not overwrite it.
     @Volatile internal var syntheticHold = false
     private var initialized = false
 
-    fun available(context: Context): Boolean = Build.VERSION.SDK_INT >= 28 &&
-        (BydStandaloneHudOutput.available(context) || installed(context, AMAP_PACKAGE) || installed(context, SOMEIP_PACKAGE))
+    /** Recover a journaled interrupted output when the app opens, even before a phone reconnects. */
+    fun onAppOpened(context: Context) { if (available(context)) start(context) }
+    fun setDiagnosticHold(hold: Boolean) { BydStandaloneHudOutput.syntheticHold = hold }
 
-    /** The SOME/IP gateway that drives the windshield HUD, probed for the diagnostics screen. */
-    internal fun probeSomeIp(context: Context): BydGateCheck =
-        BydGateCheck("someIpService", installed(context, SOMEIP_PACKAGE), SOMEIP_PACKAGE)
+    /**
+     * Whether the settings screen should offer the HUD switch at all.
+     *
+     * Delegates to [BydChannelSelection.evaluate], the same call [start] makes and the same rule
+     * [BydChannelDiagnostics] renders. This used to be a second, hand-maintained predicate here.
+     */
+    fun available(context: Context): Boolean = BydChannelSelection.evaluate(context).isNotEmpty()
 
-    /** BYD's own map service, which accepts the instrument-cluster navigation broadcast. */
-    internal fun probeAmap(context: Context): BydGateCheck =
-        BydGateCheck("amapService", installed(context, AMAP_PACKAGE), AMAP_PACKAGE)
+    /**
+     * The SOME/IP gateway that drives the windshield HUD.
+     *
+     * The package check is the gate. The component check is reported only: `getServiceInfo` cannot
+     * tell "the class was renamed by an OTA" from "the component is disabled until something binds
+     * it", and closing the channel on that ambiguity would turn a diagnostic into an outage.
+     */
+    internal fun probeSomeIp(context: Context): List<BydGateCheck> {
+        val manager = context.packageManager
+        val installed = runCatching { manager.getPackageInfo(SOMEIP_PACKAGE, 0) }.isSuccess
+        val component = ComponentName(SOMEIP_PACKAGE, BydHudBridge.SOMEIP_CLASS)
+        val service = runCatching { manager.getServiceInfo(component, 0) }.getOrNull()
+        val usable = service != null && service.enabled && service.exported
+        return listOf(
+            BydGateCheck("someIpService", installed, SOMEIP_PACKAGE),
+            BydGateCheck(
+                "someIpComponent",
+                if (usable) true else null,
+                service?.let { "enabled=${it.enabled} exported=${it.exported}" } ?: "not found",
+            ),
+        )
+    }
 
-    private fun installed(context: Context, pkg: String): Boolean =
-        runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+    /**
+     * BYD's own map service, which accepts the instrument-cluster navigation broadcast.
+     *
+     * Same split as [probeSomeIp]: the package is the gate, the receiver resolution is information.
+     * `queryBroadcastReceivers` only sees manifest-declared receivers plus the dynamic receivers of
+     * running processes, and a navigation service that registers its receiver in `onCreate` is
+     * invisible here until it is started - so an empty result must not read as "this car cannot".
+     */
+    internal fun probeAmap(context: Context): List<BydGateCheck> {
+        val manager = context.packageManager
+        val installed = runCatching { manager.getPackageInfo(AMAP_PACKAGE, 0) }.isSuccess
+        val intent = Intent(BydClusterOutput.ACTION).setPackage(AMAP_PACKAGE)
+        @Suppress("DEPRECATION")
+        val receivers = runCatching { manager.queryBroadcastReceivers(intent, 0) }.getOrDefault(emptyList())
+        return listOf(
+            BydGateCheck("amapService", installed, AMAP_PACKAGE),
+            BydGateCheck(
+                "amapReceiver",
+                if (receivers.isNotEmpty()) true else null,
+                if (receivers.isEmpty()) "unresolved" else receivers.size.toString(),
+            ),
+        )
+    }
 
     @Synchronized fun start(context: Context) {
-        Log.i("DiAuto-BYD", "start enabled=${Settings(context).bydNavigationEnabled} cluster=${installed(context, AMAP_PACKAGE)} hud=${installed(context, SOMEIP_PACKAGE)}")
+        val selected = BydChannelSelection.evaluate(context)
+        Log.i(
+            "DiAuto-BYD",
+            "start enabled=${Settings(context).bydNavigationEnabled} channels=$selected " +
+                "cluster=${installed(context, AMAP_PACKAGE)} hud=${installed(context, SOMEIP_PACKAGE)}",
+        )
         active = true
-        if (initialized || !available(context)) return
+        if (initialized || selected.isEmpty()) return
         initialized = true
         val app = context.applicationContext
-        if (BydStandaloneHudOutput.available(app)) {
+        if (selected.contains(BydChannelDiagnostics.GROUP_STANDALONE)) {
             var standalone: BydStandaloneHudOutput? = null
             schedule("diauto-standalone-navi", app, repeatNs = 1_000_000_000L) { value ->
                 val output = standalone ?: BydStandaloneHudOutput.create(app)?.also { standalone = it }
@@ -49,11 +97,11 @@ object BydNavigationOutputs {
             }
             return // This firmware has one validated windshield transport.
         }
-        if (installed(app, AMAP_PACKAGE)) {
+        if (selected.contains(BydChannelDiagnostics.GROUP_AMAP)) {
             val cluster = BydClusterOutput(app)
             schedule("diauto-cluster", app, cluster::update)
         }
-        if (installed(app, SOMEIP_PACKAGE)) {
+        if (selected.contains(BydChannelDiagnostics.GROUP_SOME_IP)) {
             var hudInitialized = false
             schedule("diauto-hud", app) { value ->
                 if (value != null && !hudInitialized) {
@@ -70,6 +118,9 @@ object BydNavigationOutputs {
 
     @Synchronized internal fun update(value: BydGuidance?) { if (active) latest.update(value) }
     @Synchronized fun stop() { active = false; latest.update(null) }
+
+    private fun installed(context: Context, pkg: String): Boolean =
+        runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
 
     private fun schedule(name: String, context: Context, send: (BydGuidance?) -> Unit) =
         schedule(name, context, 5_000_000_000L, send)

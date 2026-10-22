@@ -18,6 +18,26 @@ plugins {
     kotlin("kapt")
 }
 
+// Single source of truth for the BYD HUD gate's package allowlist.
+//
+// BydStandaloneHudOutput used to carry these as a Kotlin literal, so when this fork changed
+// `applicationId` the gate kept testing the upstream package names and Channel A could never
+// pass on this build — see the 2026-10-22 BYD diagnostics review. The list now lives here,
+// is injected into BuildConfig, and release builds fail if the two drift apart.
+//
+// Debug variants are deliberately absent: they are never installed in a car, so the gate must
+// keep refusing them (`com.miauto.app.debug` is not a release identity).
+//
+// A Set because this list is only ever membership-tested; `distinct()` keeps a stray duplicate from
+// reaching BuildConfig, where it would be invisible.
+val bydHudAllowedPackages = setOf(
+    "com.andrerinas.headunitrevived",
+    "com.shihab.diplay",
+    "com.andrerinas.headunitrevived.bydhudtest",
+    "com.shihab.diplay.hudtest",
+    "com.miauto.app",
+)
+
 android {
     compileSdk = 36
     ndkVersion = "29.0.14206865"
@@ -89,7 +109,7 @@ android {
         minSdk = 16
         targetSdk = 36
         versionCode = 20
-        versionName = "0.1.10"
+        versionName = "0.1.10.1"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -106,6 +126,13 @@ android {
         // actually breaks the link, grabbing the WiFi Direct group and local hotspot that the
         // ICCOA SDK needs for its own data channel.
         buildConfigField("boolean", "ICCOA_ONLY", "true")
+
+        // The BYD HUD allowlist, comma separated. Read by BydStandaloneHudOutput.
+        buildConfigField(
+            "String",
+            "BYD_HUD_ALLOWED_PACKAGES",
+            "\"${bydHudAllowedPackages.distinct().joinToString(",")}\"",
+        )
 
         externalNativeBuild {
             cmake {
@@ -255,10 +282,25 @@ android {
 // ("ActivityNotFoundException: Shortcut could not be started"). Fail the build on drift.
 androidComponents {
     onVariants { variant ->
+        val applicationId = variant.applicationId.get()
+        // A release identity that is absent from the HUD allowlist silently disables Channel A
+        // on hardware where every other gate passes, and nothing at runtime can explain why.
+        //
+        // Debug variants are exempt from the allowlist itself (they are not meant to pass the gate),
+        // but not from this failure: `onVariants` runs while the module is configured, so every
+        // variant is checked and a mismatch stops `assembleGithubDebug` too. That is the intent -
+        // an unmapped applicationId is a packaging bug in whichever variant asks for it.
+        if (variant.buildType == "release" && applicationId !in bydHudAllowedPackages) {
+            throw GradleException(
+                "applicationId \"$applicationId\" is missing from bydHudAllowedPackages in " +
+                    "app/build.gradle.kts. The BYD HUD gate would reject every release build " +
+                    "of this variant even on supported firmware."
+            )
+        }
         if (variant.buildType != "debug") return@onVariants
         val shortcuts = file("src/debug/res/xml/shortcuts.xml")
         if (!shortcuts.exists()) return@onVariants
-        val expected = variant.applicationId.get()
+        val expected = applicationId
         val mismatched = Regex("android:targetPackage=\"([^\"]+)\"")
             .findAll(shortcuts.readText())
             .map { it.groupValues[1] }

@@ -981,7 +981,6 @@
     <string name="byd_diag_group_other">Другое</string>
     <string name="byd_diag_group_someip">Канал B · HUD на лобовом стекле (SOME/IP)</string>
     <string name="byd_diag_group_standalone">Канал A · штатный приёмник напрямую</string>
-    <string name="byd_diag_hidden">скрыто</string>
     <string name="byd_diag_off">выключено</string>
     <string name="byd_diag_on">включено</string>
     <string name="byd_diag_package">Идентификатор приложения, должен быть в белом списке HUD</string>
@@ -992,8 +991,6 @@
     <string name="byd_diag_setting">Переключатель навигации HUD сейчас: %1$s</string>
     <string name="byd_diag_someip">com.ts.car.someip.service установлен</string>
     <string name="byd_diag_title">Диагностика канала BYD</string>
-    <string name="byd_diag_toggle">Переключатель HUD: %1$s</string>
-    <string name="byd_diag_visible">видимо</string>
     <string name="cluster_map_description">Зеркалирует изображение Android Auto на экран приборной панели автомобиля. Экспериментальная функция: работает только на автомобилях, где область приборной панели открыта для приложений, и требует переподключения.</string>
     <string name="cluster_map_title">Зеркалирование на приборную панель</string>
     <string name="cluster_map_trigger_always">Всегда</string>

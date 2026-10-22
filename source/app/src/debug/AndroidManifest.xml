@@ -7,6 +7,9 @@
     <queries><provider android:authorities="com.byd.car.server.provider.CarServiceProvider" /></queries>
     <queries><package android:name="com.byd.clusterdebug" /></queries>
     <application android:label="MiAuto (debug)" tools:replace="android:label">
+        <!-- Debug-only IPC surfaces: HudStatusReceiver writes to DiCarServer's property provider and
+             StandaloneHudDemoActivity drives Channel A by hand. Both are exported and guarded only by
+             android.permission.DUMP, so neither may be promoted to src/main/AndroidManifest.xml. -->
         <receiver android:name="com.andrerinas.openheadunit.hud.HudStatusReceiver" android:exported="true" android:permission="android.permission.DUMP" />
         <activity android:name="com.andrerinas.openheadunit.hud.StandaloneHudDemoActivity" android:exported="true" android:permission="android.permission.DUMP" />
     </application>

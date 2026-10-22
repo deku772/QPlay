@@ -14,9 +14,11 @@ import java.util.concurrent.TimeUnit
 /** Publishes CarPlay route arrows, distance and street to BYD's native windshield HUD. */
 internal object BydHudBridge {
     private const val TAG = "DiAuto-BYD-HUD"
-    private const val SOMEIP_PACKAGE = "com.ts.car.someip.service"
-    private const val SOMEIP_CLASS = "com.ts.car.someip.service.manager.SomeIpServerService"
-    private const val SOMEIP_ACTION = "com.ts.car.someip.SomeIpServerService"
+    // Shared with the diagnostics probe so "package installed" and "the component we bind" can
+    // never describe two different targets.
+    internal const val SOMEIP_PACKAGE = "com.ts.car.someip.service"
+    internal const val SOMEIP_CLASS = "com.ts.car.someip.service.manager.SomeIpServerService"
+    internal const val SOMEIP_ACTION = "com.ts.car.someip.SomeIpServerService"
     private const val SOMEIP_TOKEN = "ts.car.someip.sdk.ISomeIpServerInterface"
     private const val CALLBACK_TOKEN = "ts.car.someip.sdk.ISomeIpCallback"
     private const val SERVICE_ID = BydHudProtocol.SERVICE_TOPIC

@@ -7,7 +7,7 @@ internal class BydClusterOutput(private val context: Context) {
     private var showing = false
     fun update(frame: BydGuidance?) {
         if (frame == null && !showing) return
-        val intent = Intent("AUTONAVI_STANDARD_BROADCAST_SEND").setPackage("com.byd.amapservice")
+        val intent = Intent(ACTION).setPackage(PACKAGE)
             .addFlags(0x01000000)
             .putExtra("IS_BYD_MAP", true).putExtra("IS_BYD_BAIDU_MAP", false)
         if (frame != null) {
@@ -23,5 +23,12 @@ internal class BydClusterOutput(private val context: Context) {
         }
         context.sendBroadcast(intent)
         showing = frame != null
+    }
+
+    companion object {
+        // Shared with the diagnostics probe, which resolves a receiver for this action instead of
+        // trusting "the package is installed" as proof that anything will consume the broadcast.
+        internal const val PACKAGE = "com.byd.amapservice"
+        internal const val ACTION = "AUTONAVI_STANDARD_BROADCAST_SEND"
     }
 }

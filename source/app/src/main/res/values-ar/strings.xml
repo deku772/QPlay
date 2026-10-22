@@ -980,7 +980,6 @@
     <string name="byd_diag_group_other">أخرى</string>
     <string name="byd_diag_group_someip">القناة B · شاشة الزجاج الأمامي HUD (SOME/IP)</string>
     <string name="byd_diag_group_standalone">القناة A · مستقبل المصنع المباشر</string>
-    <string name="byd_diag_hidden">مخفي</string>
     <string name="byd_diag_off">مغلق</string>
     <string name="byd_diag_on">مفتوح</string>
     <string name="byd_diag_package">معرّف التطبيق، يجب أن يكون في قائمة HUD المسموح بها</string>
@@ -991,8 +990,6 @@
     <string name="byd_diag_setting">مفتاح ملاحة HUD حالياً: %1$s</string>
     <string name="byd_diag_someip">تم تثبيت com.ts.car.someip.service</string>
     <string name="byd_diag_title">تشخيص قناة BYD</string>
-    <string name="byd_diag_toggle">مفتاح HUD: %1$s</string>
-    <string name="byd_diag_visible">ظاهر</string>
     <string name="cluster_map_description">اعكس صورة Android Auto على شاشة عدّاد المركبة. ميزة تجريبية: تعمل فقط على المركبات التي تكون فيها منطقة العدّاد مشتركة مع التطبيقات، وتحتاج إلى إعادة الاتصال لتظهر.</string>
     <string name="cluster_map_title">عكس الشاشة على العدّاد</string>
     <string name="cluster_map_trigger_always">دائماً</string>
