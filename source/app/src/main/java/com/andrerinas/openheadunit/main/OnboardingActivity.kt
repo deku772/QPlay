@@ -689,7 +689,11 @@ class OnboardingActivity : BaseActivity() {
                 settings.appTheme = newTheme
                 updateThemeButtonText()
                 dialog.dismiss()
-                AppThemeManager.applyStaticTheme(settings)
+                // 这里原先调的是 applyStaticTheme —— 它对 AUTO_SUNRISE / MANUAL_TIME /
+                // LIGHT_SENSOR / SCREEN_BRIGHTNESS / CAR_SIGNAL / LOCATION 一律 `else -> return`，
+                // 于是引导页选这些动态主题**当场什么都没发生**，要等下次冷启动 App.onCreate 才生效。
+                // 等于六条路径在引导流程里全是死的；reapply 会按静态/动态分别处理。
+                AppThemeManager.reapply(this, settings)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

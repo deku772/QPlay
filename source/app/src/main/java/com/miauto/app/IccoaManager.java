@@ -186,6 +186,24 @@ public class IccoaManager {
      */
     private final SessionKeepAlive keepAlive;
 
+    /**
+     * 昼夜主题诊断采样器（只读为主；只有 adb 显式设了强制值才会向手机发包）。
+     *
+     * <p>生命周期与本字段所依赖的「会话」完全一致，因此调用点刻意与 {@link #keepAlive} 逐一对齐：
+     * 建立起、失败 / 断开 / 停机 / 彻底停止四处停。判据与文案全在 {@link DayNightProbePolicy}。
+     */
+    private final DayNightProbe dayNight;
+
+    /**
+     * 定位采样是否已拉起（日出/日落要用坐标算切换时刻）。
+     *
+     * <p>为什么必须由本类负责起停：{@code GpsLocationService} 原先只在 {@code AapService.onConnected()}
+     * 里启动，而本工程 {@code ICCOA_ONLY} 跑不到 AA，等于<b>从来没有定位来源</b> ——
+     * {@code LocationHolder} 永远空，日出/日落被永久判成"没有坐标"（详见 SunriseLocationPolicy）。
+     * 现在跟随链路起停，量很小（只在应用运行期间），断开即停。
+     */
+    private boolean locationFeedRunning = false;
+
     /** 按键回传被拒的告警只打一次，避免方向盘长按时刷屏。 */
     private boolean keyWarned = false;
 
@@ -733,6 +751,7 @@ public class IccoaManager {
         this.listener = listener;
         this.keepAlive = new SessionKeepAlive(this.appCtx, this::log);
         this.fallback = new FallbackBleAdvertiser(this.appCtx, this::log);
+        this.dayNight = new DayNightProbe(this.appCtx, this::log, this::sendDayNightForProbe);
     }
 
     public void setScreenSize(int w, int h) {
@@ -1192,6 +1211,69 @@ public class IccoaManager {
     }
 
     // ==================================================================
+    // 昼夜主题诊断（第 1、2 步：先量清这台车有哪一路昼夜信号，再验手机吃不吃这条通道）
+    // ==================================================================
+
+    /**
+     * {@link DayNightProbe} 的发信出口 —— SDK 类型只准出现在这里。
+     *
+     * <p>{@code UCarAdapter.notifySwitchDayOrNight} 在真实 {@code icar-sdk.dex} 里是
+     * {@code access 0x0001 PUBLIC}、描述符 {@code (Lcom/ucar/vehiclesdk/UCarCommon$DayNightMode;)Z}
+     * 与 {@code stubs/icar-sdk-stubs.jar} 完全一致（{@code dexdump} 核过，含 access flags ——
+     * jadx 会把 private 渲染成 public，只核名字与签名会踩坑，本工程在音频水位上白跑过一趟），
+     * 所以这里可以直调，不需要反射。
+     *
+     * <p>{@code UNKNOWN_MODE(0)} 被 {@code ControlManager.sendSwitchDayOrNight} 直接拒收
+     * （{@code return false}），所以非 1/2 的值一律不发，见 {@link DayNightProbePolicy#isSendable}。
+     *
+     * @param sdkMode {@code UCarCommon.DayNightMode.getValue()}：1=白天 / 2=夜间
+     * @return SDK 返回值（true 仅表示已投递到它自己的线程，不代表手机端已换主题）
+     */
+    private boolean sendDayNightForProbe(int sdkMode) {
+        UCarAdapter a = adapter;
+        if (a == null || !DayNightProbePolicy.isSendable(sdkMode)) return false;
+        try {
+            return a.notifySwitchDayOrNight(sdkMode == UCarCommon.DayNightMode.NIGHT_MODE.getValue()
+                    ? UCarCommon.DayNightMode.NIGHT_MODE
+                    : UCarCommon.DayNightMode.DAY_MODE);
+        } catch (Throwable t) {
+            log("昼夜诊断：notifySwitchDayOrNight 异常（不影响投屏）: " + t);
+            return false;
+        }
+    }
+
+    // ==================================================================
+    // 定位源（日出/日落的坐标来源）
+    // ==================================================================
+
+    /**
+     * 拉起定位采样。幂等；没有定位权限或 GPS 被关掉时 {@code GpsLocation.start()} 自己会空转，
+     * 这里不额外判权限 —— 少一处判据就少一处漏判。
+     */
+    private void startLocationFeed() {
+        if (locationFeedRunning) return;
+        try {
+            appCtx.startService(com.andrerinas.openheadunit.location.GpsLocationService.Companion.intent(appCtx));
+            locationFeedRunning = true;
+            log("定位源：已启动（日出/日落需要坐标；无权限或无 GPS 时空转）");
+        } catch (Throwable t) {
+            log("定位源：启动失败（不影响投屏）: " + t);
+        }
+    }
+
+    /** 停掉定位采样。已取到的最后一个位置仍留在 {@code LocationHolder} 里，日出日落照样能算。 */
+    private void stopLocationFeed() {
+        if (!locationFeedRunning) return;
+        try {
+            appCtx.stopService(com.andrerinas.openheadunit.location.GpsLocationService.Companion.intent(appCtx));
+            log("定位源：已停止（链路结束；最后一次位置仍保留给日出日落用）");
+        } catch (Throwable t) {
+            log("定位源：停止异常: " + t);
+        }
+        locationFeedRunning = false;
+    }
+
+    // ==================================================================
     // 主入口
     // ==================================================================
 
@@ -1207,6 +1289,10 @@ public class IccoaManager {
                 + "异常断连立刻重播；方向盘媒体键经 UIBC 回传手机");
         // 只有用户主动恢复才会走到这里（Activity 在应用启动时调用一次），所以一并清掉停机态。
         paused = false;
+        // 台架模式：adb 显式设了 miauto_daynight_probe=1 才启动，用于「没有手机连上也想读昼夜信号」
+        // （平板上没有会话，跟会话跑的那条 start() 永远不会触发）。没设开关时本调用什么都不做。
+        dayNight.startStandaloneIfRequested();
+        startLocationFeed();
         if (sdkInitialized && adapter != null) {
             log("重启：SDK 已初始化，仅重新广播");
             reAdvertise();
@@ -1401,6 +1487,8 @@ public class IccoaManager {
         paused = false;
         releaseAudio();
         keepAlive.release();
+        dayNight.stop();
+        stopLocationFeed();
         lastFrame.invalidate("链路彻底停止（stop）");
         resetTouchStats();
         resetKeyStats();
@@ -1451,6 +1539,8 @@ public class IccoaManager {
         lastPinCode = null;
         releaseAudio();
         keepAlive.release();
+        dayNight.stop();
+        stopLocationFeed();
         // 会话没了，画面也属于那次会话 —— 留着会让下次连接的第一帧之前闪出一台别的手机的画面。
         lastFrame.invalidate("会话结束（停机）");
         log("已停机 —— 车机不再广播；手机端也不会自动连回。需要时在主页点「连接」恢复。");
@@ -1469,6 +1559,7 @@ public class IccoaManager {
         }
         paused = false;
         enableUsbTransport();   // 停机时关掉的 USB 自动发现，一并恢复
+        startLocationFeed();    // 停机时停掉的定位采样，随恢复一起拉起
         reAdvertise();
         scheduleAutoRefresh();
         return true;
@@ -1636,6 +1727,8 @@ public class IccoaManager {
                     main.removeCallbacks(castStopReconsiderRunnable);
                     // ★ 会话期间必须保住 Wi-Fi 与 CPU，否则音频会被省电策略打断（见 SessionKeepAlive）。
                     keepAlive.acquire();
+                    // ★ 昼夜诊断随会话起停（默认只读，不发任何包；见 DayNightProbe）。
+                    dayNight.start();
                     // ★ 每次会话建立都把音频焦点的「一次性闩」重新打开。
                     //   SDK 只在「新建播放器」时打开它；重连时播放器已经存在（走的是 createPlayer 的
                     //   另一条分支），闩一旦在上次会话里用掉就不会再打开，于是手机推来的每一帧音频都被
@@ -1679,6 +1772,7 @@ public class IccoaManager {
                     cancelRescue();
                     releaseAudio();
                     keepAlive.release();
+                    dayNight.stop();
                     lastFrame.invalidate("连接失败（会话未建立）");
                     if (paused) {
                         log("（已停机，不再重播）");
@@ -1722,6 +1816,7 @@ public class IccoaManager {
                     cancelRescue();
                     releaseAudio();
                     keepAlive.release();
+                    dayNight.stop();
                     // 会话结束 = 那台手机的画面到此为止；留着会在下次连接的第一帧之前闪出旧画面。
                     lastFrame.invalidate("会话断开");
                     // state=5 的 param 恒为 -1（SDK 只在此报「投屏停止」），真实断开原因挂在随后

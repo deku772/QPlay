@@ -1,11 +1,30 @@
 <?xml version="1.0" ?>
 <resources>
-    <color name="da_background">#0C111B</color>
-    <color name="da_surface">#151E2C</color>
-    <color name="da_border">#2A384B</color>
-    <color name="da_accent">#A6C8FF</color>
-    <color name="da_text">#F1F5FC</color>
-    <color name="da_muted">#A8B6CA</color>
+    <!--
+      换肤令牌 · 浅色（默认 / 白天）
+      ================================================================
+      本文件只放「白天」值；夜间值在 values-night/diauto.xml，两边键名必须一一对应。
+      界面里所有 MiAuto 皮肤色一律引用 da_*，不得再写死 hex —— 写死一处，
+      这个页面就永远不跟着深浅色切换（正是上一版「首页恒深色」的成因）。
+
+      语义：
+        da_background  页面底色（窗口背景、全屏容器）
+        da_surface     卡片/浮层表面（比底色更"浮起来"一点）
+        da_border      描边/分隔线
+        da_accent      主色（按钮填充、强调文字、图标着色）
+        da_text        主文字
+        da_muted       次要文字/说明
+      按钮上的文字用 da_background：深色下是浅色字压在浅蓝 accent 上，
+      浅色下是浅底字压在深蓝 accent 上，两种模式都成立。
+    -->
+    <color name="da_background">#EEF2F9</color>
+    <color name="da_surface">#FFFFFF</color>
+    <color name="da_border">#D7DFEB</color>
+    <color name="da_accent">#1D5FD6</color>
+    <color name="da_text">#0F1723</color>
+    <color name="da_muted">#54637A</color>
+    <!-- 状态色：授权成功勾选的绿色（浅色下需压深，否则白底上看不清） -->
+    <color name="da_ok">#1E8E5A</color>
     <string name="da_brand">MiAuto</string>
     <string name="da_tagline">MIAUTOCAR · HEAD UNIT</string>
     <string name="da_headline">Your phone, on your car screen.</string>

@@ -335,6 +335,16 @@ class DarkModeFragment : Fragment(), SensorEventListener {
      */
     private fun addSunriseReference(items: MutableList<SettingItem>, idSuffix: String) {
         val useFixed = pendingUseFixedSunriseLocation == true
+        // 选「GPS（自动）」但本机根本没有定位来源时，必须在这里说清楚用的是哪来的坐标：
+        // 否则用户看到的是"日出/日落已选"，实际却是按兜底位置在算（ICCOA 侧常常没有 GPS 喂数据）。
+        //
+        // 判据直接用与运行时同一条策略（固定点 → 任意年龄定位 → 曾保存的位置 → 内置成都双流）：
+        // 自己拼一个「anyFix != null || hasUserSunLocation」会在坐标非法（如 (0,0)）时显示"可用"，
+        // 而实际判定走的是另一路 —— 提示与行为必须是同一个来源。
+        //
+        // 三态：取不到（仅异常）→ 回退深色；拿到内置兜底 → 点明按成都双流算；真实定位 → 不提示。
+        // 只在「GPS（自动）」这一支求值：sunriseReference 每次要问 3 个 provider 的 last-known，
+        // 选固定地点时那个结果根本用不上，没必要每次刷新都查一遍。
         items.add(SettingItem.InfoBanner("sunriseHelp_$idSuffix", R.string.sunrise_reference_help))
         items.add(SettingItem.SettingEntry(
             stableId = "sunriseSource_$idSuffix",
@@ -342,7 +352,16 @@ class DarkModeFragment : Fragment(), SensorEventListener {
             value = if (useFixed)
                 getString(R.string.sunrise_location_fixed) +
                     " (%.3f, %.3f)".format(settings.fixedSunriseLatitude, settings.fixedSunriseLongitude)
-            else getString(R.string.sunrise_location_gps),
+            else getString(R.string.sunrise_location_gps) + run {
+                val sunRef = com.andrerinas.openheadunit.utils.NightSignals
+                    .sunriseReference(requireContext(), settings)
+                when {
+                    sunRef == null -> getString(R.string.sunrise_location_unavailable)
+                    com.andrerinas.openheadunit.utils.SunriseLocationPolicy
+                        .isBuiltInDefault(sunRef) -> getString(R.string.sunrise_location_builtin)
+                    else -> ""
+                }
+            },
             onClick = { _ ->
                 val options = arrayOf(
                     getString(R.string.sunrise_location_gps),
@@ -583,6 +602,9 @@ class DarkModeFragment : Fragment(), SensorEventListener {
 
         // --- App Theme ---
         items.add(SettingItem.CategoryHeader("appTheme", R.string.app_theme))
+        // 把「取值优先级 + 回退规则」直接写在选择项上面：这台车机上大灯/光照都取不到值，
+        // 不写清楚的话用户只会看到「设了没反应」，而不知道该换哪个来源。
+        items.add(SettingItem.InfoBanner("appThemeRules", R.string.app_theme_rules))
 
         val appThemeTitles = resources.getStringArray(R.array.app_theme)
         items.add(SettingItem.SettingEntry(
@@ -781,7 +803,10 @@ class DarkModeFragment : Fragment(), SensorEventListener {
             value = run {
                 val base = resources.getStringArray(R.array.night_mode)[pendingNightMode!!.value]
                 if (pendingNightMode == Settings.NightMode.AUTO) {
-                    val info = com.andrerinas.openheadunit.utils.NightMode(settings, true).getCalculationInfo()
+                    // 必须带 context：不带的话坐标恒为 null，这里显示的日出-日落时刻会永远按
+                    // 内置的默认点（成都）算，与真正生效的判定不是同一个点。
+                    val info = com.andrerinas.openheadunit.utils.NightMode(settings, true, requireContext())
+                        .getCalculationInfo()
                     "$base ($info)"
                 } else {
                     base
@@ -1043,7 +1068,7 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         val hint = android.widget.TextView(context).apply {
             text = message
             textSize = 14f
-                setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                setTextColor(ContextCompat.getColor(context, R.color.da_muted))
         }
         layout.addView(hint)
 
@@ -1085,7 +1110,7 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         val minText = android.widget.TextView(context).apply {
             text = minLabel
             textSize = 12f
-                setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                setTextColor(ContextCompat.getColor(context, R.color.da_muted))
             val lp = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             layoutParams = lp
         }
@@ -1093,7 +1118,7 @@ class DarkModeFragment : Fragment(), SensorEventListener {
             text = maxLabel
             textSize = 12f
             gravity = android.view.Gravity.END
-                setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                setTextColor(ContextCompat.getColor(context, R.color.da_muted))
             val lp = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             layoutParams = lp
         }
@@ -1106,7 +1131,7 @@ class DarkModeFragment : Fragment(), SensorEventListener {
                 text = currentReading
                 textSize = 16f
                 gravity = android.view.Gravity.CENTER
-                    setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                    setTextColor(ContextCompat.getColor(context, R.color.da_muted))
                 val lp = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1151,7 +1176,7 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         val hint = android.widget.TextView(context).apply {
             text = message
             textSize = 14f
-                setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                setTextColor(ContextCompat.getColor(context, R.color.da_muted))
         }
         layout.addView(hint)
 
@@ -1176,14 +1201,14 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         val minText = android.widget.TextView(context).apply {
             text = "0 Lux"
             textSize = 12f
-                setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                setTextColor(ContextCompat.getColor(context, R.color.da_muted))
             layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val maxText = android.widget.TextView(context).apply {
             text = "${currentMax} Lux"
             textSize = 12f
             gravity = android.view.Gravity.END
-                setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                setTextColor(ContextCompat.getColor(context, R.color.da_muted))
             layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -1228,7 +1253,7 @@ class DarkModeFragment : Fragment(), SensorEventListener {
                 text = currentReading
                 textSize = 16f
                 gravity = android.view.Gravity.CENTER
-                    setTextColor(ContextCompat.getColor(context, android.R.color.darker_gray))
+                    setTextColor(ContextCompat.getColor(context, R.color.da_muted))
                 val lp = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT

@@ -26,8 +26,7 @@ class NightModeManager(
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
-    private var nightModeCalculator = NightMode(settings, false)
-    
+
     // State
     private var lastEmittedValue: Boolean? = null
     private var currentLux: Float = -1f
@@ -68,14 +67,8 @@ class NightModeManager(
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == LocationUpdateIntent.action) {
-                // Keep the sensor values when recreating the calculator
-                val oldLux = currentLux
-                val oldBright = currentBrightness
-                nightModeCalculator = NightMode(settings, true)
-                nightModeCalculator.currentLux = oldLux
-                nightModeCalculator.currentBrightness = oldBright
-            }
+            // 定位到了只需重算：坐标每次由 NightSignals.sunriseReference 现读，
+            // 不存在"把新定位塞进某个缓存对象"这一步了。
             update()
         }
     }
@@ -87,7 +80,7 @@ class NightModeManager(
         }
         
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        
+
         // Initial setup of sensors/observers based on current settings
         refreshListeners()
 
@@ -116,10 +109,6 @@ class NightModeManager(
 
     fun resendCurrentState() {
         // Force a fresh check and SEND even if value hasn't changed (e.g. new connection)
-        nightModeCalculator = NightMode(settings, true)
-        nightModeCalculator.currentLux = currentLux
-        nightModeCalculator.currentBrightness = currentBrightness
-        
         refreshListeners()
         lastEmittedValue = null // Invalidate cache to force emission
         update(debounce = false)
@@ -183,67 +172,46 @@ class NightModeManager(
 
     // Made public so Service can force an update
     fun update(debounce: Boolean = true) {
-        var isNight = false
-        val threshold = settings.nightModeThresholdLux
-        val thresholdBrightness = settings.nightModeThresholdBrightness
+        val mode = settings.nightMode.value
+        val raw = NightSource.Raw()
+        raw.lastNight = lastEmittedValue
+        raw.thresholdLux = settings.nightModeThresholdLux
+        raw.thresholdBrightness = settings.nightModeThresholdBrightness
+        raw.manualStart = settings.nightModeManualStart
+        raw.manualEnd = settings.nightModeManualEnd
+        raw.nowMinutes = NightSignals.nowMinutes()
 
-        when (settings.nightMode) {
-            Settings.NightMode.LOCATION -> {
-                // Dark/light depending on the saved place the device is inside, or the
-                // user's outside-places default when outside all of them.
-                isNight = com.andrerinas.openheadunit.location.GeofenceLocation
-                    .resolveNight(context, settings)
+        when (mode) {
+            NightSource.MODE_LIGHT_SENSOR -> raw.lux = currentLux
+            NightSource.MODE_SCREEN_BRIGHTNESS -> {
+                currentBrightness = NightSignals.readBrightness(context)
+                raw.brightness = currentBrightness
             }
-            Settings.NightMode.LIGHT_SENSOR -> {
-                if (currentLux >= 0) {
-                    // Hysteresis Logic
-                    val hyst = 10.0f // 5 Lux buffer
-                    val currentIsNight = lastEmittedValue ?: false
-                    
-                    isNight = if (currentIsNight) {
-                        currentLux < (threshold + hyst)
-                    } else {
-                        currentLux < threshold
-                    }
-                }
+            NightSource.MODE_CAR_SIGNAL -> {
+                // 后装机把大灯 ILL+ 接成 Settings.System.car_mode（0=白天 1=夜间）。
+                raw.carMode = NightSignals.readCarMode(context)
             }
-            Settings.NightMode.SCREEN_BRIGHTNESS -> {
-                currentBrightness = readBrightness()
-                if (currentBrightness >= 0) {
-                    val hyst = 10
-                    val currentIsNight = lastEmittedValue ?: false
-
-                    isNight = if (currentIsNight) {
-                        currentBrightness < (thresholdBrightness + hyst)
-                    } else {
-                        currentBrightness < thresholdBrightness
-                    }
-                    AppLog.d("NightModeManager: SCREEN_BRIGHTNESS brightness=$currentBrightness threshold=$thresholdBrightness isNight=$isNight")
-                } else {
-                    AppLog.w("NightModeManager: SCREEN_BRIGHTNESS read failed; keeping previous state")
-                    isNight = lastEmittedValue ?: false
-                }
-            }
-            Settings.NightMode.CAR_SIGNAL -> {
-                // Many Chinese aftermarket head units (e.g. OLEDPRO) expose the car's
-                // ILL+ headlight signal as Settings.System.car_mode (0 = day, 1 = night).
-                val carMode = try {
-                    SystemSettings.System.getInt(context.contentResolver, "car_mode")
-                } catch (_: Exception) { -1 }
-                if (carMode >= 0) {
-                    isNight = carMode != 0
-                    AppLog.d("NightModeManager: CAR_SIGNAL car_mode=$carMode isNight=$isNight")
-                } else {
-                    AppLog.w("NightModeManager: CAR_SIGNAL key 'car_mode' not present; keeping previous state")
-                    isNight = lastEmittedValue ?: false
-                }
-            }
-            // Delegate to standard calculator for other modes (Auto, Day, Night, Manual)
-            else -> {
-                // Ensure calculator has latest settings reference/values
-                isNight = nightModeCalculator.current
+            NightSource.MODE_LOCATION -> raw.locationNight = NightSignals.geofenceNight(context, settings)
+            NightSource.MODE_AUTO -> {
+                // 坐标只取一次：判定用的点、计算用的点、日志里写的点必须是同一个。
+                val ref = NightSignals.sunriseReference(context, settings)
+                raw.locationUsable = ref != null
+                raw.locationSource = ref?.toString() ?: "无可用坐标"
+                raw.sunsetNight = ref != null && NightMode.sunriseNightAt(ref.latitude, ref.longitude)
             }
         }
+
+        val result = NightSource.decide(mode, raw)
+        var isNight = result.isNight
+        var why = result.why
+        if (!result.known) {
+            // 取不到值 → 回退深色（与应用主题、CarWith 转发同一口径）。
+            isNight = NightSource.fallbackNight()
+            why = result.why + " → 按规则回退" + (if (isNight) "深色" else "浅色") +
+                    "（框架昼夜位=" + NightSignals.frameworkSourceLabel(context) + "，仅作对照）"
+        }
+        // INFO 级：这条链的错值在车上表现为"投屏主题不跟"，报告里必须看得到它算的是什么。
+        if (!result.known) AppLog.i("NightModeManager: ${NightSource.modeName(mode)} 取不到读数 → $why")
 
         // Apply
         if (debounce) {
@@ -269,7 +237,6 @@ class NightModeManager(
             // Only update if value changed significantly or it's the first reading
             if (kotlin.math.abs(newLux - currentLux) >= 1.0f || isFirstSensorReading) {
                 currentLux = newLux
-                nightModeCalculator.currentLux = currentLux
                 
                 if (isFirstSensorReading) {
                     isFirstSensorReading = false
@@ -282,27 +249,4 @@ class NightModeManager(
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-
-    private fun readBrightness(): Int {
-        // On API 28+ (Android 9+) the brightness slider primarily writes to
-        // `screen_brightness_float` (0.0..1.0). The legacy integer SCREEN_BRIGHTNESS
-        // may be stale, missing (when slider hits 0), or driven by auto-brightness,
-        // which on some Android 10 ROMs makes it diverge from the slider. Prefer the
-        // float when available and fall back to the integer otherwise.
-        if (Build.VERSION.SDK_INT >= 28) {
-            try {
-                val f = SystemSettings.System.getFloat(
-                    context.contentResolver, "screen_brightness_float"
-                )
-                if (!f.isNaN()) {
-                    return (f * 255f).toInt().coerceIn(0, 255)
-                }
-            } catch (_: Exception) { /* fall through to integer */ }
-        }
-        return try {
-            SystemSettings.System.getInt(
-                context.contentResolver, SystemSettings.System.SCREEN_BRIGHTNESS
-            ).coerceIn(0, 255)
-        } catch (_: Exception) { -1 }
-    }
 }

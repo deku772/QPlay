@@ -84,6 +84,15 @@ object LocationHolder {
     }
 
     /**
+     * 任意年龄的定位 —— 日出/日落这类<b>只关心经度、不关心新旧</b>的计算用它。
+     *
+     * <p>与 [geofenceFix] 同一口径（忽略年龄），单独开一个名字是为了让调用点读起来诚实：
+     * 日出日落拿一个 10 分钟前的位置完全正确，拿"必须 10 分钟内"的门去卡它，
+     * 结果是车一停就判成"没有坐标"（详见 {@code SunriseLocationPolicy} 的类注释）。
+     */
+    fun anyAgeFix(context: Context): Location? = geofenceFix(context)
+
+    /**
      * A best-effort one-shot fix straight from the OS (getLastKnownLocation), used
      * by the automation gate before any connection exists. Returns null if no
      * permission / provider / cached fix is available.

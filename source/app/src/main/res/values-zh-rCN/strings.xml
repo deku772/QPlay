@@ -18,7 +18,7 @@
     <string name="dpi">像素密度 (DPI)</string>
     <string name="mic_sample_rate">麦克风采样率</string>
     <string name="keymap">按键映射</string>
-    <string name="night_mode">深色模式（Android Auto）</string>
+    <string name="night_mode">深色模式（CarWith 投屏 / Android Auto）</string>
     <string name="night_mode_threshold">夜间模式阈值</string>
     <string name="enter_threshold_value">输入阈值</string>
     <string name="threshold_lux_desc">Lux 值 (0-10000)。低于此值 = 夜间。</string>
@@ -33,6 +33,7 @@
     <string name="night_mode_end">夜间模式结束时间</string>
 
     <string name="app_theme">深色模式（应用程序）</string>
+    <string name="app_theme_rules">切换规则：所选来源算得出昼夜就按它切换；算不出来（本机没有该传感器、没有定位）一律回退深色。恒白天/恒夜间固定不变；自定义时段按起止时间判定（支持跨零点）；日出日落需要经纬度（固定点或实时定位）；按区域需要定位；大灯 ILL+ 需要车机的 car_mode 信号。</string>
     <string name="app_theme_description">控制应用的视觉外观</string>
     <string name="change_app_theme">更改应用主题</string>
     <string name="use_gradient_background">使用渐层背景</string>
@@ -44,7 +45,7 @@
     <string name="category_automation">自动化</string>
     <string name="dark_mode_settings">深色模式设置</string>
     <string name="app_theme_short">应用</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith / Android Auto</string>
     <string name="aa_monochrome">将 Android Auto 设为单色</string>
     <string name="aa_monochrome_description">减少 Android Auto 的色彩以适应夜间驾驶。需要 GLES 查看模式。仅在深色模式激活时生效</string>
     <string name="aa_desaturation">去饱和度</string>
@@ -630,6 +631,8 @@
     <string name="location_section">位置</string>
     <string name="sunrise_location_title">日出／日落位置</string>
     <string name="sunrise_location_gps">GPS（自动）</string>
+    <string name="sunrise_location_unavailable"> · 无可用定位，将回退深色</string>
+    <string name="sunrise_location_builtin"> · 无定位，按内置成都双流位置计算</string>
     <string name="sunrise_location_fixed">固定地点</string>
     <string name="geofence_pick_on_map">在地图上选择</string>
     <string name="geofence_overridden_note">当您位于已保存的地点内时，该地点会覆写此设置。</string>

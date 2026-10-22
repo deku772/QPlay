@@ -442,7 +442,10 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 })
             }
 
-            updateDesaturation(com.andrerinas.openheadunit.utils.NightMode(settings, false).current)
+            // 带 context：没有它就没有坐标来源，AUTO / 按区域会被判成"算不出来"（回退深色）。
+            // 注意这里在 BroadcastReceiver 的匿名对象里，`this` 是接收器本身，必须限定到 Activity。
+            updateDesaturation(com.andrerinas.openheadunit.utils.NightMode(
+                settings, false, this@AapProjectionActivity).current)
 
             if (settings.showFpsCounter && fpsTextView == null) {
                 setupFpsCounter()

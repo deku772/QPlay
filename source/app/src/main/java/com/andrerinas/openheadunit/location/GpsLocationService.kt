@@ -15,7 +15,10 @@ class GpsLocationService : Service() {
 
         gpsLocation?.start()
 
-        return START_STICKY
+        // 不用 START_STICKY：本服务的生命周期由调用方显式 start/stop（AapService 连接时、
+        // IccoaManager 随链路起停）。粘性重启会让它在链路已经结束时自己又跑起来，
+        // 而那边的 locationFeedRunning 还以为是"停着的"，两边从此对不上。
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {

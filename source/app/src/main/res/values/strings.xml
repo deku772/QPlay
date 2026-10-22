@@ -191,7 +191,7 @@
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="mic_sample_rate">Mic sample rate</string>
     <string name="keymap">Keymap</string>
-    <string name="night_mode">Dark Mode (Android Auto)</string>
+    <string name="night_mode">Dark Mode (CarWith &amp; Android Auto)</string>
     <string name="night_mode_threshold">Night Mode Threshold</string>
     <string name="enter_threshold_value">Enter Threshold Value</string>
     <string name="threshold_lux_desc">Lux value (0–10000). Below this = Night.</string>
@@ -207,6 +207,7 @@
     <string name="night_mode_end">Night Mode End Time</string>
 
     <string name="app_theme">Dark Mode (Application)</string>
+    <string name="app_theme_rules">Switch rules: the selected source wins whenever it can be evaluated. If it cannot (no light sensor, no car_mode signal, no location) the theme falls back to dark. Fixed day / fixed night never change; custom hours use the start-end window (crossing midnight is supported); sunrise-sunset needs coordinates (fixed point or live fix); location needs a fix; headlight ILL+ needs the car\'s car_mode signal.</string>
     <string name="app_theme_description">Control the app\'s visual appearance</string>
     <string name="change_app_theme">Change App Theme</string>
     <string name="monochrome_icons">Monochrome icons</string>
@@ -222,7 +223,7 @@
     <string name="category_automation">Automation</string>
     <string name="dark_mode_settings">Dark Mode Settings</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith / Android Auto</string>
     <string name="aa_monochrome">Make Android Auto Monochrome</string>
     <string name="aa_monochrome_description">Reduces Android Auto colors for night driving. Requires GLES view mode. Only takes effect when dark mode is enabled</string>
     <string name="aa_desaturation">Desaturation</string>
@@ -904,6 +905,8 @@
     <string name="location_section">Location</string>
     <string name="sunrise_location_title">Sunrise/sunset location</string>
     <string name="sunrise_location_gps">GPS (automatic)</string>
+    <string name="sunrise_location_unavailable"> · no location — falls back to dark</string>
+    <string name="sunrise_location_builtin"> · no fix — using the built-in Chengdu Shuangliu point</string>
     <string name="sunrise_location_fixed">Fixed point</string>
     <string name="geofence_pick_on_map">Pick on map</string>
     <string name="geofence_overridden_note">A saved place overrides this while you are inside it.</string>

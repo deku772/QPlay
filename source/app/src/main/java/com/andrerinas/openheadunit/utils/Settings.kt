@@ -15,6 +15,25 @@ import com.andrerinas.openheadunit.aap.protocol.proto.Control
 import com.andrerinas.openheadunit.app.UsbAttachedActivity
 import com.andrerinas.openheadunit.connection.UsbDeviceCompat
 
+/**
+ * Default sunrise/sunset reference point: **成都市双流区** (30.5728 N, 103.9235 E).
+ *
+ * Upstream shipped `32.0864169, 34.7557871` (Haifa, the original author's location) as the
+ * fallback for both `lastKnownLocation` and the fixed sunrise point. That is not a harmless
+ * placeholder here: `TwilightCalculator` produces **absolute UTC** sunrise/sunset instants for
+ * the given meridian and compares them against the current time, so evaluating Beijing
+ * (116.4 E) at 34.8 E shifts day/night by roughly (116.4-34.8)/15 ≈ 5.4 hours — Beijing 18:00
+ * sunset would be judged as midday. And in ICCOA/CarWith mode nothing ever writes
+ * `lastKnownLocation` (only `AapBroadcastReceiver` does, from a phone-forwarded Android Auto
+ * location), so that stale value is what AUTO would silently use, with no log line at all.
+ *
+ * A Chengdu point is a sane default for the cars this fork targets, but note it is still only a
+ * guess about *this* vehicle's position: `IccoaNightSourcePolicy` therefore refuses to trust AUTO
+ * unless there is a live fix or the user deliberately enabled the fixed point.
+ */
+const val DEFAULT_SUN_LATITUDE = 30.5728
+const val DEFAULT_SUN_LONGITUDE = 103.9235
+
 class Settings(private val context: Context) {
 
     private val _prefs: SharedPreferences? by lazy {
@@ -51,8 +70,8 @@ class Settings(private val context: Context) {
 
     var lastKnownLocation: Location
         get() {
-            val latitudeBits = prefs.getLong("last-loc-latitude", (32.0864169).toRawBits())
-            val longitudeBits = prefs.getLong("last-loc-longitude", (34.7557871).toRawBits())
+            val latitudeBits = prefs.getLong("last-loc-latitude", DEFAULT_SUN_LATITUDE.toRawBits())
+            val longitudeBits = prefs.getLong("last-loc-longitude", DEFAULT_SUN_LONGITUDE.toRawBits())
 
             val location = Location("")
             location.latitude = java.lang.Double.longBitsToDouble(latitudeBits)
@@ -63,8 +82,21 @@ class Settings(private val context: Context) {
             prefs.edit()
                 .putLong("last-loc-latitude", location.latitude.toRawBits())
                 .putLong("last-loc-longitude", location.longitude.toRawBits())
+                // 打上「真的写过」的戳：读出来的默认值是内置成都坐标，不能当作用户位置用。
+                // 日出日落用它做最后一级兜底之前必须先看这一位（见 SunriseLocationPolicy）。
+                .putBoolean("last-loc-user-set", true)
                 .apply()
         }
+
+    /**
+     * 存储位置是否<b>真的被写入过</b>（而不是内置默认值）。
+     *
+     * <p>ICCOA/CarWith 运行下唯一会写 {@link #lastKnownLocation} 的是 AA 的手机转发接收器，
+     * 所以这里通常是 {@code false} —— 那就意味着"没有可用坐标"，日出日落应当回退深色，
+     * 而不是拿内置成都坐标算出一个偏掉几十分钟的时刻。
+     */
+    val hasUserSunLocation: Boolean
+        get() = prefs.getBoolean("last-loc-user-set", false)
 
     var resolutionId: Int
         get() = prefs.getInt("resolutionId", 0)
@@ -1042,14 +1074,15 @@ class Settings(private val context: Context) {
     // Shared fixed point used as the sunrise/sunset reference when [useFixedSunriseLocation]
     // is on. Used by BOTH the app theme (AppTheme.AUTO_SUNRISE) and the Android Auto night
     // mode (NightMode.AUTO) so head units without GPS still compute correct day/night.
-    // Defaults mirror lastKnownLocation.
+    // Defaults mirror lastKnownLocation - see DEFAULT_SUN_LATITUDE / DEFAULT_SUN_LONGITUDE
+    // for why those are Chengdu and not upstream's Haifa.
     var useFixedSunriseLocation: Boolean
         get() = prefs.getBoolean("use-fixed-sun-location", false)
         set(value) { prefs.edit().putBoolean("use-fixed-sun-location", value).apply() }
 
     var fixedSunriseLatitude: Double
         get() = java.lang.Double.longBitsToDouble(
-            prefs.getLong("fixed-sun-latitude", (32.0864169).toRawBits())
+            prefs.getLong("fixed-sun-latitude", DEFAULT_SUN_LATITUDE.toRawBits())
         )
         set(value) {
             prefs.edit().putLong("fixed-sun-latitude", value.toRawBits()).apply()
@@ -1057,7 +1090,7 @@ class Settings(private val context: Context) {
 
     var fixedSunriseLongitude: Double
         get() = java.lang.Double.longBitsToDouble(
-            prefs.getLong("fixed-sun-longitude", (34.7557871).toRawBits())
+            prefs.getLong("fixed-sun-longitude", DEFAULT_SUN_LONGITUDE.toRawBits())
         )
         set(value) {
             prefs.edit().putLong("fixed-sun-longitude", value.toRawBits()).apply()

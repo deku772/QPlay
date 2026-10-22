@@ -90,12 +90,21 @@ object SystemUI {
 
         // Visual Polish: Background colors and Light/Dark icon appearance
         if (mode != Settings.FullscreenMode.IMMERSIVE && mode != Settings.FullscreenMode.IMMERSIVE_WITH_NOTCH) {
+            // 系统栏必须跟着皮肤走。原来这里写死 BLACK + 「深色图标=false」（即白色图标）：
+            // 浅色模式下一整条黑条嵌在白界面上，而且白图标在浅色底上根本看不见。
+            // 判据取本窗口资源里的夜间位 —— 它就是 AppThemeManager 通过
+            // AppCompatDelegate.setDefaultNightMode 设下的那个值，和 da_* 取的是同一份。
+            val nightActive = (root.resources.configuration.uiMode
+                    and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val barColor = androidx.core.content.ContextCompat.getColor(
+                    root.context, com.andrerinas.openheadunit.R.color.da_background)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 if (Build.VERSION.SDK_INT < 35) {
-                    window.statusBarColor = Color.BLACK
+                    window.statusBarColor = barColor
                     if (mode == Settings.FullscreenMode.NONE || mode == Settings.FullscreenMode.STATUS_ONLY) {
-                        window.navigationBarColor = Color.BLACK
+                        window.navigationBarColor = barColor
                     }
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
@@ -104,8 +113,10 @@ object SystemUI {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
                 }
             }
-            controllerCompat.isAppearanceLightStatusBars = false
-            controllerCompat.isAppearanceLightNavigationBars = false
+            // 浅色皮肤要深色图标，深色皮肤要浅色图标。
+            controllerCompat.isAppearanceLightStatusBars = !nightActive
+            controllerCompat.isAppearanceLightNavigationBars = !nightActive
+            AppLog.d("[UI] system bars: night=$nightActive barColor=#${Integer.toHexString(barColor)}")
         }
 
         val settings = Settings(root.context)
