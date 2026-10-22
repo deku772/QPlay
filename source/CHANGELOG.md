@@ -1,3 +1,10 @@
+# MiAuto 0.1.10.1 — 2026-10-22
+
+- The BYD HUD gate's package allow-list is now injected by the build instead of living as a Kotlin literal inside `BydStandaloneHudOutput`. It used to test the upstream package names only, so after this fork changed its application ID the gate refused the fork's own release build and Channel A could never open. The list now lives in `app/build.gradle.kts`, is injected into `BuildConfig`, and a release build whose identity drifts from the list fails instead of silently disabling the channel. Debug variants are deliberately absent: they are never installed in a car, and the gate has to keep refusing them.
+- Channels B and C are no longer written off because a component probe did not answer. They close only when the factory receiver package is genuinely missing; a probe that finds nothing is logged as information rather than as a failure, so the diagnostics stopped calling a working setup broken.
+- The BYD diagnostics now print the device and the decision itself, and the instrument-cluster line is split in two so "no secondary screen" can be told apart from "has one but does not share it".
+- The CarServer property service moved to the debug variant; release builds no longer ship it.
+
 # MiAuto 0.1.10 — 2026-10-22
 
 - The three day/night decision chains (app theme, CarWith projection forwarding, Android Auto monochrome filter) are now one pure policy. They used to be three separate `when` blocks, and two of them quietly returned `false` (= day) whenever a reading was missing — so on a head unit with no light sensor "light sensor" silently meant "always day", and without `car_mode` "headlight ILL+" did the same. What users saw was simply "the setting does nothing". "This time, could it be evaluated at all?" is now an explicit flag: when it cannot be evaluated, no value is produced and the theme falls back to dark by rule — one rule is predictable.

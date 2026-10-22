@@ -16,12 +16,34 @@ the phone, and the car needs no companion account, dongle, cable, root or firmwa
 > Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar all speak.
 > See [Credits and license](#credits-and-license) below.
 
-[Download & installation](https://piggybackbayonet.github.io/MiAuto/) ·
-[Latest release](https://github.com/PiggyBackBayonet/MiAuto/releases/latest)
+[Download & installation](https://gitee.com/guo-zhc/MiAuto/releases) ·
+[Issues](https://gitee.com/guo-zhc/MiAuto/issues)
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 ![The car waiting with a 6-digit pairing code, and the CarWith session name](site/assets/connect.png)
+
+## What's new in 0.1.10.1
+
+Current version (`versionCode 20` / `versionName 0.1.10.1`). The 0.1.1 notes below are kept as
+history — everything from 0.1.2 onwards was built on top of them:
+
+- **0.1.2 – 0.1.7 — low-end head units actually get discovered.** A fallback 31-byte BLE advertiser
+  for chips that return success from `startAdvertisingSet()` while transmitting nothing; a USB (AOA)
+  transport that bypasses BLE discovery entirely; diagnostic report export that works down to
+  Android 9.
+- **0.1.8 / 0.1.8.1 — the projection screen stops going black.** The last frame is held while the
+  surface is re-attached and dropped only when the phone really sends a picture; steering-wheel
+  media keys reach the phone again; audio focus is taken per audio source; resolution and density
+  are read from the system instead of being hardcoded.
+- **0.1.9 — reconnects stop fighting themselves, audio stops dropping.** An abnormal drop waits for
+  the `DISCONNECTED` that carries the reason before re-advertising; wireless bring-up failures back
+  off exponentially; navigation guidance and notification tones are no longer choppy.
+- **0.1.10 / 0.1.10.1 — day/night finally works.** The three decision chains are one policy, so
+  "sunrise/sunset" now switches; the head unit reports its day/night state to the phone; a light
+  skin was added; the BYD HUD allow-list covers this fork's package name.
+
+Release notes: `source/CHANGELOG.md` (and the Chinese versions beside it).
 
 ## What's new in 0.1.1
 
@@ -114,6 +136,12 @@ because a control that hides itself is indistinguishable from a feature that was
 advertises, shows a pairing code, completes a CarWith session, and the pairing code survives a
 cold start.
 
+**Verified on this fork’s own head units:** HUAWEI ABR-AL60 (Android 12 / API 31, arm64) — the
+device behind the low-end adaptation work (fallback BLE advertising, USB pairing, diagnostic
+export down to Android 9) and the cold-start measurements; Xiaomi Pad 23043RP34C (Android 14 /
+API 34, arm64) — the device behind the projection, audio-focus and day/night work from 0.1.9 to
+0.1.10.1.
+
 **Not yet verified:** installation and pairing on a BYD or other production head unit, and the
 instrument cluster / HUD projection paths. If you run one of those setups, expect to be an
 early tester, and please report what you see.
@@ -127,8 +155,14 @@ APK installation must be allowed by your head unit. **Set up while parked.**
 
 ## Build
 
-Requires JDK 17, Android SDK 36, NDK `29.0.14206865`, and CMake `3.22.1`.
+Requires JDK 21, Android SDK 36, NDK `29.0.14206865`, and CMake `3.22.1`.
 Set `ANDROID_HOME` or an untracked `local.properties` with `sdk.dir=...`.
+
+JDK 21 is a hard requirement, not a preference: `gradle/gradle-daemon-jvm.properties` pins
+`toolchainVersion=21`, because Kotlin 1.9.22 cannot parse the four-part version string of a newer
+JDK (on JDK 25 the build dies with `IllegalArgumentException: 25.0.4.1`). Any build machine — local
+or runner — has to be able to provide a JDK 21, or the daemon JVM criteria must be regenerated with
+`gradlew updateDaemonJvm --jvm-version=<available LTS>`.
 
 ```sh
 ./gradlew :app:testGithubDebugUnitTest :app:assembleGithubDebug :app:assembleGithubRelease

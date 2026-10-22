@@ -1,4 +1,6 @@
-# 安装 MiAuto 0.1.1
+# 安装 MiAuto
+
+> 最新**已发布**版本是 `v0.1.9`（本仓库代码已到 `0.1.10.1`，尚未发版）。文中的文件名按 0.1.9 写。
 
 把 APK 装到**车机的 Android 系统上**，不是装在手机上。
 已验证设备：Newland NLS-MT9055-GL（Android 11 / arm64）。比亚迪及其他车机**尚未验证**。
@@ -7,9 +9,9 @@
 
 ## 下载
 
-使用[下载页](https://piggybackbayonet.github.io/MiAuto/zh-Hans/)或
-[GitHub Release](https://github.com/PiggyBackBayonet/MiAuto/releases/tag/v0.1.1)。
-下载 `MiAuto-0.1.1.apk`。校验值随 APK 一并提供。
+从本仓库的 [Gitee Release](https://gitee.com/guo-zhc/MiAuto/releases) 下载 `MiAuto-0.1.9.apk`
+（仓库内不再随库存放 APK 二进制）。校验值见 `releases/MiAuto-0.1.9.apk.sha256`，发布说明见
+仓库根 `docs/releases/v0.1.9.md`。本仓库不提供 GitHub Release 与独立下载页。
 
 ## 安装与连接
 
@@ -38,20 +40,21 @@
 
 ```sh
 adb connect CAR_IP:5555
-adb -s CAR_IP:5555 install -r MiAuto-0.1.1.apk
+adb -s CAR_IP:5555 install -r MiAuto-0.1.9.apk
 ```
 
 仓库内的安装脚本还会顺带授予 MiAuto 所需的运行时权限、打开定位、放行悬浮窗，
 并把应用加入电池优化白名单：
 
 ```sh
-./scripts/install.sh CAR_IP:5555 /absolute/path/to/MiAuto-0.1.1.apk
+./scripts/install.sh CAR_IP:5555 /absolute/path/to/MiAuto-0.1.9.apk
 ```
 
-装的是 debug 构建时，包名是 `com.miauto.app.debug`，用 `PKG=` 覆盖：
+装的是 debug 构建时，包名是 `com.miauto.app.debug`，用 `PKG=` 覆盖 —— 自 0.1.8 起发布件
+不再附带 debug 包，需要它请自行 `./gradlew assembleGithubDebug`：
 
 ```sh
-PKG=com.miauto.app.debug ./scripts/install.sh CAR_IP:5555 MiAuto-0.1.1-debug.apk
+PKG=com.miauto.app.debug ./scripts/install.sh CAR_IP:5555 MiAuto-0.1.9-debug.apk
 ```
 
 ## 升级与签名
@@ -72,6 +75,6 @@ MiAuto 使用**自己的**包名（`com.miauto.app`）和**自己的**发布签�
 
 ## 反馈问题
 
-请在 [Issues](https://github.com/PiggyBackBayonet/MiAuto/issues) 中提交，并附上：车机型号与固件、
+请在本仓库的 [Issues](https://gitee.com/guo-zhc/MiAuto/issues) 中提交，并附上：车机型号与固件、
 手机型号与 Android 版本、MiAuto 版本、连接方式，以及可复现的步骤。
 公开发布日志或截图前，请先抹去位置信息、设备标识与账号信息。

@@ -8,10 +8,24 @@ MiAuto 是一款基于 Android 平台的汽车互联应用，提供车辆远程�
 
 - **EasyLog 日志框架**：轻量级 Android 日志工具，支持多种日志级别和懒加载打印
 - **Guava 库**：Google Core Libraries for Java，包含常用的工具类
-- **冷启动性能测试数据**：不同版本的冷启动性能测试日志和截图
+- **冷启动性能测试数据**：0.1.4–0.1.7 的冷启动与构建实测结论（汇总在「性能测试数据」一节）；原始 logcat、构建日志与截图已于 0.1.10.1 清理出库，原件可按提交 `83fbb79` 取回
 - **车机端应用工程**：`source/` 下的 ICCOA CarLink 车机端实现（投屏、反向控制、BLE 兜底广播）；
-  安装包见本仓库 Gitee Releases 附件（`MiAuto-0.1.8.1.apk`，仓库内不再随库存放二进制）；
-  SHA-256 校验值见 `releases/MiAuto-0.1.8.1.apk.sha256`，发布说明见 `docs/releases/v0.1.8.1.md`
+  最新一版**已发布**安装包是 `MiAuto-0.1.10.1.apk`（本仓库 Gitee Releases 附件，仓库内不再随库存放二进制），
+  SHA-256 校验值见 `releases/MiAuto-0.1.10.1.apk.sha256`，发布说明见 `docs/releases/v0.1.10.1.md`；
+  仓库代码即此版本（`0.1.10.1` / `versionCode 20`）
+
+## 仓库结构
+
+| 路径 | 内容 |
+|------|------|
+| `source/` | 车机端 Android 工程（Gradle 多 flavor，当前 `versionName 0.1.10.1`） |
+| `decompiled-sdk/` | 从 `icar-sdk.dex` 反编译的 SDK 源码，核对 SDK 行为时以它为准 |
+| `docs/` | 适配说明、关键帧缓存方案评估、蓝牙发现协议对照，以及各版本发布说明（`docs/releases/`，收录到 v0.1.10.1） |
+| `marketing/` | 公众号 / 小红书 / 抖音发布文案与配图（`marketing/images/`） |
+| `releases/` | 只放各版本 APK 的 `.sha256` 校验值，APK 本体走 Gitee Releases 附件 |
+| `references/` | 上游 v0.1.1 基线的 `.sha256` 溯源记录（APK 本体已出库） |
+| `tools/` | 发布与自检脚本（`create_release.py`、`check_release_keep.py`、`car_log_capture.sh`） |
+| `release-test.png` | 真机实拍（车机 + 手机投屏同屏），根目录唯一保留的图片 |
 
 ## 主要组件
 
@@ -76,38 +90,47 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 
 ## 性能测试数据
 
-项目中包含了冷启动性能测试的相关文件：
+0.1.4–0.1.7 的冷启动与构建实测结论汇总如下。原始 logcat、构建日志与截图已于 0.1.10.1 从版本控制移除：
+单份 logcat 约 2 MB，其中 MiAuto 关键行只有 40 余条，长期随仓库分发没有收益；同一批文件里还有多份内容完全相同的
+安装界面 dump。需要原件时按初始快照提交取回，例如
+`git show 83fbb79:cold-start-0.1.7.log > cold-start-0.1.7.log`。
 
-### 日志文件
+### 冷启动实测
 
-- `cold-start-0.1.4.log` - 0.1.4 版本冷启动日志
-- `cold-start-0.1.5.log` - 0.1.5 版本冷启动日志
-- `cold-start-0.1.6.log` - 0.1.6 版本冷启动日志
-- `cold-start-0.1.6b.log` - 0.1.6 Beta 版冷启动日志
-- `cold-start-0.1.7.log` - 0.1.7 版本冷启动日志
+实测机型统一为 HUAWEI ABR-AL60（Android 12 / API 31，arm64-v8a）。
 
-### 性能截图
+| 版本 | MiAuto 关键日志行 | 记录 |
+|------|------------------|------|
+| 0.1.4 | 47 | 建链方式 `transport=p2p`（`supportP2P=true`、`supportSoftAP=false`） |
+| 0.1.5 | 43 | 同机型重录复核 |
+| 0.1.6 | 48 | 与 0.1.5 结论一致 |
+| 0.1.6 Beta | 48 | 与 0.1.6 仅一次重录之差 |
+| 0.1.7 | 48 | 冷启动结论此后并入 0.1.8+ 实现 |
 
-- `cold-0.1.4.png` - 0.1.4 版本性能截图
-- `cold-0.1.5.png` - 0.1.5 版本性能截图
-- `cold-0.1.7.png` - 0.1.7 版本性能截图
+### 构建实测（Gradle 8.13 + JDK 21）
 
-### 构建日志
+| 版本 | 目标 | 耗时 |
+|------|------|------|
+| 0.1.5 | release | 2m 56s |
+| 0.1.5 | debug | 4m 47s |
+| 0.1.6 | release | 20m 40s |
+| 0.1.7 | release | 23m 13s |
 
-- `build-0.1.5.log`
-- `build-0.1.6.log`
-- `build-0.1.7.log`
+> 早期「性能截图」（`cold-0.1.4.png`、`cold-0.1.5.png`、`cold-0.1.7.png`）拍的是冷启动时的配对码界面，
+> 并不是性能曲线，同等界面在现行版本可随时重截，故未保留。根目录只保留一张真机实拍 `release-test.png`。
 
 ## 技术栈
 
 - **平台**：Android
-- **语言**：Java
+- **语言**：Kotlin 为主（`source/app/src/main/java` 下 269 个 `.kt`），另有 31 个 `.java`（`com.miauto.app` 下的纯策略类 17 个 + 基座工具类 14 个）
 - **主要依赖**：
   - Google Guava (核心工具库)
   - AndroidX (Android 扩展库)
   - AppCompat (Android 兼容库)
 - **互联协议**：ICCOA CarLink（小米 CarWith / OPPO Car+ 车联 / vivo Jovi InCar）
-- **构建环境**：Gradle 8.13 + JDK 21，工程目录 `source/`；产物在 `source/app/build/outputs/apk/github/{release,debug}/`
+- **构建环境**：Gradle 8.13 + JDK 21（Kotlin 1.9.22 不支持更高版本），工程目录 `source/`；产物在 `source/app/build/outputs/apk/github/{release,debug}/`
+- **构建命令**：`cd source && ./gradlew assembleGithubDebug assembleGithubRelease`；`JAVA_HOME` 指向 JDK 21，`ANDROID_HOME` 指向 Android SDK（注入步骤要用其中的 `zipalign` / `apksigner`）
+- **SDK dex 注入**：`injectIccoaDex`（finalizer 任务）把 `source/app/libs/icar-sdk.dex` 追加为 `classesN.dex` 并重签 APK；签名材料由 `source/key.properties` 指向仓库外的 keystore（不入库，缺失时注入与重签需人工补做）
 
 ## 版本历史
 
@@ -118,7 +141,10 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 | 0.1.6 | Beta 测试版本 |
 | 0.1.7 | 正式发布版本 |
 | 0.1.8 | 切页黑屏处置与「最后一帧保持」、方向盘按键回传、投屏音频焦点看护（`versionCode 16`） |
-| 0.1.8.1 | 占位图改由「出画探测」决定去留（手机不出帧就一直保留最后一帧，取消最长停留时间），异常断连立即撤图；最后一帧按投屏真实分辨率缓存，恢复时不再发虚；分辨率与屏幕密度改为运行时读取，取不到时延迟重试；修复快速切页后画面冻结（后台重绑输出面导致 `hasError`）（`versionCode 17`，当前版本） |
+| 0.1.8.1 | 占位图改由「出画探测」决定去留（手机不出帧就一直保留最后一帧，取消最长停留时间），异常断连立即撤图；最后一帧按投屏真实分辨率缓存，恢复时不再发虚；分辨率与屏幕密度改为运行时读取，取不到时延迟重试；修复快速切页后画面冻结（后台重绑输出面导致 `hasError`）（`versionCode 17`） |
+| 0.1.9 | 异常断连先等带原因的 `DISCONNECTED` 再重播（3 s 兜底），无线建链失败改指数退避；音频焦点按音源分离，导航与通知缓冲抬到 250 ms，修「连着、手机在放歌、车机没声」与播报发碎；投屏页被蓝牙自动前台化、画面自己跳走的问题收敛 |
+| 0.1.10 | 昼夜判定三条链合一为纯策略，修「选了日出日落却永不切换」，车机昼夜状态回传手机，新增亮色皮肤（`da_*` 主题令牌成对） |
+| 0.1.10.1 | BYD 通道诊断：HUD 白名单补 fork 包名，B/C 门禁不再误判（`versionCode 20`，当前版本） |
 
 ## 使用说明
 

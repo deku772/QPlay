@@ -164,8 +164,8 @@ public class DayNightProbePolicyTest {
     // ---- uiMode 翻译：与仓库里已有的真实日志读数对齐 ------------------------
     @Test
     public void describesRealObservedUiModeValueCorrectly() {
-        // uiMode=17 是本仓库日志里出现过的真实读数（release-run.log / logcat-audio-verify.txt：
-        // "UiModeManager: ... mNightMode=1; uiMode=17"），即 NORMAL + 白天。
+        // uiMode=17 是本仓库日志里出现过的真实读数（初始快照提交 83fbb79 中的 release-run.log，
+        // 以及工作区的 logcat-audio-verify.txt："UiModeManager: ... mNightMode=1; uiMode=17"），即 NORMAL + 白天。
         // 本类的常量是重抄的整数，所以用真值反向钉住，防止抄错位。
         String s = DayNightProbePolicy.describeUiMode(17);
         assertTrue(s, s.contains("NIGHT_NO"));

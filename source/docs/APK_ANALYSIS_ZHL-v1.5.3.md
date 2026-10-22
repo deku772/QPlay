@@ -467,7 +467,7 @@ print(json.loads(bytes(x&0xFF for x in j['content']).decode()))
 | `reference/dumps/_classes.txt` | DEX 类清单 |
 | `reference/dumps/_const.txt` | `<clinit>` 常量 dump（部分） |
 
-> 说明见 [`../reference/README.md`](../reference/README.md)。
+> 说明见 `reference/README.md` —— 该素材目录是分析时的工作目录，**不在本仓库内**，此处仅作溯源。
 
 ---
 

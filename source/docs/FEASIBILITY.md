@@ -557,7 +557,8 @@ P5 ─ CarWith 特有 UI 特性（按需）
 **目标**：证明"我们自己写的 App 也能被小米手机识别"—— 与"直接用现成 demo"的本质区别。
 
 **工程位置**：`repos/MiAuto/poc1/`（`applicationId = com.miauto.poc1`，**与样本 `com.geely.carlink` 不同**；变量只有一个：包名）。
-**操作手册（最详细）**：见 [`../poc1/README.md`](../poc1/README.md)。
+**操作手册（最详细）**：见 `poc1/README.md` —— 该 POC 工程已不在本仓库内（旧版归档于
+`repos/MiAuto-poc-legacy`），此处仅作溯源。
 
 #### 9.2.1 实测状态（2026-10-03）
 
@@ -755,7 +756,8 @@ adapter.init(appContext, cfg, new ICarInitCallback() {
 | **4** | **★ 跨 dex 漏类 → 点启动必闪退**（真机复现） | 用户实测「**点启动按钮就闪退**」。根因：`collect_sdk_smali.py` 早期按「dex → 包」**硬分配**（假设 Tink 在 `classes3`、Guava 在 `classes`），但 **Tink 的 86 个核心类实际在 `classes.dex`**、`com.easy.logger` 3 个类在 `classes6.dex`；且 `build-sdk.sh` 只反汇编 6 个 dex，**从未处理 `classes6.dex` / `classes8.dex`**。结果 `init()` → 密钥协商 `KeyNegotiator` 时 `NoClassDefFoundError` 直接崩 | ①`collect_sdk_smali.py` 改为**跨 dex 全局按包前缀筛选**，自动扫描全部 `classes*.dex`；②`build-sdk.sh` 的 dex 列表改为**动态扫描**，不再手工列举。校验脚本 `tools/dex_dangling_refs.py`（DEX 字符串池求差集）+ `tools/trace_missing_classes.py`（溯源缺失类在哪个 dex） |
 | **5** | **★★ `setCarBrMac()` 收 6 字节二进制，不是 MAC 字符串** | 用户第二次实测：「**崩溃：startPipeline**」（崩溃兜底生效，异常被捕获）。根因：`UCarConfig$Builder.setCarBrMac(byte[])` 的字节码是**硬长度校验**——<br>`if (brMac != null && brMac.length == 6) { arraycopy(...); return this; }`<br>`EasyLog.e("UCarConfig", "Car Br Mac is invalid, the length must be 6 size!");`<br>`throw new InvalidParameterException("Car Br Mac is invalid");`<br>而早期实现写的是 `a.getAddress().getBytes()` → **17 字节 ASCII**（`"AA:BB:CC:DD:EE:FF"`），一进 `buildConfig()` 就抛 | 照样本 `UCarDemoActivity.getBluetoothMac()`（smali:2070）**逐行等价**复刻：<br>`byte[] macBytes = new byte[6];`<br>`String[] seg = mac.split(":");`<br>`for (i<6) macBytes[i] = (byte) Integer.parseInt(seg[i], 16);`<br>拿不到 MAC（`null` / 段数≠6 / 抛 SecurityException）时用 `new Random().nextBytes(macBytes)` **随机 6 字节兜底**。<br>⚠️ **旧缓存必须作废**：SharedPreferences 里可能存着上一版的 17 字节 base64，`generateCarId()` 解码后**校验长度 == 6**，不符就丢弃重生成（否则老值继续抛） |
 
-> 五个坑的完整推导与复现命令见 [`../tools/README.md`](../tools/README.md) 与 [`../poc1/README.md`](../poc1/README.md)。
+> 五个坑的完整推导与复现命令见 `tools/README.md` 与 `poc1/README.md` —— 两个目录都已不在
+> 本仓库内，此处仅作溯源。
 
 #### 9.4.1.2 `UCarConfig$Builder` 的硬校验表（越界即抛 `InvalidParameterException`）
 

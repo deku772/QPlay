@@ -45,14 +45,30 @@ source/.idea/
 *.pid
 .logcat.pid
 
-# ---------- 7. 发布件二进制（只留 .sha256 校验文件）----------
+# ---------- 7. 二进制发布件（只留 .sha256 校验文件）----------
 # 自 0.1.8 起 APK 不再随库存放，改用 Gitee Releases 附件分发；
 # 仓库内 releases/ 只保留 MiAuto-<version>.apk.sha256。
+# references/ 同理：上游 v0.1.1 基线 APK 已出库，只保留其 .sha256 作为溯源记录。
 releases/*.apk
 releases/*.idsig
+references/*.apk
+references/*.apk.idsig
 
 # ---------- 8. 桩 jar 重建脚本的中间产物 ----------
 # rebuild-audio-attributes.sh 先把新 jar 写成 .tmp 再原子替换；只有被强杀时才会留下残骸。
 # 安全副本刻意写到系统临时目录而不是这里（见脚本注释）—— 仓库里已经有这份 jar 的历史。
 source/app/stubs/*.tmp
 source/app/stubs/*.jar.before-*
+
+# ---------- 9. 根目录历史诊断残留（0.1.2–0.1.7，已出库）----------
+# 这些文件是早期冷启动实测 / 构建 / 安装验证的一次性产物，随整目录快照一起入库，
+# 已于 2026-10-22 从版本控制移除（原始内容仍保留在提交 83fbb79 的历史里）。
+# 规则收紧为「根目录不再接收 logcat、构建日志、uiautomator dump 与随手截图」：
+#   需要留档的实测记录 → docs/
+#   需要对外展示的截图 → marketing/images/
+# release-test.png 是唯一保留在根目录的真机实拍，用 ! 规则例外放行。
+/*.log
+/*.xml
+/*.png
+!/release-test.png
+/logs-smoke-*.txt

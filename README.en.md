@@ -8,8 +8,21 @@ This project is a reverse engineering research project of an Android vehicle con
 
 - **EasyLog Logging Framework**: Lightweight Android logging tool supporting multiple log levels and lazy-loaded printing
 - **Guava Library**: Google Core Libraries for Java, containing common utility classes
-- **Cold Start Performance Test Data**: Cold start performance test logs and screenshots across different versions
-- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the installable APK is published as a Gitee Release attachment (`MiAuto-0.1.8.1.apk`; binaries are no longer stored in the repository); its checksum is in `releases/MiAuto-0.1.8.1.apk.sha256`, release notes in `docs/releases/v0.1.8.1.md`
+- **Cold Start Performance Test Data**: results of the 0.1.4–0.1.7 cold start and build measurements (summarised under "Performance Test Data"); the raw logcats, build logs and screenshots were removed from the repository in 0.1.10.1 and can be recovered from commit `83fbb79`
+- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the latest **published** APK is a Gitee Release attachment (`MiAuto-0.1.10.1.apk`; binaries are no longer stored in the repository), its checksum is in `releases/MiAuto-0.1.10.1.apk.sha256` and the release notes in `docs/releases/v0.1.10.1.md`; the source is at `0.1.10.1` / `versionCode 20`, matching this release
+
+## Repository Layout
+
+| Path | Contents |
+|------|----------|
+| `source/` | Head-unit Android project (Gradle, multiple flavors; currently `versionName 0.1.10.1`) |
+| `decompiled-sdk/` | SDK sources decompiled from `icar-sdk.dex`; the reference whenever SDK behaviour is in question |
+| `docs/` | Adaptation notes, the keyframe-cache evaluation, the Bluetooth discovery comparison, and per-version release notes (`docs/releases/`, up to v0.1.10.1) |
+| `marketing/` | Post copy and artwork for WeChat, Xiaohongshu and Douyin (`marketing/images/`) |
+| `releases/` | Only the `.sha256` of each APK; the binaries themselves are Gitee Release attachments |
+| `references/` | `.sha256` provenance record of the upstream v0.1.1 baseline (the APK itself has been removed) |
+| `tools/` | Release and self-check scripts (`create_release.py`, `check_release_keep.py`, `car_log_capture.sh`) |
+| `release-test.png` | Real-device photo (head unit with phone projection on screen), the only image kept at the root |
 
 ## Main Components
 
@@ -83,36 +96,53 @@ screen and coming back:
 
 ## Performance Test Data
 
-The project contains relevant files for cold start performance testing:
+The cold start and build measurements from 0.1.4 through 0.1.7 are summarised below. The raw logcats, build logs
+and screenshots were removed from version control in 0.1.10.1: a single logcat is about 2 MB while carrying only
+40-odd MiAuto lines, and the same batch also held several byte-identical UI dumps of the installer screen.
+Recover any of them from the initial snapshot commit, e.g.
+`git show 83fbb79:cold-start-0.1.7.log > cold-start-0.1.7.log`.
 
-### Log Files
-- `cold-start-0.1.4.log` - 0.1.4 version cold start log
-- `cold-start-0.1.5.log` - 0.1.5 version cold start log
-- `cold-start-0.1.6.log` - 0.1.6 version cold start log
-- `cold-start-0.1.6b.log` - 0.1.6 Beta version cold start log
-- `cold-start-0.1.7.log` - 0.1.7 version cold start log
+### Cold Start Measurements
 
-### Performance Screenshots
-- `cold-0.1.4.png` - 0.1.4 version performance screenshot
-- `cold-0.1.5.png` - 0.1.5 version performance screenshot
-- `cold-0.1.7.png` - 0.1.7 version performance screenshot
+All runs were taken on the same head unit, HUAWEI ABR-AL60 (Android 12 / API 31, arm64-v8a).
 
-### Build Logs
-- `build-0.1.5.log`
-- `build-0.1.6.log`
-- `build-0.1.7.log`
+| Version | MiAuto log lines | Notes |
+|------|------------------|------|
+| 0.1.4 | 47 | link over `transport=p2p` (`supportP2P=true`, `supportSoftAP=false`) |
+| 0.1.5 | 43 | re-recorded on the same unit as a cross-check |
+| 0.1.6 | 48 | consistent with 0.1.5 |
+| 0.1.6 Beta | 48 | one re-record away from 0.1.6 |
+| 0.1.7 | 48 | cold start findings folded into the 0.1.8+ implementation |
+
+### Build Measurements (Gradle 8.13 + JDK 21)
+
+| Version | Target | Duration |
+|------|------|------|
+| 0.1.5 | release | 2m 56s |
+| 0.1.5 | debug | 4m 47s |
+| 0.1.6 | release | 20m 40s |
+| 0.1.7 | release | 23m 13s |
+
+> The early "performance screenshots" (`cold-0.1.4.png`, `cold-0.1.5.png`, `cold-0.1.7.png`) showed the pairing-code
+> screen at cold start rather than any performance curve, and that screen can be re-captured at any time on the
+> current build, so they were not kept. The repository root keeps a single real-device photo, `release-test.png`.
 
 ## Tech Stack
 
 - **Platform**: Android
-- **Language**: Java
+- **Language**: mostly Kotlin (269 `.kt` files under `source/app/src/main/java`), plus 31 `.java` files (17 pure policy classes under `com.miauto.app`, 14 inherited base utility classes)
 - **Main Dependencies**:
   - Google Guava (Core Utility Library)
   - AndroidX (Android Extension Library)
   - AppCompat (Android Compatibility Library)
 - **Connectivity Protocol**: ICCOA CarLink (Xiaomi CarWith / OPPO Car+ / vivo Jovi InCar)
-- **Build Environment**: Gradle 8.13 + JDK 21, project directory `source/`; artifacts in
-  `source/app/build/outputs/apk/github/{release,debug}/`
+- **Build Environment**: Gradle 8.13 + JDK 21 (Kotlin 1.9.22 does not support newer releases), project directory
+  `source/`; artifacts in `source/app/build/outputs/apk/github/{release,debug}/`
+- **Build Commands**: `cd source && ./gradlew assembleGithubDebug assembleGithubRelease`; `JAVA_HOME` must point at
+  JDK 21 and `ANDROID_HOME` at the Android SDK (the injection step needs its `zipalign` / `apksigner`)
+- **SDK dex Injection**: the `injectIccoaDex` finalizer appends `source/app/libs/icar-sdk.dex` to the APK as
+  `classesN.dex` and re-signs it; the signing material is a keystore outside the repository, referenced by
+  `source/key.properties` (never committed; without it the injection and re-signing have to be redone by hand)
 
 ## Version History
 
@@ -123,7 +153,10 @@ The project contains relevant files for cold start performance testing:
 | 0.1.6 | Beta Test Version |
 | 0.1.7 | Official Release Version |
 | 0.1.8 | Black-screen fix on screen switch and "last frame" placeholder, steering-wheel key passback, audio focus guard (`versionCode 16`) |
-| 0.1.8.1 | The placeholder is now dismissed by a picture probe (a phone that sends no frames keeps the last frame; no maximum hold time), and withdrawn at once on an abnormal disconnect; the last frame is cached at the projected picture's native resolution; resolution and screen density are read at run time; frozen picture after rapid screen switching fixed (background re-bind caused `hasError`) (`versionCode 17`, current version) |
+| 0.1.8.1 | The placeholder is now dismissed by a picture probe (a phone that sends no frames keeps the last frame; no maximum hold time), and withdrawn at once on an abnormal disconnect; the last frame is cached at the projected picture's native resolution; resolution and screen density are read at run time; frozen picture after rapid screen switching fixed (background re-bind caused `hasError`) (`versionCode 17`) |
+| 0.1.9 | An abnormal drop now waits for the `DISCONNECTED` that carries the reason before re-advertising (3 s safety net), and wireless bring-up failures back off exponentially; audio focus is tracked per source and guidance/notification buffering is raised to 250 ms, fixing "connected, phone playing, car silent" and choppy announcements; the projection screen being raised behind the driver's back and the mirror jumping away on its own are both reined in |
+| 0.1.10 | The three day/night decision chains are now one pure policy, fixing "sunrise/sunset selected but never switches"; the head unit reports its day/night state to the phone; added a light skin (`da_*` theme tokens now come in pairs) |
+| 0.1.10.1 | BYD channel diagnostics: the fork's package name added to the HUD allow-list, B/C gates no longer misfire (`versionCode 20`, current version) |
 
 ## Usage Instructions
 

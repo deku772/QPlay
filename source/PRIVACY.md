@@ -17,7 +17,7 @@ Bluetooth, Wi-Fi, nearby-devices and USB permissions support the connection. Loc
 permissions may be required for wireless discovery. Microphone access supports voice input.
 Notification and background permissions support the projection UI and the connection service.
 
-The download site is static and uses no analytics scripts. GitHub handles visits and
-downloads according to its own policies.
+Release packages are hosted on Gitee; Gitee handles visits and downloads according to its own
+policies.
 
-Questions: https://github.com/PiggyBackBayonet/MiAuto/issues
+Questions: https://gitee.com/guo-zhc/MiAuto/issues

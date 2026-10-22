@@ -13,12 +13,28 @@ Car+ 车联或 Jovi InCar 的手机配对 —— 小米 / OPPO / vivo 等皆可�
 > —— 小米 CarWith、OPPO Car+ 车联、vivo Jovi InCar 走的都是这一套。
 > 详见下方[致谢与许可](#致谢与许可)。
 
-[下载与安装](https://piggybackbayonet.github.io/MiAuto/zh-Hans/) ·
-[最新版本](https://github.com/PiggyBackBayonet/MiAuto/releases/latest)
+[下载与安装](https://gitee.com/guo-zhc/MiAuto/releases) ·
+[问题反馈](https://gitee.com/guo-zhc/MiAuto/issues)
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
 ![车机待连时显示 6 位配对码](site/assets/connect.png)
+
+## 0.1.10.1 更新内容
+
+当前版本（`versionCode 20` / `versionName 0.1.10.1`）。下面的 0.1.1 说明作为历史保留 —— 0.1.2 之后
+的工作都建在它之上：
+
+- **0.1.2 – 0.1.7 —— 让老车机真的被手机扫到。** 兜底 31 字节 BLE 广播（芯片不支持 `startAdvertisingSet()`
+  却照样返回成功时用）、完全绕开 BLE 发现的 USB（AOA）通道、最低支持到安卓 9 的诊断报告导出。
+- **0.1.8 / 0.1.8.1 —— 投屏页不再黑屏。** 切走时用最后一帧占位，手机真的出画才撤；方向盘媒体键回到手机；
+  音频焦点按音源分别申请；分辨率与屏幕密度改为运行时向系统读取，不再写死。
+- **0.1.9 —— 重连不再自己跟自己打架，音乐不再断。** 异常掉线等带原因的 `DISCONNECTED` 再重播，无线建链
+  失败指数退避，导航播报与提示音不再发碎。
+- **0.1.10 / 0.1.10.1 —— 昼夜终于能切。** 三条判定链合并成一份策略，「日出/日落」因此真的会切；车机昼夜
+  状态回传手机；新增浅色皮肤；BYD HUD 白名单补上本 fork 的包名。
+
+发布说明见 `source/CHANGELOG-zh.md`。
 
 ## 0.1.1 更新内容
 
@@ -96,6 +112,11 @@ MiAuto 在未连接时每 30 秒重新广播一次：
 **已验证：** 在 Newland NLS-MT9055-GL（Android 11 / arm64）上，应用可安装、可启动、可广播、
 可显示配对码并完成一次 CarWith 会话，且配对码在冷启动后依然有效。
 
+**本 fork 自己验证过的设备：** HUAWEI ABR-AL60（Android 12 / API 31，arm64）—— 低端车机适配
+（兜底 BLE 广播、USB 配对、最低到安卓 9 的诊断导出）与冷启动实测都在这台机器上完成；
+小米平板 23043RP34C（Android 14 / API 34，arm64）—— 0.1.9 至 0.1.10.1 的投屏、音频焦点与
+昼夜判定都在这台机器上实测。
+
 **尚未验证：** 在比亚迪或其他量产车机上的安装与配对，以及仪表盘 / HUD 投屏链路。
 若你正好在用这类设备，请把自己当作早期测试者，并把现象反馈给我们。
 
@@ -107,8 +128,13 @@ MiAuto 在未连接时每 30 秒重新广播一次：
 
 ## 构建
 
-需要 JDK 17、Android SDK 36、NDK `29.0.14206865`、CMake `3.22.1`。
+需要 JDK 21、Android SDK 36、NDK `29.0.14206865`、CMake `3.22.1`。
 设置 `ANDROID_HOME`，或提供一份不入库的 `local.properties`（`sdk.dir=...`）。
+
+JDK 21 是硬性要求，不是建议：`gradle/gradle-daemon-jvm.properties` 把 `toolchainVersion` 钉在 21，
+因为 Kotlin 1.9.22 读不懂更新版本 JDK 的四段式版本号（JDK 25 上会直接崩在
+`IllegalArgumentException: 25.0.4.1`）。构建机（本地或 runner）必须能提供 JDK 21，否则要用
+`gradlew updateDaemonJvm --jvm-version=<可用的 LTS>` 重新生成该约束文件。
 
 ```sh
 ./gradlew :app:testGithubDebugUnitTest :app:assembleGithubDebug :app:assembleGithubRelease

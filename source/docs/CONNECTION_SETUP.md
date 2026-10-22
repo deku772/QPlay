@@ -1,5 +1,10 @@
 # Built-in car hotspot setup
 
+> 文档来自基座（DiAuto / DiPlay），文中的 `Connect phone`、Android Auto 提示与 DiPlay 开关属于
+> Android Auto 那条链路。MiAuto 是 `ICCOA_ONLY` 构建：配对由手机侧的 CarWith / Car+ 车联 / Jovi
+> InCar 发起，车机侧只需显示配对码并广播，**没有「Connect phone」这一步**。这里的步骤对 MiAuto
+> 只有「车机内置热点的名称/密码要按实际填写」这一条仍然成立。
+
 DiAuto & DiPlay — Built-in car hotspot test builds
 28 September 2026
 
