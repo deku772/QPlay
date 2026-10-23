@@ -1064,4 +1064,7 @@
     <string name="update_shell_failed">静默安装失败（%1$s），将改用系统安装界面</string>
     <string name="update_no_privileged">无 root / Shizuku 权限，将拉起系统安装界面</string>
     <string name="update_unknown_sources_guide">MiAuto 需要「允许安装未知应用」权限，请在下一页允许</string>
+    <string name="iccoa_five_ghz_only">仅 5G</string>
+    <string name="iccoa_five_ghz_only_description">尽力而为：建组前请求 5G 工作信道（已有 P2P 组时该请求会被平台拒绝，属正常），连上后读实际频率，落在 2.4G 就停止本次连接并在主页提示。UCar SDK 可能自行复位信道。</string>
+    <string name="category_iccoa_cast">CarWith 投屏</string>
 </resources>

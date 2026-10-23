@@ -10,17 +10,17 @@ MiAuto 是一款基于 Android 平台的汽车互联应用，提供车辆远程�
 - **Guava 库**：Google Core Libraries for Java，包含常用的工具类
 - **冷启动性能测试数据**：0.1.4–0.1.7 的冷启动与构建实测结论（汇总在「性能测试数据」一节）；原始 logcat、构建日志与截图已于 0.1.10.1 清理出库，原件可按提交 `83fbb79` 取回
 - **车机端应用工程**：`source/` 下的 ICCOA CarLink 车机端实现（投屏、反向控制、BLE 兜底广播）；
-  最新一版**已发布**安装包是 `MiAuto-0.1.10.1.apk`（本仓库 Gitee Releases 附件，仓库内不再随库存放二进制），
-  SHA-256 校验值见 `releases/MiAuto-0.1.10.1.apk.sha256`，发布说明见 `docs/releases/v0.1.10.1.md`；
-  仓库代码即此版本（`0.1.10.1` / `versionCode 20`）
+  最新一版**已发布**安装包是 `MiAuto-0.1.11.1.apk`（本仓库 Gitee Releases 附件，仓库内不再随库存放二进制），
+  SHA-256 校验值见 `releases/MiAuto-0.1.11.1.apk.sha256`，发布说明见 `docs/releases/v0.1.11.1.md`；
+  仓库代码即此版本（`0.1.11.1` / `versionCode 23`）
 
 ## 仓库结构
 
 | 路径 | 内容 |
 |------|------|
-| `source/` | 车机端 Android 工程（Gradle 多 flavor，当前 `versionName 0.1.10.1`） |
+| `source/` | 车机端 Android 工程（Gradle 多 flavor，当前 `versionName 0.1.11.1`） |
 | `decompiled-sdk/` | 从 `icar-sdk.dex` 反编译的 SDK 源码，核对 SDK 行为时以它为准 |
-| `docs/` | 适配说明、关键帧缓存方案评估、蓝牙发现协议对照，以及各版本发布说明（`docs/releases/`，收录到 v0.1.10.1） |
+| `docs/` | 适配说明、关键帧缓存方案评估、蓝牙发现协议对照，以及各版本发布说明（`docs/releases/`，收录到 v0.1.11.1） |
 | `marketing/` | 公众号 / 小红书 / 抖音发布文案与配图（`marketing/images/`） |
 | `releases/` | 只放各版本 APK 的 `.sha256` 校验值，APK 本体走 Gitee Releases 附件 |
 | `references/` | 上游 v0.1.1 基线的 `.sha256` 溯源记录（APK 本体已出库） |
@@ -122,6 +122,8 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 ## 技术栈
 
 - **平台**：Android
+- **最低支持版本**：`github` flavor（本仓库发布页 APK）`minSdk 16`，即 Android 4.1（Jelly Bean）起；`playstore` flavor `minSdk 21`，即 Android 5.0（Lollipop）起；应用面向 Android 16（`compileSdk` / `targetSdk` 36）
+- **ICCOA 正常连接并使用**：需 Android 9（API 28）起 —— minSdk 16 仅为安装下限，BLE 发现路径要求 Android 8.0 / API 26 以上，实测确认至 Android 9（详见 `source/README.zh-CN.md`「最低 Android 版本」）
 - **语言**：Kotlin 为主（`source/app/src/main/java` 下 269 个 `.kt`），另有 31 个 `.java`（`com.miauto.app` 下的纯策略类 17 个 + 基座工具类 14 个）
 - **主要依赖**：
   - Google Guava (核心工具库)
@@ -144,7 +146,9 @@ R.java 文件包含了 Android 应用的标准资源引用，包括：
 | 0.1.8.1 | 占位图改由「出画探测」决定去留（手机不出帧就一直保留最后一帧，取消最长停留时间），异常断连立即撤图；最后一帧按投屏真实分辨率缓存，恢复时不再发虚；分辨率与屏幕密度改为运行时读取，取不到时延迟重试；修复快速切页后画面冻结（后台重绑输出面导致 `hasError`）（`versionCode 17`） |
 | 0.1.9 | 异常断连先等带原因的 `DISCONNECTED` 再重播（3 s 兜底），无线建链失败改指数退避；音频焦点按音源分离，导航与通知缓冲抬到 250 ms，修「连着、手机在放歌、车机没声」与播报发碎；投屏页被蓝牙自动前台化、画面自己跳走的问题收敛 |
 | 0.1.10 | 昼夜判定三条链合一为纯策略，修「选了日出日落却永不切换」，车机昼夜状态回传手机，新增亮色皮肤（`da_*` 主题令牌成对） |
-| 0.1.10.1 | BYD 通道诊断：HUD 白名单补 fork 包名，B/C 门禁不再误判（`versionCode 20`，当前版本） |
+| 0.1.10.1 | BYD 通道诊断：HUD 白名单补 fork 包名，B/C 门禁不再误判（`versionCode 20`） |
+| 0.1.11 | 应用内在线更新：设置页「检查更新」入口，读取 Gitee 发布页比对版本，下载校验后安装，root/Shizuku 静默安装三级回退（`versionCode 22`） |
+| 0.1.11.1 | CarWith 投屏「仅 5G」开关：建组前请求 5G 工作信道、组建后校验 `p2p0` 实际频率，落在 2.4G 则停机提示（`versionCode 23`，当前版本） |
 
 ## 使用说明
 

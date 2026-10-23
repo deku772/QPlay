@@ -9,15 +9,15 @@ This project is a reverse engineering research project of an Android vehicle con
 - **EasyLog Logging Framework**: Lightweight Android logging tool supporting multiple log levels and lazy-loaded printing
 - **Guava Library**: Google Core Libraries for Java, containing common utility classes
 - **Cold Start Performance Test Data**: results of the 0.1.4–0.1.7 cold start and build measurements (summarised under "Performance Test Data"); the raw logcats, build logs and screenshots were removed from the repository in 0.1.10.1 and can be recovered from commit `83fbb79`
-- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the latest **published** APK is a Gitee Release attachment (`MiAuto-0.1.10.1.apk`; binaries are no longer stored in the repository), its checksum is in `releases/MiAuto-0.1.10.1.apk.sha256` and the release notes in `docs/releases/v0.1.10.1.md`; the source is at `0.1.10.1` / `versionCode 20`, matching this release
+- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the latest **published** APK is a Gitee Release attachment (`MiAuto-0.1.11.1.apk`; binaries are no longer stored in the repository), its checksum is in `releases/MiAuto-0.1.11.1.apk.sha256` and the release notes in `docs/releases/v0.1.11.1.md`; the source is at `0.1.11.1` / `versionCode 23`, matching this release
 
 ## Repository Layout
 
 | Path | Contents |
 |------|----------|
-| `source/` | Head-unit Android project (Gradle, multiple flavors; currently `versionName 0.1.10.1`) |
+| `source/` | Head-unit Android project (Gradle, multiple flavors; currently `versionName 0.1.11.1`) |
 | `decompiled-sdk/` | SDK sources decompiled from `icar-sdk.dex`; the reference whenever SDK behaviour is in question |
-| `docs/` | Adaptation notes, the keyframe-cache evaluation, the Bluetooth discovery comparison, and per-version release notes (`docs/releases/`, up to v0.1.10.1) |
+| `docs/` | Adaptation notes, the keyframe-cache evaluation, the Bluetooth discovery comparison, and per-version release notes (`docs/releases/`, up to v0.1.11.1) |
 | `marketing/` | Post copy and artwork for WeChat, Xiaohongshu and Douyin (`marketing/images/`) |
 | `releases/` | Only the `.sha256` of each APK; the binaries themselves are Gitee Release attachments |
 | `references/` | `.sha256` provenance record of the upstream v0.1.1 baseline (the APK itself has been removed) |
@@ -130,6 +130,8 @@ All runs were taken on the same head unit, HUAWEI ABR-AL60 (Android 12 / API 31,
 ## Tech Stack
 
 - **Platform**: Android
+- **Minimum supported version**: `minSdk 16` (Android 4.1 / Jelly Bean) for the `github` flavor published from this repository; `minSdk 21` (Android 5.0 / Lollipop) for the `playstore` flavor; built against Android 16 (`compileSdk` / `targetSdk` 36)
+- **ICCOA normal connection and use**: requires Android 9 (API 28) or newer — `minSdk 16` is an install floor only, the BLE discovery path needs Android 8.0 / API 26 or newer, and Android 9 is the verified floor (see "Minimum Android version" in `source/README.md`)
 - **Language**: mostly Kotlin (269 `.kt` files under `source/app/src/main/java`), plus 31 `.java` files (17 pure policy classes under `com.miauto.app`, 14 inherited base utility classes)
 - **Main Dependencies**:
   - Google Guava (Core Utility Library)
@@ -156,7 +158,9 @@ All runs were taken on the same head unit, HUAWEI ABR-AL60 (Android 12 / API 31,
 | 0.1.8.1 | The placeholder is now dismissed by a picture probe (a phone that sends no frames keeps the last frame; no maximum hold time), and withdrawn at once on an abnormal disconnect; the last frame is cached at the projected picture's native resolution; resolution and screen density are read at run time; frozen picture after rapid screen switching fixed (background re-bind caused `hasError`) (`versionCode 17`) |
 | 0.1.9 | An abnormal drop now waits for the `DISCONNECTED` that carries the reason before re-advertising (3 s safety net), and wireless bring-up failures back off exponentially; audio focus is tracked per source and guidance/notification buffering is raised to 250 ms, fixing "connected, phone playing, car silent" and choppy announcements; the projection screen being raised behind the driver's back and the mirror jumping away on its own are both reined in |
 | 0.1.10 | The three day/night decision chains are now one pure policy, fixing "sunrise/sunset selected but never switches"; the head unit reports its day/night state to the phone; added a light skin (`da_*` theme tokens now come in pairs) |
-| 0.1.10.1 | BYD channel diagnostics: the fork's package name added to the HUD allow-list, B/C gates no longer misfire (`versionCode 20`, current version) |
+| 0.1.10.1 | BYD channel diagnostics: the fork's package name added to the HUD allow-list, B/C gates no longer misfire (`versionCode 20`) |
+| 0.1.11 | In-app online update: a "Check for updates" entry in Settings that reads the Gitee releases page, verifies the download and installs it, with a three-level silent-install fallback (root / Shizuku / system installer) (`versionCode 22`) |
+| 0.1.11.1 | CarWith projection "5 GHz only" switch: requests a 5 GHz operating channel before the group forms and checks the `p2p0` frequency afterwards, stopping with a hint when it lands on 2.4 GHz (`versionCode 23`, current version) |
 
 ## Usage Instructions
 

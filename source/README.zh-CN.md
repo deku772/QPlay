@@ -120,6 +120,19 @@ MiAuto 在未连接时每 30 秒重新广播一次：
 **尚未验证：** 在比亚迪或其他量产车机上的安装与配对，以及仪表盘 / HUD 投屏链路。
 若你正好在用这类设备，请把自己当作早期测试者，并把现象反馈给我们。
 
+### 最低 Android 版本
+
+| Flavor | minSdk | 最低 Android 版本 | 分发范围 |
+| --- | --- | --- | --- |
+| `github` | 16 | Android 4.1（Jelly Bean） | 本仓库发布页提供的 APK |
+| `playstore` | 21 | Android 5.0（Lollipop） | 仅 Google Play 构建 |
+
+**正常连接并使用的最低版本：Android 9（API 28）。** minSdk 16（Android 4.1）仅为安装下限；ICCOA 的 BLE 发现路径要求 Android 8.0（API 26）以上，且仅在 Android 9 及以上车机实测通过 —— 更低版本可能装得上、连不上。
+
+应用面向 Android 16（`compileSdk` / `targetSdk` 36）。少数功能在低于各自 API 门槛时自动降级 ——
+例如「最后一帧占位」需要 Android 8.0 / API 26，低版本直接跳过不占位 —— 因此「支持」指的是
+可以安装并运行，而非每项可选功能都可用。
+
 需要一台支持 ICCOA CarLink 的手机：小米 CarWith、OPPO Car+ 车联、vivo Jovi InCar，
 或设置里对应的投屏入口。这不是 Android Auto，也不是 Apple CarPlay。
 

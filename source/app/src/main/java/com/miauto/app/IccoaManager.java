@@ -138,6 +138,18 @@ public class IccoaManager {
     private static final long RE_ADVERTISE_DELAY_MS = 1200L;
 
     /**
+     * 「仅 5G」开关的本地快照。
+     *
+     * <p>这条路的 P2P 组由小米 UCar SDK 建（内部 "set channel to 0" 自动选），MiAuto 不能直接
+     * 指定频段。开关打开后只做两件尽力而为的事：建组前用隐藏 setWifiP2pChannels 把整机 P2P 工作
+     * 信道限制到 5G；组建起后读 p2p0 实际频率，落在 2.4G 就停机并提示。默认关。
+     *
+     * <p>只在两个时刻从 SharedPreferences 重读（广播前、连接建立时），不在每次判断时读盘，
+     * 因为 {@link #verifyFiveGhz()} 可能在状态回调里被连着触发两次。
+     */
+    private volatile boolean fiveGhzOnly = false;
+
+    /**
      * 配对码自动刷新周期。
      *
      * <p>车机一直在广播并不足以把手机叫回来：BLE 广播帧内容不变时，手机端 CarWith 不会重新
@@ -1492,6 +1504,10 @@ public class IccoaManager {
         lastFrame.invalidate("链路彻底停止（stop）");
         resetTouchStats();
         resetKeyStats();
+        // 「仅 5G」的信道限制存在 supplicant 里、会跟着进程活到下次启动 —— 彻底停止时还给平台。
+        // 不能拿 fiveGhzOnly 当门：用户可能先开开关（限制已下发）再关掉它，那时快照是 false，
+        // 限制就永远留着了。闸门自己知道有没有东西可撤（restrictionApplied），无脑调即可。
+        IccoaFiveGhzGate.release(this::log);
         // 保留 sdkInitialized —— init() 进程一次性，重启只走 reAdvertise()。
     }
 
@@ -1543,6 +1559,9 @@ public class IccoaManager {
         stopLocationFeed();
         // 会话没了，画面也属于那次会话 —— 留着会让下次连接的第一帧之前闪出一台别的手机的画面。
         lastFrame.invalidate("会话结束（停机）");
+        // 「仅 5G」的限制同理要还回去：落在 2.4G 被拒时走的正是这条停机路径（不是 stop()），
+        // 不在这里撤销就会把整机 P2P 钉在 5G 上，跟着车机的其它 Wi-Fi Direct 用途一起受影响。
+        IccoaFiveGhzGate.release(this::log);
         log("已停机 —— 车机不再广播；手机端也不会自动连回。需要时在主页点「连接」恢复。");
     }
 
@@ -1588,6 +1607,13 @@ public class IccoaManager {
         if (adapter == null) return;
         advertiseAttempted = true;                 // 自救计时器从此不再触发
         main.removeCallbacks(earlyFallbackRunnable);
+        // ★ 「仅 5G」的建组前偏置：此刻还没 P2P 组，setWifiP2pChannels 才可能被平台接受。
+        //   手机随后发起连接时，UCar 会自己打 "set channel to 0" 复位 —— 若它把限制抹掉，
+        //   这里就退化成「不干预」，最终以 verifyFiveGhz() 读到的实频为准。
+        refreshFiveGhzOnly();
+        if (fiveGhzOnly) {
+            IccoaFiveGhzGate.apply(appCtx, this::log);
+        }
         boolean ok = adapter.startAdvertise();
         log((ok ? "✓ " : "✗ ") + "startAdvertise() = " + ok);
         // ★ 低端车机兜底：SDK 走扩展广播，老芯片可能「成功但无声」。并行再发一条传统广播，
@@ -1598,6 +1624,54 @@ public class IccoaManager {
         main.removeCallbacks(fallbackStartRunnable);
         main.postDelayed(fallbackStartRunnable, FALLBACK_START_DELAY_MS);
         tryStartCast();
+    }
+
+    /**
+     * 重读「仅 5G」开关；设置页保存后下一次广播/连接即生效，不需要重启进程。
+     *
+     * <p>顺带处理「开→关」的跃迁：关掉开关时若已经把信道限制下发给了平台，必须当场撤销，
+     * 否则用户以为自己关掉了，实际整机 P2P 还钉在 5G 上（限制存在 supplicant 里，不在本进程）。
+     */
+    private void refreshFiveGhzOnly() {
+        boolean previous = fiveGhzOnly;
+        try {
+            fiveGhzOnly = new com.andrerinas.openheadunit.utils.Settings(appCtx).getIccoaFiveGhzOnly();
+        } catch (Throwable t) {
+            fiveGhzOnly = false;
+        }
+        if (previous && !fiveGhzOnly) {
+            log("仅5G：开关已关闭 → 撤销 P2P 信道限制");
+            IccoaFiveGhzGate.release(this::log);
+        }
+    }
+
+    /**
+     * 「仅 5G」事后校验。
+     *
+     * <p>读 p2p0 当前组的实际频率：读不到（无组 / 无权限 / 平台不提供）一律不判定，理由与 AA 路
+     * 一致 —— 没测量就不下结论；落在 2.4G 则<b>停机</b>（走 {@link #pauseLink(String)}，不会自动
+     * 重连，所以不存在「拒了又连、连了又拒」的死循环），并把原因写进日志与提示。
+     */
+    private void verifyFiveGhz() {
+        IccoaFiveGhzGate.verify(appCtx, this::log, frequency -> {
+            if (frequency <= 0) {
+                log("仅5G：读不到 P2P 实际频率（无组/无权限/平台不提供），本次不判定");
+                return;
+            }
+            boolean band24 = IccoaFiveGhzGate.isTwoPointFourGhz(frequency);
+            log("仅5G：P2P 实际频率=" + frequency + "MHz（" + (band24 ? "2.4G" : "5G")
+                    + "，信道 " + IccoaFiveGhzGate.frequencyToChannel(frequency) + "）");
+            if (!band24) return;
+            log("✗ 仅5G：本次 P2P 落在 2.4G（" + frequency + "MHz）→ 停机，不在这条链路上投屏");
+            main.post(() -> {
+                try {
+                    android.widget.Toast.makeText(appCtx,
+                            "仅5G：P2P 落在 2.4G（" + frequency + "MHz），已停止连接",
+                            android.widget.Toast.LENGTH_LONG).show();
+                } catch (Throwable ignored) { }
+                pauseLink("仅5G：P2P 落在 2.4G（" + frequency + "MHz）");
+            });
+        });
     }
 
     /** 兜底广播的启动动作（延后执行，见 {@link #doAdvertise()}）。 */
@@ -1767,6 +1841,11 @@ public class IccoaManager {
                     if (fallback.isRunning()) {
                         log("会话已建立 → 停止兜底广播（SDK 侧此时也已停止广播）");
                         fallback.stop();
+                    }
+                    // ★ 「仅 5G」事后校验：组已由 UCar SDK 建好，此处只能读实频再决定要不要拒。
+                    refreshFiveGhzOnly();
+                    if (fiveGhzOnly) {
+                        verifyFiveGhz();
                     }
                     break;
 

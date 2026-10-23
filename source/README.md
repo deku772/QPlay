@@ -146,6 +146,20 @@ API 34, arm64) — the device behind the projection, audio-focus and day/night w
 instrument cluster / HUD projection paths. If you run one of those setups, expect to be an
 early tester, and please report what you see.
 
+### Minimum Android version
+
+| Flavor | minSdk | Minimum Android | Distributed as |
+| --- | --- | --- | --- |
+| `github` | 16 | Android 4.1 (Jelly Bean) | The APKs published from this repository |
+| `playstore` | 21 | Android 5.0 (Lollipop) | Google Play builds only |
+
+**Minimum version for normal connection and use: Android 9 (API 28).** `minSdk 16` (Android 4.1) is an install floor only: the ICCOA BLE discovery path needs Android 8.0 / API 26 or newer, and has only been verified on Android 9 and above — lower versions may install but will not connect.
+
+The app is built against Android 16 (`compileSdk` / `targetSdk` 36). Some features degrade
+gracefully below their API floor — the last-frame placeholder needs Android 8.0 / API 26 and is
+simply skipped on older versions — so "supported" means the app installs and runs, not that every
+optional feature is available.
+
 A phone that supports ICCOA CarLink is required: Xiaomi CarWith, OPPO Car+ 车联, vivo Jovi
 InCar, or an equivalent screen-mirroring entry in Settings. This is not Android Auto and not
 Apple CarPlay.

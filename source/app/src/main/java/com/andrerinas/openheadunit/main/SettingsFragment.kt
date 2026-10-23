@@ -80,7 +80,7 @@ class SettingsFragment : Fragment() {
     private val basicSettingIds = setOf(
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
-        "keymap", "version", "checkUpdate", "about"
+        "keymap", "version", "checkUpdate", "about", "iccoaFiveGhzOnly"
     )
 
     // Local state to hold changes before saving
@@ -128,6 +128,7 @@ class SettingsFragment : Fragment() {
     private var pendingBluetoothManagerServiceName: String? = null
     private var pendingManualSecondaryBluetoothServiceName: String? = null
     private var pendingNativeWifiVersionExchange: Boolean? = null
+    private var pendingIccoaFiveGhzOnly: Boolean? = null
     private var pendingNativeApTransport: Int? = null
     private var pendingHotspotSsid: String? = null
     private var pendingHotspotPassword: String? = null
@@ -264,6 +265,7 @@ class SettingsFragment : Fragment() {
         pendingBluetoothManagerServiceName = settings.bluetoothManagerServiceName
         pendingManualSecondaryBluetoothServiceName = settings.manualSecondaryBluetoothServiceName
         pendingNativeWifiVersionExchange = settings.nativeWifiVersionExchange
+        pendingIccoaFiveGhzOnly = settings.iccoaFiveGhzOnly
         pendingNativeApTransport = settings.nativeApTransport
         pendingHotspotSsid = settings.hotspotSsid
         pendingHotspotPassword = settings.hotspotPassword
@@ -375,6 +377,7 @@ class SettingsFragment : Fragment() {
         pendingBluetoothManagerServiceName = settings.bluetoothManagerServiceName
         pendingManualSecondaryBluetoothServiceName = settings.manualSecondaryBluetoothServiceName
         pendingNativeWifiVersionExchange = settings.nativeWifiVersionExchange
+        pendingIccoaFiveGhzOnly = settings.iccoaFiveGhzOnly
         pendingNativeApTransport = settings.nativeApTransport
         pendingHotspotSsid = settings.hotspotSsid
         pendingHotspotPassword = settings.hotspotPassword
@@ -527,6 +530,7 @@ class SettingsFragment : Fragment() {
         pendingBluetoothManagerServiceName?.let { settings.bluetoothManagerServiceName = it }
         pendingManualSecondaryBluetoothServiceName?.let { settings.manualSecondaryBluetoothServiceName = it }
         pendingNativeWifiVersionExchange?.let { settings.nativeWifiVersionExchange = it }
+        pendingIccoaFiveGhzOnly?.let { settings.iccoaFiveGhzOnly = it }
         pendingNativeApTransport?.let { settings.nativeApTransport = it }
         pendingHotspotSsid?.let { settings.hotspotSsid = it }
         pendingHotspotPassword?.let { settings.hotspotPassword = it }
@@ -642,6 +646,7 @@ class SettingsFragment : Fragment() {
                         pendingBluetoothManagerServiceName != settings.bluetoothManagerServiceName ||
                         pendingManualSecondaryBluetoothServiceName != settings.manualSecondaryBluetoothServiceName ||
                         pendingNativeWifiVersionExchange != settings.nativeWifiVersionExchange ||
+                        pendingIccoaFiveGhzOnly != settings.iccoaFiveGhzOnly ||
                         pendingNativeApTransport != settings.nativeApTransport ||
                         pendingHotspotSsid != settings.hotspotSsid ||
                         pendingHotspotPassword != settings.hotspotPassword ||
@@ -805,6 +810,23 @@ class SettingsFragment : Fragment() {
                 }
             ))
         }
+
+        // --- CarWith / ICCOA ---
+        // 「无线连接」整段在 ICCOA_ONLY 构建里被 isHiddenByIccoaOnly() 隐藏（AA 专属），
+        // 所以这条开关必须自成一个分区，放在那个分区里永远不会显示。
+        items.add(SettingItem.CategoryHeader("iccoaCast", R.string.category_iccoa_cast))
+
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "iccoaFiveGhzOnly",
+            nameResId = R.string.iccoa_five_ghz_only,
+            descriptionResId = R.string.iccoa_five_ghz_only_description,
+            isChecked = pendingIccoaFiveGhzOnly ?: false,
+            onCheckedChanged = { isChecked ->
+                pendingIccoaFiveGhzOnly = isChecked
+                checkChanges()
+                updateSettingsList()
+            }
+        ))
 
         // --- Wireless Connection ---
         items.add(SettingItem.CategoryHeader("wirelessConnection", R.string.category_wireless))

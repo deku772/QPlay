@@ -1117,4 +1117,7 @@
     <string name="cluster_map_trigger_always">Always</string>
     <string name="cluster_map_trigger_cruise">Cruise + nav</string>
     <string name="cluster_map_trigger_navigation">Nav only</string>
+    <string name="iccoa_five_ghz_only">5 GHz only</string>
+    <string name="iccoa_five_ghz_only_description">Best effort: request a 5 GHz operating channel before the group forms (refused while a P2P group already exists — that is normal), then read the actual frequency and stop the session with a home-screen prompt if it landed on 2.4 GHz. The UCar SDK may reset the channel itself.</string>
+    <string name="category_iccoa_cast">CarWith casting</string>
 </resources>

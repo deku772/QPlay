@@ -870,6 +870,17 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("reopen-on-reconnection", true)
         set(value) { prefs.edit().putBoolean("reopen-on-reconnection", value).apply() }
 
+    /**
+     * ICCOA 路「仅 5G」。
+     *
+     * 小米 UCar SDK 建 P2P 组时自己把信道复位成 0（自动选），MiAuto 不能直接指定频段。打开本项后
+     * 做两件尽力而为的事：建组前把整机 P2P 工作信道请求到 5G；组建起后读实际频率，落在 2.4G 就
+     * 停机（不自动重连，避免「拒了又连」的循环）。默认关，关掉即恢复原行为并撤销已下发的信道限制。
+     */
+    var iccoaFiveGhzOnly: Boolean
+        get() = prefs.getBoolean("iccoa-five-ghz-only", false)
+        set(value) { prefs.edit().putBoolean("iccoa-five-ghz-only", value).apply() }
+
     var autoConnectPriorityOrder: List<String>
         get() {
             val stored = prefs.getString("auto-connect-priority-order", null)
