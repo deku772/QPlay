@@ -134,7 +134,7 @@ def main():
     ap.add_argument("--version", help="versionName，例如 0.1.8.1（缺省读 build.gradle.kts）")
     ap.add_argument("--repo", default=DEFAULT_REPO, help="owner/repo，默认 %s" % DEFAULT_REPO)
     ap.add_argument("--target", help="tag 指向的分支或提交，默认当前 HEAD")
-    ap.add_argument("--name", help="Release 标题，默认「MiAuto v<version> · 低端车机适配版」")
+    ap.add_argument("--name", help="Release 标题，默认纯版本号 tag（如 v0.1.11.1），不加任何后缀")
     ap.add_argument("--dry-run", action="store_true", help="只校验本地文件与远端状态，不写任何东西")
     args = ap.parse_args()
 
@@ -177,7 +177,9 @@ def main():
 
     base = "https://gitee.com/api/v5/repos/%s/%s" % (owner, repo)
     body = absolutize_links(open(notes, encoding="utf-8").read(), owner, repo)
-    title = args.name or ("MiAuto %s · 低端车机适配版" % tag)
+    # Release 标题用纯版本号 tag：0.1.10.1 起惯例（v0.1.10.1 的 name 即 v0.1.10.1），
+    # 「· 低端车机适配版」是 0.1.8 lowend 时代残留，versionName 自 0.1.8 起已不带 -lowend。
+    title = args.name or tag
 
     # ---- 复用已有 Release：Gitee 对不存在的 tag 返回 200 + body 为 null ----
     status, rel = http("%s/releases/tags/%s?%s"
