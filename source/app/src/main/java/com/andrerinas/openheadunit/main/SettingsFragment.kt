@@ -49,6 +49,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
 import com.andrerinas.openheadunit.connection.NativeAaHandshakeManager
 import com.andrerinas.openheadunit.utils.BluetoothHelper
+import com.miauto.app.update.UpdateChecker
+import com.miauto.app.update.UpdatePromptController
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -78,7 +80,7 @@ class SettingsFragment : Fragment() {
     private val basicSettingIds = setOf(
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
-        "keymap", "version", "about"
+        "keymap", "version", "checkUpdate", "about"
     )
 
     // Local state to hold changes before saving
@@ -2232,6 +2234,17 @@ class SettingsFragment : Fragment() {
             onClick = { /* Read only */ }
         ))
 
+        // 检查更新：红点 = UpdateChecker 里有待提示的新版本（冷启动自动检测或上轮手动检测留下）
+        val pendingUpdate = UpdateChecker.pendingRelease(requireContext())
+        items.add(SettingItem.SettingEntry(
+            stableId = "checkUpdate",
+            nameResId = R.string.check_update,
+            value = pendingUpdate?.let { getString(R.string.update_available_value, it.versionName) }
+                ?: getString(R.string.check_update_desc),
+            showBadge = pendingUpdate != null,
+            onClick = { updateController.start() }
+        ))
+
         items.add(SettingItem.SettingEntry(
             stableId = "support",
             nameResId = R.string.support,
@@ -3345,6 +3358,12 @@ class SettingsFragment : Fragment() {
             .show()
     }
 
+    override fun onDestroyView() {
+        // 检查更新进度对话框兜底：nav pop / Activity 销毁时收口，防挂住界面
+        updateController.release()
+        super.onDestroyView()
+    }
+
     override fun onResume() {
         super.onResume()
         // Refresh settings list when returning from sub-screens (e.g. AutoConnectFragment, DarkModeFragment)
@@ -3671,6 +3690,32 @@ class SettingsFragment : Fragment() {
                 .show()
         }
     }
+
+    // ==================================================================
+    // 检查更新（com.miauto.app.update）
+    //
+    // 提示通道（技术方案 §5.7）：本入口显示红点 → 点击弹对话框 → 下载+校验通过后按
+    // §5.6 分发。会话中（isCastActive）不提示、不安装 —— 硬门禁，root 静默装会杀进程
+    // 重启，等于主动制造断链黑屏。
+    //
+    // UI 编排在 UpdatePromptController（与设置根层「检查更新」卡片共用），本文件只提供
+    // 宿主钩子：Context 生命周期、红点刷新（updateSettingsList）、Activity 拉起。
+    // ==================================================================
+
+    // 与设置根层「检查更新」卡片（DriveSettingsFragment）共用 UpdatePromptController：
+    // 会话门禁、in-flight 守卫、进度对话框、分阶段回调、文案映射只有一份实现。
+    private val updateController = UpdatePromptController(object : UpdatePromptController.Host {
+        override fun contextOrNull(): Context? = hostContext()
+        override fun onUpdateStateChanged() {
+            if (::settingsAdapter.isInitialized) updateSettingsList()
+        }
+        override fun launchIntent(intent: Intent) {
+            startActivity(intent)
+        }
+    })
+
+    /** 宿主 Context：视图已销毁（nav pop / Activity 销毁）后返回 null，控制器据此静默收口。 */
+    private fun hostContext(): Context? = if (isAdded && view != null) context else null
 
     companion object {
         private val SAVE_ITEM_ID = 1001

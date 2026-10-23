@@ -1571,6 +1571,15 @@ public class IccoaManager {
     /** 会话是否已建立（连接或投屏任一成立）。按键回传据此决定走不走 ICCOA 通道。 */
     public boolean isSessionActive() { return sessionActive; }
 
+    /**
+     * 投屏/连接会话是否活跃 —— 在线更新硬门禁的唯一事实源。
+     *
+     * <p>「会话中」= {@link #sessionActive} 或 {@link CastGate#isStarted()} 任一成立。
+     * 更新模块只调这个只读访问器，不接触 {@link CastGate} 本体，也不自行推断会话状态
+     * （root 静默装会杀进程重启，等于主动制造断链黑屏 —— 本 App 最不可触碰的不变量）。
+     */
+    public boolean isCastActive() { return sessionActive || castGate.isStarted(); }
+
     // ==================================================================
     // 广播 / 投屏
     // ==================================================================

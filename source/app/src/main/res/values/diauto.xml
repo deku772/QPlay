@@ -25,6 +25,8 @@
     <color name="da_muted">#54637A</color>
     <!-- 状态色：授权成功勾选的绿色（浅色下需压深，否则白底上看不清） -->
     <color name="da_ok">#1E8E5A</color>
+    <!-- 状态色：设置页「检查更新」红点（发现新版本） -->
+    <color name="update_badge">#D92D20</color>
     <string name="da_brand">MiAuto</string>
     <string name="da_tagline">MIAUTOCAR · HEAD UNIT</string>
     <string name="da_headline">Your phone, on your car screen.</string>

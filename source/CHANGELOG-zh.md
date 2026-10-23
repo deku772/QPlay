@@ -1,3 +1,11 @@
+# MiAuto 0.1.11 — 2026-10-23
+
+- 新增**在线更新**：设置页「信息」类新增「检查更新」入口，读取 Gitee 发布页比对最新版本与当前版本，有新版时入口亮红点，点击后下载并安装。**投屏会话期间入口与提示均不可用**——静默安装会重启进程、打断链接，是本 App 不可触碰的不变量；且门禁在「下载完成→安装」之间会重查，不是只在点击时查一次（下载要几十秒，司机可能中途开始投屏）。
+- 数据源双实现、同一契约：默认解析发布页 HTML（无 token、无限流），解析不到再走发布 API 兜底。两边归结成同一份发布列表：精确匹配期望附件名 `MiAuto-<版本>.apk`，排除 debug 包与源码包；页面结构变化时打出诊断日志（字节数、候选数、逐条跳过原因），不再静默显示「无更新」。
+- 下载先校验再安装：流式落盘同时计算 SHA-256，与 APK 同目录公布的校验值比对通过后才原子改名；64MB 硬上限 + 剩余空间预检，防止被劫持/故障响应写满分区。安装前再比对签名证书——sha256 只证明文件与仓库一致，不证明密钥正确，而密钥不对正是过去要等 15MB 下载完才暴露的 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。
+- 安装通道：root / Shizuku 静默 `pm install -r`（解析 Success/Failure）→ 个别 ROM 收紧 external files dir 可读性时复制到 `/data/local/tmp` 重试 → 回退系统安装界面，且先用 toast 说明走了哪条路、为什么回退。签名解析与 pm install 在后台线程执行，只有 root/Shizuku 授权弹窗回主线程，授权慢也不会 ANR。
+- 自动检测默认关闭（`adb shell settings put global miauto_update_check 1` 开启，手动入口随时可用）；开启后冷启动 30s 检测一次，最短 24h 间隔，连续失败退避最多 7 天。`miauto_update_source api` 可按需切 API 兜底。
+
 # MiAuto 0.1.10.1 — 2026-10-22
 
 - BYD HUD 通道门的包名白名单改为**构建注入**（原先写死在 `BydStandaloneHudOutput` 里）。白名单里只有上游包名，本 fork 改了 `applicationId` 之后门禁就把自己的 release 判成不合法，**通道 A 永远打不开**。现在名单统一放在 `app/build.gradle.kts`、注入 `BuildConfig`，release 构建的身份与名单漂离时直接构建失败，不再静默关掉这条通道。debug 变体刻意不在名单里 —— 它不会装进车，门禁本就该拒绝它。

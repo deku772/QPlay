@@ -89,9 +89,38 @@ class SUExecutor {
         return exitCode == 0
     }
 
+    /** 是否已有可用的提权通道（root 或 Shizuku 已授权）。 */
+    fun hasPrivilegedAccess(): Boolean = registered && active != null
+
+    /** 当前提权通道名（"Root" / "Shizuku"）；无则 null。 */
+    fun activeName(): String? = active?.name
+
+    /** 执行命令并拿回退出码与输出（在线更新安装要解析 pm 的 Success/Failure 输出）。 */
+    fun execShell(cmd: String): ShellResult {
+        testRegistered()
+        return active?.execShell(cmd) ?: ShellResult(-1, "SUExecutor not active")
+    }
+
     private fun testRegistered() {
         if (!registered)
             throw IllegalStateException("SUExecutor not registered")
+    }
+
+    /** 命令执行结果：退出码 + 合并输出。 */
+    data class ShellResult(val exitCode: Int, val output: String) {
+        companion object {
+            /**
+             * 解析 Shizuku 侧约定格式：第一行 `exit=<code>`，其余为合并输出。
+             * （AIDL 只有单个 String 返回，退出码与输出打包在一起。）
+             */
+            fun parse(raw: String): ShellResult {
+                if (raw.isEmpty()) return ShellResult(-1, "")
+                val nl = raw.indexOf('\n')
+                if (nl < 0) return ShellResult(raw.toIntOrNull() ?: -1, "")
+                val code = raw.substring(0, nl).removePrefix("exit=").trim().toIntOrNull() ?: -1
+                return ShellResult(code, raw.substring(nl + 1))
+            }
+        }
     }
 
 
@@ -106,6 +135,9 @@ class SUExecutor {
         fun checkPermission(): Boolean
 
         fun runShell(cmd: String): Int
+
+        /** 执行命令并拿回退出码与输出；默认由 runShell 退化为仅退出码。 */
+        fun execShell(cmd: String): ShellResult = ShellResult(runShell(cmd), "")
     }
 
     private class RootImpl : SUImplementation {
@@ -126,16 +158,20 @@ class SUExecutor {
         }
 
         override fun runShell(cmd: String): Int {
+            return execShell(cmd).exitCode
+        }
+
+        override fun execShell(cmd: String): ShellResult {
             return try {
                 val result = Shell.getShell()
                     .newJob()
                     .add(cmd)
                     .exec()
 
-                result.code
+                ShellResult(result.code, (result.out + result.err).joinToString("\n"))
             } catch (e: Exception) {
-                Log.e("SUExecutor", "#runShell failed", e)
-                -1
+                Log.e("SUExecutor", "#execShell failed", e)
+                ShellResult(-1, "")
             }
         }
     }
@@ -188,16 +224,20 @@ class SUExecutor {
         }
 
         override fun runShell(cmd: String): Int {
+            return execShell(cmd).exitCode
+        }
+
+        override fun execShell(cmd: String): ShellResult {
             return try {
                 if (this.connection.service == null) {
-                    Log.w("SUExecutor", "#runShell failed: Shizuku service not connected")
-                    return -1
+                    Log.w("SUExecutor", "#execShell failed: Shizuku service not connected")
+                    return ShellResult(-1, "Shizuku service not connected")
                 }
 
-                this.connection.service!!.execShell(cmd)
+                ShellResult.parse(this.connection.service!!.execShell(cmd))
             } catch (e: Exception) {
-                Log.e("SUExecutor", "#runShell failed", e)
-                -1
+                Log.e("SUExecutor", "#execShell failed", e)
+                ShellResult(-1, "")
             }
         }
 
@@ -213,8 +253,23 @@ class SUExecutor {
 
         private class PrivilegedService : IShizuku.Stub() {
 
-            override fun execShell(command: String): Int {
-                return Runtime.getRuntime().exec(arrayOf("sh", "-c", command)).waitFor()
+            override fun execShell(command: String): String {
+                return try {
+                    // redirectErrorStream：先读满 stdout 再读 stderr 会在输出量大时死锁
+                    val process = ProcessBuilder("sh", "-c", command)
+                        .redirectErrorStream(true)
+                        .start()
+                    val output = process.inputStream.bufferedReader().use { it.readText() }
+                    val code = process.waitFor()
+                    buildString {
+                        append("exit=").append(code)
+                        if (output.isNotEmpty()) {
+                            append('\n').append(output)
+                        }
+                    }
+                } catch (e: Exception) {
+                    "exit=-1\n${e.javaClass.simpleName}: ${e.message}"
+                }
             }
         }
 

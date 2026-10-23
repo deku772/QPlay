@@ -1,12 +1,14 @@
 package com.andrerinas.openheadunit
 
-import androidx.appcompat.app.AppCompatDelegate
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.UserManager
 import android.os.Build
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.multidex.MultiDex
 import com.andrerinas.openheadunit.main.BackgroundNotification
@@ -15,6 +17,7 @@ import com.andrerinas.openheadunit.ssl.ConscryptInitializer
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.AppThemeManager
 import com.andrerinas.openheadunit.utils.Settings
+import com.miauto.app.update.UpdateChecker
 import android.os.SystemClock
 import java.io.File
 
@@ -99,6 +102,17 @@ class App : Application() {
 
         // Register the main broadcast receiver safely for Android 14+ using ContextCompat
         ContextCompat.registerReceiver(this, AapBroadcastReceiver(), AapBroadcastReceiver.filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        // 在线更新：冷启动后台延迟检测（避开启动关键路径）。总开关 miauto_update_check
+        // 默认关，灰度期只有手动入口生效；开关打开且节流允许时才真正发起检测。
+        // 会话中不提示，只在设置页入口留红点（com.miauto.app.update）。
+        Handler(Looper.getMainLooper()).postDelayed({
+            try {
+                UpdateChecker.maybeAutoCheck(this)
+            } catch (e: Exception) {
+                AppLog.w("更新检测：冷启动调度异常 ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }, UPDATE_COLD_START_DELAY_MS)
     }
 
     private fun isUserUnlocked(): Boolean {
@@ -113,6 +127,10 @@ class App : Application() {
     companion object {
         const val defaultChannel = "headunit_service_v2"
         const val bootStartChannel = "headunit_boot_start"
+
+        /** 冷启动更新检测延迟：避开启动关键路径（方案 §5.7）。 */
+        private const val UPDATE_COLD_START_DELAY_MS = 30_000L
+
         val appStartTime = SystemClock.elapsedRealtime()
         var appThemeManager: AppThemeManager? = null
         var isPiPActive = false

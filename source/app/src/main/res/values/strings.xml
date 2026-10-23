@@ -497,6 +497,29 @@
     <string name="about">About &amp; Support</string>
     <string name="about_description">Get more information about MiAuto</string>
 
+    <!-- Update check (com.miauto.app.update) -->
+    <string name="check_update">Check for updates</string>
+    <string name="check_update_desc">Latest release on Gitee</string>
+    <string name="update_available_value">New version %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">MiAuto is up to date</string>
+    <string name="update_check_failed">Update check failed. Please try again later.</string>
+    <string name="update_cast_active">Projection is in progress. Updates wait until the session ends.</string>
+    <string name="update_dialog_title">New version %1$s</string>
+    <string name="update_dialog_message">Version %1$s is available on Gitee. Download and install it now? The app closes during installation — just open it again afterwards.</string>
+    <string name="update_download">Download and install</string>
+    <string name="update_later">Later</string>
+    <string name="update_release_page">Release page</string>
+    <string name="update_downloading">Downloading %1$s…</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_download_failed">Download failed. Please try again later.</string>
+    <string name="update_checksum_failed">The downloaded file failed its SHA-256 check and was discarded.</string>
+    <string name="update_signature_mismatch">The downloaded package is not signed by the MiAuto release key. Installation cancelled.</string>
+    <string name="update_silent_ok">Installed. Reopen the app to use the new version.</string>
+    <string name="update_shell_failed">Privileged install failed (%1$s). Falling back to the system installer.</string>
+    <string name="update_no_privileged">No root or Shizuku access — opening the system installer.</string>
+    <string name="update_unknown_sources_guide">MiAuto needs permission to install unknown apps. Please allow it on the next screen.</string>
+
     <!-- Support / report a problem screen -->
     <string name="support">Report a problem</string>
     <string name="support_description">Search or report bugs on GitHub</string>

@@ -24,6 +24,8 @@ sealed class SettingItem {
         // Extra terms matched by the settings search (e.g. picker options or the
         // names of the settings inside a sub-screen). Not shown in the UI.
         val searchKeywords: String? = null,
+        // 红点徽标（如「检查更新」发现新版本时）。
+        val showBadge: Boolean = false,
         val onClick: (settingId: String) -> Unit // Callback when the setting is clicked
     ) : SettingItem()
 
@@ -146,11 +148,13 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
     class SettingViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val settingName: TextView = itemView.findViewById(R.id.settingName)
         private val settingValue: TextView = itemView.findViewById(R.id.settingValue)
-        
+        private val settingBadge: View = itemView.findViewById(R.id.settingBadge)
+
         fun bind(setting: SettingItem.SettingEntry) {
             if (setting.nameOverride != null) settingName.text = setting.nameOverride
             else settingName.setText(setting.nameResId)
             settingValue.text = setting.value
+            settingBadge.visibility = if (setting.showBadge) View.VISIBLE else View.GONE
             itemView.setOnClickListener { setting.onClick(setting.stableId) }
         }
     }
@@ -306,7 +310,7 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
         override fun areContentsTheSame(oldItem: SettingItem, newItem: SettingItem): Boolean {
             return when {
                 oldItem is SettingItem.SettingEntry && newItem is SettingItem.SettingEntry ->
-                    oldItem.nameResId == newItem.nameResId && oldItem.value == newItem.value
+                    oldItem.nameResId == newItem.nameResId && oldItem.value == newItem.value && oldItem.showBadge == newItem.showBadge
                 oldItem is SettingItem.ToggleSettingEntry && newItem is SettingItem.ToggleSettingEntry ->
                     oldItem.nameResId == newItem.nameResId && oldItem.descriptionResId == newItem.descriptionResId && oldItem.isChecked == newItem.isChecked && oldItem.isEnabled == newItem.isEnabled && oldItem.nameOverride == newItem.nameOverride
                 oldItem is SettingItem.SliderSettingEntry && newItem is SettingItem.SliderSettingEntry ->
