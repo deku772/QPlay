@@ -20,7 +20,7 @@
     <string name="pixel_aspect_ratio">Pixelseitenverhältnis</string>
     <string name="mic_sample_rate">Mikrofon-Abtastrate</string>
     <string name="keymap">Tastenbelegung</string>
-    <string name="night_mode">Dunkelmodus (Android Auto)</string>
+    <string name="night_mode">Dunkelmodus (CarWith)</string>
     <string name="night_mode_threshold">Nachtmodus Schwellenwert</string>
     <string name="enter_threshold_value">Schwellenwert eingeben</string>
     <string name="threshold_lux_desc">Lux Wert (0-10000). Darunter = Nacht.</string>
@@ -50,7 +50,7 @@
     <string name="category_automation">Automatisierung</string>
     <string name="dark_mode_settings">Dunkelmodus-Einstellungen</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Android Auto einfarbig darstellen</string>
     <string name="aa_monochrome_description">Reduziert die Farben von Android Auto für Nachtfahrten. Erfordert den GLES-Anzeigemodus. Wirkt nur bei aktiviertem Dunkelmodus</string>
     <string name="aa_desaturation">Entsättigung</string>

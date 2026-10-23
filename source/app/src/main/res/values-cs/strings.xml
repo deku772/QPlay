@@ -19,7 +19,7 @@
     <string name="dpi">Hustota pixelů (DPI)</string>
     <string name="mic_sample_rate">Vzorkovací frekvence mikrofonu</string>
     <string name="keymap">Mapování kláves</string>
-    <string name="night_mode">Tmavý režim (Android Auto)</string>
+    <string name="night_mode">Tmavý režim (CarWith)</string>
     <string name="night_mode_threshold">Práh nočního režimu</string>
     <string name="enter_threshold_value">Zadejte hodnotu prahu</string>
     <string name="threshold_lux_desc">Hodnota Lux (0-10000). Pod touto hodnotou = Noc.</string>
@@ -45,7 +45,7 @@
     <string name="category_automation">Automatizace</string>
     <string name="dark_mode_settings">Nastavení tmavého režimu</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Černobílý Android Auto</string>
     <string name="aa_monochrome_description">Snižuje barvy Android Auto pro noční jízdu. Vyžaduje režim zobrazení GLES. Projeví se pouze při zapnutém tmavém režimu</string>
     <string name="aa_desaturation">Desaturace</string>

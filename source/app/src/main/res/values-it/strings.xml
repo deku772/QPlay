@@ -19,7 +19,7 @@
     <string name="dpi">Densità pixel (DPI)</string>
     <string name="mic_sample_rate">Frequenza campionamento microfono</string>
     <string name="keymap">Mappatura tasti</string>
-    <string name="night_mode">Modalità scura (Android Auto)</string>
+    <string name="night_mode">Modalità scura (CarWith)</string>
     <string name="night_mode_threshold">Soglia modalità notte</string>
     <string name="enter_threshold_value">Inserisci valore soglia</string>
     <string name="threshold_lux_desc">Valore Lux (0–10000). Al di sotto = Notte.</string>
@@ -49,7 +49,7 @@
     <string name="category_automation">Automazione</string>
     <string name="dark_mode_settings">Impostazioni Modalità Scura</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Rendi Android Auto monocromatico</string>
     <string name="aa_monochrome_description">Riduce i colori di Android Auto per la guida notturna. Richiede la modalità di visualizzazione GLES. Ha effetto solo quando la modalità scura è abilitata</string>
     <string name="aa_desaturation">Desaturazione</string>

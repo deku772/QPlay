@@ -19,7 +19,7 @@
     <string name="dpi">Pixel sűrűség (DPI)</string>
     <string name="mic_sample_rate">Mikrofon mintavételi frekvencia</string>
     <string name="keymap">Gombkiosztás</string>
-    <string name="night_mode">Sötét mód (Android Auto)</string>
+    <string name="night_mode">Sötét mód (CarWith)</string>
     <string name="night_mode_threshold">Éjszakai mód küszöb</string>
     <string name="enter_threshold_value">Add meg a küszöb értéket</string>
     <string name="threshold_lux_desc">Lux érték (0–10000). Ez alatt = Éjszaka.</string>
@@ -45,7 +45,7 @@
     <string name="category_automation">Automatizálás</string>
     <string name="dark_mode_settings">Sötét mód beállítások</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Android Auto monokróm megjelenítés</string>
     <string name="aa_monochrome_description">Csökkenti az Android Auto színeit az éjszakai vezetéshez. GLES megjelenítési mód szükséges. Csak bekapcsolt sötét módban lép érvénybe</string>
     <string name="aa_desaturation">Színtelenítés</string>

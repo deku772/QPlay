@@ -19,7 +19,7 @@
     <string name="dpi">პიქსელების სიმკვრივე (DPI)</string>
     <string name="mic_sample_rate">მიკროფონის დისკრეტულობის სიხშირე</string>
     <string name="keymap">ღილაკების განლაგება</string>
-    <string name="night_mode">ბნელი რეჟიმი (Android Auto)</string>
+    <string name="night_mode">ბნელი რეჟიმი (CarWith)</string>
     <string name="night_mode_threshold">ბნელი რეჟიმის ზღვარი</string>
     <string name="enter_threshold_value">შეიყვანეთ ზღვრული მნიშვნელობა</string>
     <string name="threshold_lux_desc">განათებულობა ლუქსებში (0–10000). ამაზე დაბალი = ღამე.</string>
@@ -51,7 +51,7 @@
     <string name="category_automation">ავტომატიზაცია</string>
     <string name="dark_mode_settings">ბნელი რეჟიმის პარამეტრები</string>
     <string name="app_theme_short">აპლიკაცია</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Android Auto-ს გაშავთეთრება</string>
     <string name="aa_monochrome_description">ამცირებს Android Auto-ს ფერებს ღამით მართვისას. საჭიროებს GLES რეჟიმს. მოქმედებს მხოლოდ მაშინ, როდესაც ბნელი რეჟიმი ჩართულია</string>
     <string name="aa_desaturation">გაჯერების შემცირება (დესატურაცია)</string>

@@ -19,7 +19,7 @@
     <string name="dpi">Gęstość pikseli (DPI)</string>
     <string name="mic_sample_rate">Próbkowanie mikrofonu</string>
     <string name="keymap">Mapowanie klawiszy</string>
-    <string name="night_mode">Tryb ciemny (Android Auto)</string>
+    <string name="night_mode">Tryb ciemny (CarWith)</string>
     <string name="night_mode_threshold">Próg trybu nocnego</string>
     <string name="enter_threshold_value">Wprowadź wartość progu</string>
     <string name="threshold_lux_desc">Wartość Lux (0-10000). Poniżej = Noc.</string>
@@ -45,7 +45,7 @@
     <string name="category_automation">Automatyzacja</string>
     <string name="dark_mode_settings">Ustawienia trybu ciemnego</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Monochromatyczny Android Auto</string>
     <string name="aa_monochrome_description">Redukuje kolory Android Auto do jazdy nocnej. Wymaga trybu widoku GLES. Działa tylko przy włączonym trybie ciemnym</string>
     <string name="aa_desaturation">Desaturacja</string>

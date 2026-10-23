@@ -191,7 +191,7 @@
     <string name="pixel_aspect_ratio">Pixel aspect ratio</string>
     <string name="mic_sample_rate">Mic sample rate</string>
     <string name="keymap">Keymap</string>
-    <string name="night_mode">Dark Mode (CarWith &amp; Android Auto)</string>
+    <string name="night_mode">Dark Mode (CarWith)</string>
     <string name="night_mode_threshold">Night Mode Threshold</string>
     <string name="enter_threshold_value">Enter Threshold Value</string>
     <string name="threshold_lux_desc">Lux value (0–10000). Below this = Night.</string>
@@ -223,7 +223,7 @@
     <string name="category_automation">Automation</string>
     <string name="dark_mode_settings">Dark Mode Settings</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">CarWith / Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Make Android Auto Monochrome</string>
     <string name="aa_monochrome_description">Reduces Android Auto colors for night driving. Requires GLES view mode. Only takes effect when dark mode is enabled</string>
     <string name="aa_desaturation">Desaturation</string>

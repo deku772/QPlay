@@ -19,7 +19,7 @@
     <string name="dpi">ピクセル密度 (DPI)</string>
     <string name="mic_sample_rate">マイクサンプリングレート</string>
     <string name="keymap">キーマップ</string>
-    <string name="night_mode">ダークモード (Android Auto)</string>
+    <string name="night_mode">ダークモード (CarWith)</string>
     <string name="night_mode_threshold">ナイトモード値</string>
     <string name="enter_threshold_value">しきい値を入力</string>
     <string name="threshold_lux_desc">ルクス値 (0–10000)。 これよりも低い場合は夜を表します。</string>
@@ -49,7 +49,7 @@
     <string name="category_automation">オートメーション</string>
     <string name="dark_mode_settings">ダークモード設定</string>
     <string name="app_theme_short">アプリ</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Android Autoをモノクロにする</string>
     <string name="aa_monochrome_description">夜間の運転時にAndroid Autoの色を減らします。GLESディスプレイモードでかつダークモード時に適応されます。</string>
     <string name="aa_desaturation">彩度を下げる</string>

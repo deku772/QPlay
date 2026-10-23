@@ -19,7 +19,7 @@
     <string name="dpi">픽셀 밀도(DPI)</string>
     <string name="mic_sample_rate">마이크 샘플링 레이트</string>
     <string name="keymap">키 매핑</string>
-    <string name="night_mode">다크 모드(Android Auto)</string>
+    <string name="night_mode">다크 모드(CarWith)</string>
     <string name="night_mode_threshold">다크 모드 기준값</string>
     <string name="enter_threshold_value">기준값 입력</string>
     <string name="threshold_lux_desc">조도 기준값(0–10000). 이 값보다 낮으면 야간으로 판단합니다.</string>
@@ -50,7 +50,7 @@
     <string name="category_automation">자동화</string>
     <string name="dark_mode_settings">다크 모드 설정</string>
     <string name="app_theme_short">앱</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Android Auto 흑백 모드</string>
     <string name="aa_monochrome_description">야간 주행을 위해 Android Auto 화면의 색감을 줄입니다. GLES 뷰 모드가 필요하며, 다크 모드가 켜져 있을 때만 적용됩니다</string>
     <string name="aa_desaturation">채도 감소</string>

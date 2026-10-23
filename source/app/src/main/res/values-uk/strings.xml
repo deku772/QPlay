@@ -19,7 +19,7 @@
     <string name="dpi">Щільність екрана (DPI)</string>
     <string name="mic_sample_rate">Частота дискретизації мікрофона</string>
     <string name="keymap">Розкладка клавіш</string>
-    <string name="night_mode">Темний режим (Android Auto)</string>
+    <string name="night_mode">Темний режим (CarWith)</string>
     <string name="night_mode_threshold">Поріг нічного режиму</string>
     <string name="enter_threshold_value">Введіть порогове значення</string>
     <string name="threshold_lux_desc">Значення люкс (0-10000). Нижче = Ніч.</string>
@@ -45,7 +45,7 @@
     <string name="category_automation">Автоматизація</string>
     <string name="dark_mode_settings">Налаштування темного режиму</string>
     <string name="app_theme_short">App</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Монохромний Android Auto</string>
     <string name="aa_monochrome_description">Зменшує кольори Android Auto для нічного водіння. Потрібен режим відображення GLES. Діє лише при увімкненому темному режимі</string>
     <string name="aa_desaturation">Знебарвлення</string>

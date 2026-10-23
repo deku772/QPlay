@@ -20,7 +20,7 @@
     <string name="dpi">Piksel yoğunluğu (DPI)</string>
     <string name="mic_sample_rate">Mikrofon örnekleme hızı</string>
     <string name="keymap">Tuş Haritası</string>
-    <string name="night_mode">Koyu Mod (Android Auto)</string>
+    <string name="night_mode">Koyu Mod (CarWith)</string>
     <string name="night_mode_threshold">Gece Modu Eşiği</string>
     <string name="enter_threshold_value">Eşik Değerini Girin</string>
     <string name="threshold_lux_desc">Lüks değeri (0–10000). Bu değerin altı = Gece.</string>
@@ -50,7 +50,7 @@
     <string name="category_automation">Otomasyon</string>
     <string name="dark_mode_settings">Koyu Mod Ayarları</string>
     <string name="app_theme_short">Uygulama</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Android Auto\'yu Siyah-Beyaz Yap</string>
     <string name="aa_monochrome_description">Gece sürüşü için Android Auto renklerini azaltır. GLES görünüm modu gerektirir. Sadece koyu mod etkinken çalışır</string>
     <string name="aa_desaturation">Doygunluk Azaltma</string>

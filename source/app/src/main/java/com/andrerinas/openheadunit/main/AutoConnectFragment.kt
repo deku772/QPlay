@@ -18,6 +18,7 @@ import com.andrerinas.openheadunit.main.settings.AutoConnectAdapter
 import com.andrerinas.openheadunit.main.settings.AutoConnectMethod
 import com.andrerinas.openheadunit.main.settings.AutoConnectTouchCallback
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.BuildConfig
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 
@@ -65,8 +66,11 @@ class AutoConnectFragment : Fragment() {
         }.toMutableList()
 
         // Single-USB auto-connect only applies to USB connections; hide it otherwise.
-        hiddenMethodIds = if (!settings.showsUsb())
-            listOf(Settings.AUTO_CONNECT_SINGLE_USB) else emptyList()
+        // Self-Mode auto-connect is Android-Auto-only, so hide it on ICCOA-only builds too.
+        hiddenMethodIds = mutableListOf<String>().apply {
+            if (!settings.showsUsb()) add(Settings.AUTO_CONNECT_SINGLE_USB)
+            if (BuildConfig.ICCOA_ONLY) add(Settings.AUTO_CONNECT_SELF_MODE)
+        }
         val visibleMethods = methods.filterNot { it.id in hiddenMethodIds }.toMutableList()
         adapter = AutoConnectAdapter(visibleMethods) { checkChanges() }
 

@@ -18,7 +18,7 @@
     <string name="dpi">像素密度 (DPI)</string>
     <string name="mic_sample_rate">麦克风采样率</string>
     <string name="keymap">按键映射</string>
-    <string name="night_mode">深色模式（CarWith 投屏 / Android Auto）</string>
+    <string name="night_mode">深色模式（CarWith 投屏）</string>
     <string name="night_mode_threshold">夜间模式阈值</string>
     <string name="enter_threshold_value">输入阈值</string>
     <string name="threshold_lux_desc">Lux 值 (0-10000)。低于此值 = 夜间。</string>
@@ -45,7 +45,7 @@
     <string name="category_automation">自动化</string>
     <string name="dark_mode_settings">深色模式设置</string>
     <string name="app_theme_short">应用</string>
-    <string name="night_mode_short">CarWith / Android Auto</string>
+    <string name="night_mode_short">CarWith 投屏</string>
     <string name="aa_monochrome">将 Android Auto 设为单色</string>
     <string name="aa_monochrome_description">减少 Android Auto 的色彩以适应夜间驾驶。需要 GLES 查看模式。仅在深色模式激活时生效</string>
     <string name="aa_desaturation">去饱和度</string>

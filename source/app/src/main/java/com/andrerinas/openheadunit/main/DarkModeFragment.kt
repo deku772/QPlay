@@ -25,6 +25,7 @@ import com.andrerinas.openheadunit.main.settings.SettingItem
 import com.andrerinas.openheadunit.main.settings.SettingsAdapter
 import com.andrerinas.openheadunit.utils.AppThemeManager
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.BuildConfig
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -793,10 +794,14 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         // App theme contextual sub-options (Location has its own group below)
         if (pendingAppTheme == Settings.AppTheme.AUTO_SUNRISE) addSunriseReference(items, "app")
 
-        // --- Android Auto Night Mode ---
-        items.add(SettingItem.CategoryHeader("aaNightMode", R.string.night_mode))
+        // --- Projection Day/Night Mode (CarWith/ICCOA 与 Android Auto 共用) ---
+        // 这一类目驱动"投屏昼夜"：DayNightProbe 读同一批 nightMode key，经 IccoaNightSourcePolicy
+        // 判定后由 IccoaManager.notifySwitchDayOrNight() 发给手机；CarWith(ICCOA) 与 AA 共用，
+        // 所以 ICCOA-only 构建也必须显示。真正 AA 专属的只有下面的单色/去饱和（GLES 视频滤镜，
+        // 仅接入 AapProjectionActivity），那两个才按 ICCOA_ONLY 隐藏。
+        items.add(SettingItem.CategoryHeader("projectionNightMode", R.string.night_mode))
 
-        // Night Mode (Android Auto)
+        // Night Mode (投屏昼夜来源；CarWith 与 Android Auto 共用)
         items.add(SettingItem.SettingEntry(
             stableId = "nightMode",
             nameResId = R.string.night_mode,
@@ -922,8 +927,9 @@ class DarkModeFragment : Fragment(), SensorEventListener {
             addSunriseReference(items, "aa")
         }
 
-        // AA Monochrome toggle — hidden when Night Mode is DAY
-        if (pendingNightMode != Settings.NightMode.DAY) {
+        // AA Monochrome toggle — AA 专属：GLES 视频滤镜只接入 AA 投屏(AapProjectionActivity)，
+        // ICCOA 投屏不消费它，故 ICCOA-only 构建隐藏以免出现无效开关；Night Mode 为 DAY 时也隐藏。
+        if (!BuildConfig.ICCOA_ONLY && pendingNightMode != Settings.NightMode.DAY) {
             items.add(SettingItem.ToggleSettingEntry(
                 stableId = "aaMonochrome",
                 nameResId = R.string.aa_monochrome,
@@ -982,7 +988,6 @@ class DarkModeFragment : Fragment(), SensorEventListener {
                 ))
             }
         }
-
 
         // --- Location group (shown when either selector uses Location) ---
         if (pendingAppTheme == Settings.AppTheme.LOCATION || pendingNightMode == Settings.NightMode.LOCATION) {

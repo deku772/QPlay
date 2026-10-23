@@ -2391,6 +2391,9 @@ class SettingsFragment : Fragment() {
         if (item.stableId.startsWith("debugVideoFault") || item.stableId in setOf(
                 "loadingScreen", "support", "autoOptimize", "hudMirroring", "fakeSpeed",
                 "debugForceMemoryProfile", "vehicleInfoSettings")) return false
+        // ICCOA-only build: Android Auto is dormant, so AA-only settings are dead configuration.
+        // Hide them (and the whole Wireless category) so head-unit users don't see dead options.
+        if (isHiddenByIccoaOnly(item, categoryId)) return false
         // The bottom Save action is always relevant when present.
         if (item is SettingItem.ActionButton && item.stableId == "bottomSaveButton") return true
 
@@ -2411,6 +2414,29 @@ class SettingsFragment : Fragment() {
     // Items scoped to a USB connection (the Wireless Connection category is the WiFi scope).
     private val usbScopedIds = setOf("useLibusb")
 
+    // Settings that are consumed only by the Android Auto (non-ICCOA) path. Under
+    // BuildConfig.ICCOA_ONLY the AA path is dormant, so these are dead configuration and the
+    // settings UI hides them so head-unit users don't see options that do nothing.
+    // Full list: 仅AA生效配置项梳理-20261022.md. The whole Wireless category is AA-only too.
+    private val aaOnlyStableIds = setOf(
+        // General
+        "connectionMode", "useLibusb",
+        // Navigation
+        "gpsNavigation", "clusterMap", "clusterMapTrigger", "showNavigationNotifications",
+        // Graphic
+        "resolution", "pixelAspectRatioE4", "customInsets", "startInFullscreenMode",
+        "viewMode", "screenOrientation", "stretchToFill", "useMeasuredTouchSurface", "forcedScale",
+        // Video
+        "forceSoftwareDecoding", "softwareVideoDecoder", "videoCodec", "fpsLimit",
+        // Input
+        "keymap", "enableRotary", "mediaKeyRouting", "mediaKeyRoutingHint", "mediaKeyRoutingScopeHint",
+        // Audio
+        "musicViaBluetooth", "enableAudioSink", "staticAudioFocus", "playbackFocusMode",
+        "playbackFocusModeHint", "playbackFocusModeStaticHint", "separateAudioStreams", "useAacAudio",
+        "attachHwDspEqualizer", "syncMediaSessionAaMetadata", "micSettings", "audioVolumeOffsets",
+        "audioLatencyMultiplier"
+    )
+
     // Resolutions this wide or more (1440p, 4K) are flagged as high-bandwidth.
     private val HIGH_BANDWIDTH_WIDTH = 2560
 
@@ -2418,6 +2444,14 @@ class SettingsFragment : Fragment() {
         if (categoryId == "wirelessConnection") return !settings.showsWifi()
         if (item.stableId in usbScopedIds) return !settings.showsUsb()
         return false
+    }
+
+    // Android Auto only consumes the items in [aaOnlyStableIds] (and the whole Wireless category),
+    // so on an ICCOA-only build they are dead settings. Hide them in both tabs and in search.
+    private fun isHiddenByIccoaOnly(item: SettingItem, categoryId: String?): Boolean {
+        if (!BuildConfig.ICCOA_ONLY) return false
+        if (categoryId == "wirelessConnection") return true
+        return item.stableId in aaOnlyStableIds
     }
 
     // Text used for search matching (title + description/value where applicable).

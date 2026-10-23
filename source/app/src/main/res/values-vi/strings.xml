@@ -19,7 +19,7 @@
     <string name="dpi">Mật độ điểm ảnh (DPI)</string>
     <string name="mic_sample_rate">Tần số lấy mẫu micro</string>
     <string name="keymap">Bản đồ phím</string>
-    <string name="night_mode">Chế độ tối (Android Auto)</string>
+    <string name="night_mode">Chế độ tối (CarWith)</string>
     <string name="night_mode_threshold">Ngưỡng chế độ tối</string>
     <string name="enter_threshold_value">Nhập giá trị ngưỡng</string>
     <string name="threshold_lux_desc">Giá trị Lux (0–10000). Thấp hơn = ban đêm.</string>
@@ -50,7 +50,7 @@
     <string name="category_automation">Tự động hoá</string>
     <string name="dark_mode_settings">Cài đặt chế độ tối</string>
     <string name="app_theme_short">Ứng dụng</string>
-    <string name="night_mode_short">Android Auto</string>
+    <string name="night_mode_short">CarWith</string>
     <string name="aa_monochrome">Android Auto đơn sắc</string>
     <string name="aa_monochrome_description">Giảm màu của Android Auto cho việc lái xe ban đêm. Yêu cầu chế độ hiển thị GLES. Chỉ áp dụng khi chế độ tối đang bật</string>
     <string name="aa_desaturation">Mức khử bão hoà màu</string>
