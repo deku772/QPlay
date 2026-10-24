@@ -412,7 +412,8 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     }
 
     override fun onPinCode(pinCode: String?, carDeviceName: String?) {
-        AppLog.i("ICCOA: pinCode=$pinCode carDeviceName=$carDeviceName")
+        // 不在这里落日志：IccoaManager.onPinCode 已按「空转期 5 分钟例报 / 会话期立即记」
+        // 的节流策略记录，这里再打一遍就是每 30 秒两条重复行。状态更新照常。
         _state.update {
             it.copy(phase = Phase.Pairing, pinCode = pinCode, carDeviceName = carDeviceName)
         }

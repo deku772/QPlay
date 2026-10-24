@@ -81,6 +81,29 @@ final class SessionKeepAlive {
         }
     }
 
+    /**
+     * 当前是否持有 Wi-Fi 锁。
+     *
+     * <p>只给诊断用：断连现场要能一眼看出「锁是不是还在」，否则无法排除「省电策略把链路掐了」
+     * 这条假设 —— 从日志上看，锁已释放和锁从未获取是同一副样子。
+     */
+    boolean isWifiHeld() {
+        try {
+            return wifiLock != null && wifiLock.isHeld();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 当前是否持有 CPU 锁（同上，仅诊断）。 */
+    boolean isCpuHeld() {
+        try {
+            return cpuLock != null && cpuLock.isHeld();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** 放锁（幂等：没持有就跳过，重复调用安全）。 */
     void release() {
         try {

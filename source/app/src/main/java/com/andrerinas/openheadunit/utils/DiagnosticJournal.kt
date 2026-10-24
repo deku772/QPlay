@@ -7,8 +7,22 @@ import java.util.concurrent.LinkedBlockingDeque
 
 /** App-owned history survives the very noisy BYD system log buffer. Producers never do disk I/O. */
 internal object DiagnosticJournal {
-    private const val MAX_FILE_BYTES = 1024 * 1024L
-    private const val MAX_LINES = 6000
+    /**
+     * 落盘上限。
+     *
+     * <p>从 1MB 提到 4MB：并入 SDK 日志（{@code easylog_*}）之后，一次 20 分钟的车程大约产生
+     * 1.5–2MB（SdkLogCapture 已按「tag+文本」聚合，且每秒最多 24 行）。1MB 会在车上就把前一半
+     * 轮转掉，正好丢掉断连那一刻的上下文。
+     */
+    private const val MAX_FILE_BYTES = 4 * 1024 * 1024L
+
+    /**
+     * 内存环形缓冲行数。
+     *
+     * <p>6000 → 12000：同样的理由。报表优先读内存缓冲，读不到才回落文件，所以这个数直接决定
+     * 「导出时还能看到多久之前的事」。12000 行约 1.2MB 字符串，低端车机可接受。
+     */
+    private const val MAX_LINES = 12000
     private val pending = LinkedBlockingDeque<String>(2048)
     private val recent = ArrayDeque<String>()
     private val diskLock = Any()

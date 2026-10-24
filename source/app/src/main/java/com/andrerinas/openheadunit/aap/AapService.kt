@@ -116,6 +116,8 @@ class AapService : Service(), UsbReceiver.Listener {
     private var nativeAaHandshakeManager: NativeAaHandshakeManager? = null
     private var nearbyManager: NearbyManager? = null
     private var wifiAutoStartReceiver: WifiAutoStartReceiver? = null
+    /** 蓝牙链路双向观测（ACL 连/断 + A2DP/HFP）。只写日志，不参与自启动决策。 */
+    private var btLinkMonitor: com.miauto.app.BtLinkMonitor? = null
     // @Volatile: the handshake can now ask for a repair from Dispatchers.IO, so this is no
     // longer read only from Main.
     @Volatile private var wirelessServer: WirelessServer? = null
@@ -292,6 +294,11 @@ class AapService : Service(), UsbReceiver.Listener {
     @Volatile
     private var userExitedAA = false
     @Volatile private var userExitCooldownUntil = 0L
+
+    /** 「ICCOA-only build」说明只打一次（静态事实，无需每次 auto-start 重复）。 */
+    @Volatile private var iccoaOnlyLogged = false
+    /** 上次「re-arming」日志时刻，配合 [REARM_LOG_THROTTLE_MS] 防 BT ACL 抖动刷屏。 */
+    @Volatile private var lastRearmLogAtMs = 0L
 
     private val commManager get() = App.provide(this).commManager
 
@@ -1453,6 +1460,17 @@ class AapService : Service(), UsbReceiver.Listener {
         )
         AppLog.i("Registered dynamic WiFi Auto-start receiver")
 
+        // 蓝牙链路双向观测：动态注册，绕开 Android 8+ 对隐式广播的限制。
+        // 静态注册的那条（AutoStartReceiver）只处理 ACL_CONNECTED，掉线时刻在报表里是空白 ——
+        // 而 ICCOA 的控制通道跑在蓝牙上，断连原因的头号嫌疑正好落在那个空白里。
+        btLinkMonitor = com.miauto.app.BtLinkMonitor()
+        ContextCompat.registerReceiver(
+            this, btLinkMonitor,
+            com.miauto.app.BtLinkMonitor.filter(),
+            ContextCompat.RECEIVER_EXPORTED
+        )
+        AppLog.i("Registered dynamic BT link monitor (ACL 连/断 + A2DP/HFP)")
+
         // Wake detection receiver: catches SCREEN_ON, SCREEN_OFF, POWER_CONNECTED,
         // and all known OEM boot/ACC intents. Enables hibernate wake detection on
         // Quick Boot head units where BOOT_COMPLETED never fires.
@@ -1652,7 +1670,11 @@ class AapService : Service(), UsbReceiver.Listener {
         // Direct group and a local hotspot that the ICCOA SDK needs for its own data channel.
         // Guarded here rather than only at the call sites so no auto-start path can slip past.
         if (BuildConfig.ICCOA_ONLY) {
-            AppLog.i("AapService: ICCOA-only build — Android Auto wireless bring-up is disabled.")
+            // 静态事实，每次 auto-start 都重复一遍没有意义；首屏留一行说明构建形态就够了。
+            if (!iccoaOnlyLogged) {
+                iccoaOnlyLogged = true
+                AppLog.i("AapService: ICCOA-only build — Android Auto wireless bring-up is disabled.")
+            }
             return
         }
         // Every automatic entry point lands here, including the Bluetooth auto-start that fires
@@ -1891,6 +1913,7 @@ class AapService : Service(), UsbReceiver.Listener {
         try { unregisterReceiver(wakeDetectReceiver) } catch (_: Exception) {}
         try { App.provide(this).carKeysManager.unregisterReceivers() } catch (e: Exception) { AppLog.w("AapService: Error unregistering carKeysManager: ${e.message}") }
         try { wifiAutoStartReceiver?.let { unregisterReceiver(it) } } catch (_: Exception) {}
+        try { btLinkMonitor?.let { unregisterReceiver(it) } } catch (_: Exception) {}
         try {
             if (::uiModeManager.isInitialized) {
                 uiModeManager.disableCarMode(0)
@@ -2042,7 +2065,12 @@ class AapService : Service(), UsbReceiver.Listener {
                 if (settings.wifiConnectionMode == 3 && !sessionUp &&
                     nativeAaHandshakeManager?.isActive() != true &&
                     nativeAaHandshakeManager?.isAttemptInFlight() != true) {
-                    AppLog.i("AapService: Bluetooth auto-start — Native AA handshake manager was stopped, re-arming.")
+                    // BT ACL 每连一次都会走到这里，加 5 分钟节流：重arming 是周期性动作，
+                    // 每次都记会把断连现场挤出环形缓冲（实测一晚 118 次全是重复行）。
+                    if (SystemClock.elapsedRealtime() - lastRearmLogAtMs > REARM_LOG_THROTTLE_MS) {
+                        lastRearmLogAtMs = SystemClock.elapsedRealtime()
+                        AppLog.i("AapService: Bluetooth auto-start — Native AA handshake manager was stopped, re-arming.")
+                    }
                     userExitedAA = false
                     userExitCooldownUntil = 0L
                     initWifiMode(force = true)
@@ -3380,6 +3408,9 @@ class AapService : Service(), UsbReceiver.Listener {
     // -------------------------------------------------------------------------
 
     companion object {
+        /** 「re-arming」日志节流：BT ACL 每连一次都会触发重arming，5 分钟内只记第一次。 */
+        private const val REARM_LOG_THROTTLE_MS = 300_000L
+
         /** Bind attempts before the wireless server gives up and reports the port unusable. */
         private const val BIND_ATTEMPTS = 3
 

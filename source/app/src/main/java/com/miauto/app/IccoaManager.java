@@ -1,5 +1,8 @@
 package com.miauto.app;
 
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -13,6 +16,7 @@ import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceView;
 
+import com.andrerinas.openheadunit.utils.SdkLogCapture;
 import com.share.connect.WifiOwnerConfig;
 import com.ucar.vehiclesdk.IAppSurfaceStateListener;
 import com.ucar.vehiclesdk.ICarConnectListener;
@@ -23,8 +27,10 @@ import com.ucar.vehiclesdk.UCarCommon;
 import com.ucar.vehiclesdk.UCarConfig;
 import com.ucar.vehiclesdk.audio.UCarAudioManager;
 
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * MiAuto 车机端 ICCOA CarLink（小米 CarWith）SDK 生命周期管理器。
@@ -128,11 +134,95 @@ public class IccoaManager {
     private volatile boolean negotiating = false;
 
     /**
-     * 最近一次连接阶段（SDK 的 phase，取值 10/20/.../100）与对端设备 ID —— 失败时用来指明
-     * 「死在哪一步」。
+     * 最近一次<b>非零</b>连接阶段（SDK 的 phase，取值 10/20/.../100）与对端设备 ID —— 失败时用来
+     * 指明「死在哪一步」。
+     *
+     * <p><b>为什么必须是「非零」</b>：2026-10-23 的车上报表里有一行自相矛盾的诊断
+     * 「连接失败：错误码 10008 … 中止于阶段 尚未开始（手机还没发来任何进度）」，而时间线里
+     * phase 10/20/30/40/50 明明都到过。原因就是这里无条件 {@code lastPhase = progress}：
+     * SDK 在协商被中止/重来时补发一个 {@code phase=0}，把真实阶段冲成了 0，于是失败那一刻
+     * 打印出来的是「尚未开始」。**这条日志骗了整整一轮排查**，所以 phase=0 只记为「复位事件」，
+     * 绝不覆盖 lastPhase。
      */
     private volatile int lastPhase = 0;
+
+    /** {@link #lastPhase} 的取得时刻（uptimeMillis），用来在断连现场说清「多久之前」。 */
+    private volatile long lastPhaseAt = 0L;
+
+    /**
+     * 本进程最近若干个 phase 的时间线（{@code [phase, uptimeMillis]}）。
+     *
+     * <p>失败/断连时一次性打出来，才能看出「是笔直走完的还是中途回退过」——
+     * 回退（例如 50 → 0 → 10 → 30）本身就是手机侧中途撒手的强信号。
+     */
+    private final ArrayDeque<int[]> phaseHistory = new ArrayDeque<>();
+
+    private static final int PHASE_HISTORY_MAX = 12;
+
     private volatile String lastDeviceId = null;
+
+    /** 本次会话建立的时刻（uptimeMillis）；0 = 当前没有会话。 */
+    private volatile long sessionStartedAt = 0L;
+
+    /** 本进程累计的会话建立次数与断开次数（含人为断开），用于报表里直接看频率。 */
+    private volatile int sessionCount = 0;
+    private volatile int disconnectCount = 0;
+    private volatile long lastDisconnectAt = 0L;
+
+    /**
+     * 会话心跳周期。
+     *
+     * <p>存在的理由：这两份报表里，「断连前 44 秒什么都没发生」和「断连前音频正常」在日志上
+     * 长得一模一样 —— 因为没有周期性采样，**无法区分「链路静默了」与「我们没记录」**。
+     * 5 秒一行、单行汇总，代价是 12 行/分钟，换来的是「断连前最后一次心跳长什么样」这个判据。
+     */
+    private static final long HEARTBEAT_INTERVAL_MS = 5_000L;
+
+    /** 心跳里每几拍去异步读一次 P2P 组信息（读一次要过一次 binder，不必 5 秒一问）。 */
+    private static final int P2P_PROBE_EVERY_TICKS = 2;
+
+    private int heartbeatTicks = 0;
+
+    private final Runnable heartbeatRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!sessionActive) return;
+            heartbeatTicks++;
+            if (heartbeatTicks % P2P_PROBE_EVERY_TICKS == 0) probeP2p(null);
+            try {
+                log(heartbeatLine());
+            } catch (Throwable t) {
+                log("! 心跳输出异常（继续）: " + t);
+            }
+            if (!sessionActive) return;
+            main.postDelayed(this, HEARTBEAT_INTERVAL_MS);
+        }
+    };
+
+    private void startHeartbeat() {
+        main.removeCallbacks(heartbeatRunnable);
+        heartbeatTicks = 0;
+        main.postDelayed(heartbeatRunnable, HEARTBEAT_INTERVAL_MS);
+    }
+
+    private void stopHeartbeat() {
+        main.removeCallbacks(heartbeatRunnable);
+    }
+
+    /** 异步读一次 P2P 组信息；{@code tag} 非空时把结果单独打一行（断连现场用）。 */
+    private void probeP2p(final String tag) {
+        try {
+            P2pLinkProbe.snapshot(appCtx, text -> {
+                if (tag != null) log("  P2P（" + tag + "）：" + text);
+                else p2pSnapshot = text;
+            });
+        } catch (Throwable t) {
+            if (tag != null) log("  P2P（" + tag + "）：读取异常 " + t);
+        }
+    }
+
+    /** 心跳里引用的最近一次 P2P 快照（异步回调写入）。 */
+    private volatile String p2pSnapshot = "未采样";
 
     /** 会话结束后重新广播的延时：留出 SDK 内部收尾时间，避免与断连流程竞争。 */
     private static final long RE_ADVERTISE_DELAY_MS = 1200L;
@@ -157,6 +247,21 @@ public class IccoaManager {
      * 荣耀车联 / HiCar 的车机端做法是周期性重播，本常量即那个周期。
      */
     private static final long AUTO_REFRESH_INTERVAL_MS = 30_000L;
+
+    /** 「跳过本轮」的累计轮次，只为降噪（常态轮次每 20 轮 = 10 分钟才落一行）。 */
+    private volatile int autoRefreshSkipCount = 0;
+
+    /** 配对码未变化时的例报间隔：空转重播每 30 秒一次，同码只 5 分钟记一回。 */
+    private static final long PINCODE_LOG_THROTTLE_MS = 300_000L;
+
+    /** 配对码上次落库时刻（空转期节流；会话期内不节流）。 */
+    private volatile long lastPinCodeLogAtMs = 0L;
+
+    /** 空转重播累计轮次（真正执行重播的那轮 ++；每 20 轮 = 10 分钟聚合一条）。 */
+    private volatile int idleReadvertiseCount = 0;
+
+    /** startAdvertise 调用计数：空转期第 2 次起不再逐条记录。 */
+    private volatile int startAdvertiseCount = 0;
 
     /** 会话是否正在进行（手机连接中或已连接）。由连接回调维护，看门狗据此避让。 */
     private volatile boolean sessionActive = false;
@@ -672,15 +777,32 @@ public class IccoaManager {
     private final Runnable autoRefreshRunnable = () -> {
         if (!sdkReady || adapter == null) return;
         if (paused) {
-            log("自动刷新：已停机（等用户点「连接」），跳过本轮");
+            // 停机也是长期状态：和下面「会话进行中」一样降噪，否则 30 秒一行的常态日志
+            // 会把断连现场前后的上下文挤出 12000 行环形缓冲（实测报表里 710 行全是这种行）。
+            if (++autoRefreshSkipCount == 1 || autoRefreshSkipCount % 20 == 0) {
+                log("自动刷新：已停机（等用户点「连接」），跳过本轮（已跳过 " + autoRefreshSkipCount
+                        + " 轮；常态轮次每 10 分钟只记一次）");
+            }
             return;
         }
         if (sessionActive || castGate.isStarted() || negotiating) {
-            log("自动刷新：会话进行中，跳过本轮");
+            if (++autoRefreshSkipCount == 1 || autoRefreshSkipCount % 20 == 0) {
+                log("自动刷新：会话进行中，跳过本轮（已跳过 " + autoRefreshSkipCount
+                        + " 轮；常态轮次每 10 分钟只记一次）");
+            }
             scheduleAutoRefresh();
             return;
         }
-        log("★ 自动刷新：超过 " + (AUTO_REFRESH_INTERVAL_MS / 1000) + " 秒未连接 → 重播以重新触发手机弹窗");
+        // 真正执行重播的那一轮：这是「手机弹窗被重新叫出来」的痕迹，必须留；但空转期
+        // 每 30 秒就一轮，逐轮记会把额度耗光 —— 改为累计计数，每 20 轮（10 分钟）聚合一条，
+        // 首轮与「刚连上又掉了」的情形立即记。
+        autoRefreshSkipCount = 0;
+        idleReadvertiseCount++;
+        if (idleReadvertiseCount == 1 || idleReadvertiseCount % 20 == 0 || sessionCount <= 1) {
+            log("★ 自动刷新：超过 " + (AUTO_REFRESH_INTERVAL_MS / 1000)
+                    + " 秒未连接 → 重播以重新触发手机弹窗（空转重播第 " + idleReadvertiseCount
+                    + " 轮，常态轮次每 10 分钟聚合一条）");
+        }
         reAdvertise();
         scheduleAutoRefresh();
     };
@@ -1267,7 +1389,43 @@ public class IccoaManager {
         try {
             appCtx.startService(com.andrerinas.openheadunit.location.GpsLocationService.Companion.intent(appCtx));
             locationFeedRunning = true;
-            log("定位源：已启动（日出/日落需要坐标；无权限或无 GPS 时空转）");
+            // 权限与定位开关在这里也记一份：startService 是异步的，等 GpsLocation 自己报
+            // 「granted=false」要等几百毫秒，而报表里最先被看到的往往是这一行。两者都写，
+            // 才能把「调用方有没有拉起」和「拉起后能不能订阅」分开。
+            boolean perm = false;
+            boolean sysOn = false;
+            String providers = "未知";
+            try {
+                perm = androidx.core.content.PermissionChecker.checkSelfPermission(appCtx,
+                        android.Manifest.permission.ACCESS_FINE_LOCATION)
+                        == androidx.core.content.PermissionChecker.PERMISSION_GRANTED;
+                android.location.LocationManager lm = (android.location.LocationManager)
+                        appCtx.getSystemService(android.content.Context.LOCATION_SERVICE);
+                if (lm != null) {
+                    // 不能用 isProviderEnabled(GPS_PROVIDER) 当「定位开关」：没有 GNSS 芯片的设备
+                    // （Wi-Fi 平板）上它恒 false，会把「系统定位开着、只是没有 GPS」报成
+                    // 「用户把定位关了」。开关要看系统总开关，能力要看有哪些 provider 可用。
+                    if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        sysOn = lm.isLocationEnabled();
+                    }
+                    StringBuilder sb = new StringBuilder();
+                    String[] cand = new String[]{
+                            android.location.LocationManager.GPS_PROVIDER,
+                            android.location.LocationManager.NETWORK_PROVIDER, "fused"};
+                    for (String p : cand) {
+                        try {
+                            if (lm.isProviderEnabled(p)) {
+                                if (sb.length() > 0) sb.append('/');
+                                sb.append(p);
+                            }
+                        } catch (Throwable ignored2) { }
+                    }
+                    providers = sb.length() == 0 ? "无" : sb.toString();
+                }
+            } catch (Throwable ignored) { }
+            log("定位源：已启动（日出/日落与心跳车速需要坐标）｜启动前自检 权限=" + perm
+                    + " 系统定位开关=" + sysOn + " 可用provider=" + providers
+                    + (perm && !"无".equals(providers) ? "" : " → 本次可能拿不到车速，见后续 GpsLocation 行"));
         } catch (Throwable t) {
             log("定位源：启动失败（不影响投屏）: " + t);
         }
@@ -1297,6 +1455,14 @@ public class IccoaManager {
                 + " ABI=" + java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS)
                 + " 机型=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
         logNativeLibCheck();
+        // ★ SDK 日志打捞：SDK 的全部内部日志走 EasyLog（tag=easylog_*），而诊断报表只采
+        //   OPENHU。车上没有 adb，这是唯一能把「no focus, drop data」「WfdSinkStopped」
+        //   这类判死因的行带回实验室的通道。幂等，重复调用无害。
+        SdkLogCapture.start();
+        // 新一轮由人发起的链路：phase 时间线从这里重新记，避免把上一次的残留混进失败现场。
+        synchronized (phaseHistory) {
+            phaseHistory.clear();
+        }
         log("加固：会话期间持 Wi-Fi 低延迟锁 + CPU 唤醒锁；手动断开后停机、不自动重连；"
                 + "异常断连立刻重播；方向盘媒体键经 UIBC 回传手机");
         // 只有用户主动恢复才会走到这里（Activity 在应用启动时调用一次），所以一并清掉停机态。
@@ -1492,6 +1658,8 @@ public class IccoaManager {
         cancelAutoRefresh();
         cancelRescue();
         sessionActive = false;
+        sessionStartedAt = 0L;
+        stopHeartbeat();
         castGate.reset();
         negotiating = false;
         sdkReady = false;
@@ -1548,6 +1716,8 @@ public class IccoaManager {
             try { adapter.enableUsbDeviceDetection(false); } catch (Throwable t) { log("关 USB 发现异常: " + t); }
         }
         sessionActive = false;
+        sessionStartedAt = 0L;
+        stopHeartbeat();
         castGate.reset();
         castRetry = 0;
         videoPaused = false;
@@ -1577,6 +1747,9 @@ public class IccoaManager {
             return false;
         }
         paused = false;
+        synchronized (phaseHistory) {
+            phaseHistory.clear();
+        }
         enableUsbTransport();   // 停机时关掉的 USB 自动发现，一并恢复
         startLocationFeed();    // 停机时停掉的定位采样，随恢复一起拉起
         reAdvertise();
@@ -1615,7 +1788,12 @@ public class IccoaManager {
             IccoaFiveGhzGate.apply(appCtx, this::log);
         }
         boolean ok = adapter.startAdvertise();
-        log((ok ? "✓ " : "✗ ") + "startAdvertise() = " + ok);
+        // 空转期每次重播都会走到这里，30 秒一条没有判读价值；首次与「刚连上又掉了」
+        // （sessionCount<=1 之后的第一次）才立即记，其余并入空转重播的聚合行。
+        if (startAdvertiseCount == 0 || sessionActive || sessionCount <= 1) {
+            log((ok ? "✓ " : "✗ ") + "startAdvertise() = " + ok);
+        }
+        startAdvertiseCount++;
         // ★ 低端车机兜底：SDK 走扩展广播，老芯片可能「成功但无声」。并行再发一条传统广播，
         //   帧内容与 SDK 完全一致。
         //   延后 800ms：SDK 是在 startAdvertise() 的 worker 线程里生成广播序列号并写入
@@ -1685,7 +1863,7 @@ public class IccoaManager {
             log("会话已建立，兜底广播不再启动");
             return;
         }
-        fallback.start(carIdBytes);
+        fallback.start(carIdBytes, sessionActive);
     }
 
     /**
@@ -1775,7 +1953,15 @@ public class IccoaManager {
         @Override
         public void onPinCode(String pinCode, String carDeviceName) {
             lastPinCode = pinCode;
-            log("★ onPinCode pinCode=" + pinCode + " carDeviceName=" + carDeviceName);
+            // 降噪：SDK 每次重播都下发新配对码（空转期 30 秒一次），「码变了」不是可用的触发条件。
+            // 空转期只 5 分钟例报一次；会话期内（重连换码）立即记 —— 那才影响用户输入。
+            boolean quiet = !sessionActive && !negotiating &&
+                    SystemClock.uptimeMillis() - lastPinCodeLogAtMs <= PINCODE_LOG_THROTTLE_MS;
+            if (!quiet) {
+                lastPinCodeLogAtMs = SystemClock.uptimeMillis();
+                log("★ onPinCode pinCode=" + pinCode + " carDeviceName=" + carDeviceName
+                        + (sessionActive ? "" : "（空转期 5 分钟例报）"));
+            }
             // 新码下发 → 看门狗重新计时，保证用户拿到完整的有效期去确认，不会刚出码就被重播顶掉。
             scheduleAutoRefresh();
             main.post(() -> listener.onPinCode(pinCode, carDeviceName));
@@ -1803,6 +1989,19 @@ public class IccoaManager {
                 case ST_CAST_CONNECTED:
                     // 真连上了：撤销待执行的重新广播，免得刚连上就被重播打断。
                     sessionActive = true;
+                    boolean firstStateOfSession = sessionStartedAt == 0L;
+                    if (firstStateOfSession) {
+                        sessionStartedAt = SystemClock.uptimeMillis();
+                        sessionCount++;
+                        // ★ 焦点记录只在本会话的**第一条**状态回调里清一次。
+                        //   0.1.11.3 把它放在外面（每条 state=4/2 都清），结果：
+                        //   CAST_CONNECTED(4) 清 → 23:24:53.070 音乐 GAIN → CONNECTED(2) 又清 →
+                        //   整个会话再没有焦点事件，看门狗以为「无事件」连补 6 次 allowGainAudioFocus，
+                        //   日志里 21 次「音频焦点未恢复」全是误报（实测 `no focus, drop data` 为 0）。
+                        audioFocusStrikes = 0;
+                        musicFocus = AudioFocusPolicy.NO_EVENT;
+                        musicFocusAt = 0L;
+                    }
                     negotiating = false;
                     wirelessFailStreak = ReconnectBackoff.resetStreak();   // 链路活了，退避复位
                     cancelRescue();
@@ -1819,10 +2018,6 @@ public class IccoaManager {
                     //   allowGainAudioFocus() 是 SDK 自己的公开入口，幂等，重复调用只会让下一次音频帧
                     //   重新申请一次焦点。
                     audioFocusStrikes = 0;
-                    // 上个会话的焦点事件不再作数：本会话里 SDK 会因为上面的 allowGainAudioFocus
-                    // 自己重新申请一次，届时（成功 1 / 被拒 -4）会有新的回调。
-                    musicFocus = AudioFocusPolicy.NO_EVENT;
-                    musicFocusAt = 0L;
                     try {
                         adapter.allowGainAudioFocus();
                         log("音频焦点：已允许 SDK 重新抢占（allowGainAudioFocus），"
@@ -1831,6 +2026,12 @@ public class IccoaManager {
                         log("! allowGainAudioFocus 异常（继续）: " + t);
                     }
                     armAudioFocusGuard();
+                    // ★ 会话心跳：每 5 秒一行会话健康度快照。断连时「最后一条心跳」就是现场，
+                    //   这是没有周期性采样时唯一无法补救的信息（见 HEARTBEAT_INTERVAL_MS）。
+                    startHeartbeat();
+                    // 流量基线按会话重算：跨会话的字节差会把「重连空窗」算成 0KB/s 或超大值。
+                    P2pTrafficProbe.resetBaseline();
+                    probeP2p("会话建立");
                     logAudioDiagnostics();
                     // 会话一建立就把非音乐流的预缓冲水位抬起来：此刻导航/通知的播放器还没建，
                     // 但参数会被存进 mPlayersParams，建播放器时立刻被读取应用，所以不用等第一句播报。
@@ -1853,7 +2054,12 @@ public class IccoaManager {
                     // 失败：如实记录错误码 + 死在哪一步，然后安排重播让手机能重试。
                     log("✗✗ 连接失败：错误码 " + param + "（" + errorName(param) + "）"
                             + "；中止于阶段 " + lastPhaseName() + "；稍后自动重播供手机重试");
+                    // 把 phase 时间线完整摊开：单一 phase 值会被 SDK 的复位事件污染，
+                    // 只有时间线能看出「笔直走完」还是「中途回退过」。
+                    logConnectFailureContext(param);
                     sessionActive = false;
+                    sessionStartedAt = 0L;
+                    stopHeartbeat();
                     castGate.reset();
                     negotiating = false;
                     lastPinCode = null;
@@ -1897,7 +2103,13 @@ public class IccoaManager {
                     //   而紧接着的 state=1 会把 scheduleReAdvertise 重新计时（removeCallbacks + post），
                     //   最终只有一次重播。
                     //   （若将来 SDK 改成「5 只停投屏、链路保留」，这里就必须按 state 分开处理。）
+                    // ★ 现场快照必须在收尾**之前**抓：state=5 会顺手把链路拆掉，等它跑完，
+                    //   Surface/锁/音频/蓝牙都已经是拆完的样子，问不出「断之前是什么样」。
+                    //   一对回调（5 然后 1）只抓第一条 —— sessionActive 此刻仍为 true。
+                    if (sessionActive) logSessionEndContext(state, param);
                     sessionActive = false;
+                    sessionStartedAt = 0L;
+                    stopHeartbeat();
                     castGate.reset();
                     negotiating = false;
                     lastPinCode = null;
@@ -1940,8 +2152,19 @@ public class IccoaManager {
 
         @Override
         public void onConnectingProgress(String phoneId, int progress) {
-            lastPhase = progress;
-            log("onConnectingProgress phase=" + progress + "（" + phaseName(progress) + "）");
+            long now = SystemClock.uptimeMillis();
+            if (progress > 0) {
+                lastPhase = progress;
+                lastPhaseAt = now;
+                rememberPhase(progress, now);
+            } else {
+                // phase=0 是 SDK 的「本轮回退 / 收尾」标记：协商被中止或重来时补发一次。
+                // 它**不覆盖** lastPhase（否则失败日志永远打「尚未开始」），只单独记一笔，
+                // 让「中途回退过」这件事留在时间线上。
+                rememberPhase(0, now);
+            }
+            log("onConnectingProgress phase=" + progress + "（" + phaseName(progress) + "）"
+                    + (progress == 0 ? " ← 回退/收尾标记，不覆盖已到达的阶段" : ""));
             if (progress >= 10 && !sessionActive) {
                 // 手机已经找到我们、正在握手：让看门狗避开，并启动 90 秒自救计时。
                 negotiating = true;
@@ -2018,8 +2241,14 @@ public class IccoaManager {
                 musicFocusAt = SystemClock.uptimeMillis();
                 audioFocusStrikes = AudioFocusPolicy.strikesAfterFocusEvent(audioFocusStrikes, focus);
             }
-            log("音频焦点 type=" + type + " focus=" + focus + "（" + audioFocusName(focus) + "）"
-                    + (isMusic ? " ← 音乐流" : ""));
+            // 降噪：TTS/通知流每次播报都走 PRE_REQUEST(0)→GAIN(1)→ABANDONED(-5) 一整轮，
+            // 10 分钟实测 306 行（每 7 秒一轮 ×3 行）。PRE_REQUEST 是「准备申请」的中间态、
+            // 没有任何判读价值，丢掉；GAIN/ABANDONED 保留（播报起止是断音判据）。
+            // 音乐流的每一次变化都保留 —— 它是看门狗与「手机侧暂停」判定的核心。
+            if (isMusic || focus != 0) {
+                log("音频焦点 type=" + type + " focus=" + focus + "（" + audioFocusName(focus) + "）"
+                        + (isMusic ? " ← 音乐流" : ""));
+            }
             if (isMusic && AudioFocusPolicy.isNotHolding(focus)) {
                 log("（音乐流当前没有焦点：系统不会再回调；手机若仍在放歌，看门狗会补发 allowGainAudioFocus）");
             }
@@ -2302,6 +2531,269 @@ public class IccoaManager {
     private String lastPhaseName() {
         int p = lastPhase;
         return p <= 0 ? "尚未开始（手机还没发来任何进度）" : ("phase " + p + " " + phaseName(p));
+    }
+
+    // ==================================================================
+    // 会话现场快照（断连 / 失败 / 心跳共用）
+    //
+    // 全部是「失败之后才写」的独立小节：只是把已经发生的事说清楚，绝不改变任何状态机行为，
+    // 所以任何一段抛异常都只多一行日志。
+    // ==================================================================
+
+    /** 记一个 phase 到时间线（含 0），并裁到 {@link #PHASE_HISTORY_MAX} 条。 */
+    private void rememberPhase(int phase, long at) {
+        synchronized (phaseHistory) {
+            phaseHistory.addLast(new int[]{phase, (int) (at & 0x7FFFFFFF)});
+            while (phaseHistory.size() > PHASE_HISTORY_MAX) phaseHistory.removeFirst();
+        }
+    }
+
+    /** 时间线 → `10→20→30→50→0→10→30`。回退点肉眼可见。 */
+    private String phaseHistoryString() {
+        StringBuilder sb = new StringBuilder();
+        synchronized (phaseHistory) {
+            for (int[] e : phaseHistory) {
+                if (sb.length() > 0) sb.append('→');
+                sb.append(e[0]);
+            }
+        }
+        return sb.length() == 0 ? "（无）" : sb.toString();
+    }
+
+    private static String fmtSecs(long ms) {
+        if (ms <= 0) return "-";
+        long s = ms / 1000;
+        if (s < 60) return s + "s";
+        return (s / 60) + "m" + (s % 60) + "s";
+    }
+
+    /** 「多久之前」：值为 0 时给 `-`，避免出现「距离上次 1792204209s」这种不可能的数。 */
+    private String fmtAgo(long uptimeMs) {
+        if (uptimeMs <= 0) return "无记录";
+        return fmtSecs(SystemClock.uptimeMillis() - uptimeMs) + "前";
+    }
+
+    /**
+     * 投屏页此刻是否真的在前台（<b>只看 Activity 自己的 onResume/onPause</b>）。
+     *
+     * <p>不能用 {@code ProjectionVisibility.isOnScreen()}：那个方法的定义是
+     * {@code IcocaProjectionActivity.isForeground || bridge.isSessionConnected}，
+     * 而会话期间第二项恒为真 —— 于是它永远返回「前台」。
+     * 0.1.11.2-debug 第一轮的报表里就出现过 {@code 页面=前台 Surface=null} 这种自相矛盾的行，
+     * 而这个字段恰恰是用来判断「页面隐藏导致的暂停/断连」的，恒真等于没有观测。
+     */
+    private String pageState() {
+        try {
+            // 属性名以 is 开头，Kotlin 生成的 getter 就是 isForeground()（不是 getIsForeground），
+            // 而且它在 companion 上、外层只有 private static 字段 —— 只能这样访问。
+            return com.andrerinas.openheadunit.icoca.IcocaProjectionActivity.Companion.isForeground()
+                    ? "前台" : "后台";
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    private String surfaceState() {
+        Surface s = surface;
+        if (s == null) return "null";
+        try {
+            return s.isValid() ? "valid" : "invalid";
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    /** 音频侧一行摘要：断音判读主要看 mode（是否卡在通话路由）+ 媒体音量是否被压成 0。 */
+    private String audioSnapshot() {
+        try {
+            AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return "音频服务不可用";
+            int vol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            boolean muted = android.os.Build.VERSION.SDK_INT >= 23 && am.isStreamMute(AudioManager.STREAM_MUSIC);
+            return "mode=" + audioModeName(am.getMode())
+                    + " 在响=" + am.isMusicActive()
+                    + " vol=" + vol + "/" + max + (muted ? "（静音）" : "");
+        } catch (Throwable t) {
+            return "读取失败(" + t.getClass().getSimpleName() + ")";
+        }
+    }
+
+    /**
+     * 蓝牙侧一行摘要。
+     *
+     * <p>三次异常断连后 0.5–1.7s 都紧跟一条 `BT Device connected` —— 说明断连那一刻 BT 是断的。
+     * 但 {@code AutoStartReceiver} 只记 ACL_CONNECTED，掉线时刻完全没有记录，于是「BT 抖动」
+     * 这个头号嫌疑始终无法证实/排除。这里在断连现场补一次采样，配合那边的掉线日志闭环。
+     */
+    private String btSnapshot() {
+        try {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null) return "无蓝牙适配器";
+            int state = a.getState();
+            int a2dp = -1;
+            int hfp = -1;
+            try { a2dp = a.getProfileConnectionState(BluetoothProfile.A2DP); } catch (Throwable ignored) { }
+            try { hfp = a.getProfileConnectionState(BluetoothProfile.HEADSET); } catch (Throwable ignored) { }
+            int bonded = 0;
+            int connected = -1;
+            try {
+                Set<BluetoothDevice> set = a.getBondedDevices();
+                if (set != null) bonded = set.size();
+            } catch (Throwable ignored) { }
+            try {
+                // 不用 BluetoothDevice.isConnected()（@hide，编译期就取不到）；
+                // BluetoothManager.getConnectedDevices() 是 API 18 起的公开接口，不需要 profile 代理。
+                android.bluetooth.BluetoothManager bm = (android.bluetooth.BluetoothManager)
+                        appCtx.getSystemService(Context.BLUETOOTH_SERVICE);
+                if (bm != null) {
+                    List<BluetoothDevice> list = bm.getConnectedDevices(BluetoothProfile.GATT);
+                    connected = list == null ? 0 : list.size();
+                }
+            } catch (Throwable ignored) { }
+            return "adapter=" + btStateName(state)
+                    + " A2DP=" + profileStateName(a2dp)
+                    + " HFP=" + profileStateName(hfp)
+                    + " 已配对=" + bonded + " 已连接=" + (connected < 0 ? "?" : connected);
+        } catch (Throwable t) {
+            return "读取失败(" + t.getClass().getSimpleName() + ")";
+        }
+    }
+
+    private static String btStateName(int s) {
+        switch (s) {
+            case BluetoothAdapter.STATE_OFF: return "OFF";
+            case BluetoothAdapter.STATE_TURNING_ON: return "TURNING_ON";
+            case BluetoothAdapter.STATE_ON: return "ON";
+            case BluetoothAdapter.STATE_TURNING_OFF: return "TURNING_OFF";
+            default: return "STATE_" + s;
+        }
+    }
+
+    private static String profileStateName(int s) {
+        switch (s) {
+            case BluetoothProfile.STATE_CONNECTED: return "CONNECTED";
+            case BluetoothProfile.STATE_CONNECTING: return "CONNECTING";
+            case BluetoothProfile.STATE_DISCONNECTED: return "DISCONNECTED";
+            case BluetoothProfile.STATE_DISCONNECTING: return "DISCONNECTING";
+            case -1: return "?";
+            default: return "STATE_" + s;
+        }
+    }
+
+    /** 断开原因码 → 人话。SDK 只在 11 给了明确语义，其余一律「未报告」。 */
+    private static String disconnectReasonName(int state, int param) {
+        if (param == LinkStatePolicy.DISCONNECT_BY_USER) {
+            return "DISCONNECT_BY_USER：对端用户主动断开";
+        }
+        if (param == -1) {
+            return state == ST_CAST_DISCONNECTED
+                    ? "SDK 未给原因（CAST_DISCONNECTED 的 param 恒为 -1，真因挂在随后那条 DISCONNECTED 上）"
+                    : "SDK 未给原因（异常断连：链路抖动/掉组/心跳超时都走这里）";
+        }
+        return "未登记的原因码 " + param;
+    }
+
+    /**
+     * 定位链路快照，用于给断连打「行驶 / 静止」标签，并回答「速度这个值到底可不可信」。
+     *
+     * <p>为什么需要：车上实测「**只有行驶中才容易异常断开，停车时几乎打不到**」。
+     * 这句话把嫌疑范围压到了与「运动」相关的物理因素上（射频环境变化、车机电源/振动、手机在车上的位置与遮挡），
+     * 但也可能只是「行驶时才有音乐/导航/长时长」这类混淆变量。心跳带上速度，下一次报表就能直接对齐：
+     * 断连那一刻是 0km/h 还是 60km/h。
+     *
+     * <p>为什么不再只用 {@code LocationHolder}：它只保留「最新的一个位置」，而报表里
+     * <b>没有车速字段</b>这件事本身有三种完全不同的解释 —— ①根本没权限/没开定位开关（没订阅）；
+     * ②订阅了但 GPS 一直没锁定（实测首次锁定要 287s）；③锁定了但这次回调不带速度。
+     * 原实现三种情况都返回 {@code null} 整段略去，于是「略去」无法区分原因。
+     * 现在改写 {@link com.andrerinas.openheadunit.location.GpsStatus} 的快照，三种形态用不同前缀区分：
+     * {@code 未订阅（权限=false 开关=true）} / {@code 订阅中 未锁定（已等 287s，星=0/0）} /
+     * {@code 锁定 3s前 provider=gps 星=9/12 车速=45km/h acc=±9m}。
+     *
+     * @return 单行快照；读取失败时返回 {@code "?"}，绝不返回 null（缺字段比不打印更难排查）
+     */
+    private String gpsSnapshot() {
+        try {
+            return com.andrerinas.openheadunit.location.GpsStatus.snapshot();
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    /** 心跳单行：会话健康度的最小闭环。断连时「最后一条心跳」就是现场。 */
+    private String heartbeatLine() {
+        long now = SystemClock.uptimeMillis();
+        // 数据面是否还在流动：组还在、锁还在、状态都好的情况下，SDK 仍可能因为数据面停摆而收尸。
+        // 读不到就整段略去，绝不写成 0KB/s（那会被误读成「流量归零」）。
+        String traffic = null;
+        try {
+            traffic = P2pTrafficProbe.rateLine();
+        } catch (Throwable ignored) { }
+        return "❤ 心跳 " + fmtSecs(sessionStartedAt == 0 ? 0 : now - sessionStartedAt)
+                + " | " + audioSnapshot()
+                + " | 音乐=" + (musicPlaying ? "播放" : "停")
+                + " 焦点=" + audioFocusName(musicFocus) + "(" + fmtAgo(musicFocusAt) + ")"
+                + " 补发=" + audioFocusStrikes + "/" + AudioFocusPolicy.MAX_STRIKES
+                + " | 页面=" + pageState()
+                + " videoPaused=" + videoPaused
+                + " Surface=" + surfaceState()
+                + " | P2P=" + p2pSnapshot
+                + (traffic == null ? "" : " | 流量=" + traffic)
+                + " | GPS=" + gpsSnapshot()
+                + " | " + btSnapshot();
+    }
+
+    /**
+     * 断连现场。
+     *
+     * <p>只在「一对断连回调里的第一条」调用（{@code sessionActive} 仍为 true 时），
+     * 因为 SDK 一次断开会连发 state=5 与 state=1 两条，第二条到达时现场已经被拆掉了。
+     */
+    private void logSessionEndContext(int state, int param) {
+        long now = SystemClock.uptimeMillis();
+        long duration = sessionStartedAt == 0 ? 0 : now - sessionStartedAt;
+        long sinceLast = lastDisconnectAt == 0 ? 0 : now - lastDisconnectAt;
+        disconnectCount++;
+        log("════ 会话结束现场 #" + disconnectCount + "（本进程第 " + sessionCount + " 次会话）════");
+        log("  回调：state=" + stateName(state) + " param=" + param
+                + "（" + disconnectReasonName(state, param) + "）"
+                + " | 本会话存活 " + fmtSecs(duration)
+                + " | 距上次断连 " + (sinceLast == 0 ? "本次首断" : fmtSecs(sinceLast)));
+        log("  阶段：最后非零 " + lastPhaseName() + "（" + fmtAgo(lastPhaseAt) + "）"
+                + " | 时间线 " + phaseHistoryString());
+        log("  投屏：页面=" + pageState()
+                + " videoPaused=" + videoPaused
+                + " Surface=" + surfaceState()
+                + " 首帧回调=" + frameRendered
+                + " 投屏状态=" + (castGate.isStarted() ? "started" : "stopped"));
+        log("  音频：" + audioSnapshot()
+                + " | 音乐=" + (musicPlaying ? "播放中" : "已停止/暂停")
+                + " 焦点=" + audioFocusName(musicFocus) + "(" + fmtAgo(musicFocusAt) + ")"
+                + " 补发=" + audioFocusStrikes + "/" + AudioFocusPolicy.MAX_STRIKES);
+        log("  蓝牙：" + btSnapshot());
+        log("  保活：Wi-Fi锁=" + keepAlive.isWifiHeld() + " CPU锁=" + keepAlive.isCpuHeld());
+        log("  定位（断连时）：GPS=" + gpsSnapshot());
+        try {
+            String traffic = P2pTrafficProbe.rateLine();
+            if (traffic != null) {
+                log("  数据面（最后 ≤5s 均值）：" + traffic
+                        + (traffic.contains("rx=0KB/s") ? " ← 断连前数据面已停摆" : ""));
+            }
+        } catch (Throwable ignored) { }
+        lastDisconnectAt = now;
+        probeP2p("断连现场");
+    }
+
+    /** 连接失败现场：把 phase 时间线完整摊开，这是「死在哪一步」的唯一可信来源。 */
+    private void logConnectFailureContext(int param) {
+        log("════ 连接失败现场（本进程第 " + (disconnectCount + 1) + " 次失败/断开）════");
+        log("  错误码 " + param + "（" + errorName(param) + "）"
+                + " | 最后非零 " + lastPhaseName() + "（" + fmtAgo(lastPhaseAt) + "）");
+        log("  阶段时间线 " + phaseHistoryString()
+                + "（中途出现 0 或重复 10 说明协商被中止后重来过）");
+        log("  音频：" + audioSnapshot() + " | 蓝牙：" + btSnapshot()
+                + " | 页面=" + pageState());
+        probeP2p("失败现场");
     }
 
     /** 工作模式可读名（避免只打出一个对象哈希）。 */

@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -94,6 +95,13 @@ final class FallbackBleAdvertiser {
      */
     private byte serialNum = (byte) new Random().nextInt(0xFF);
 
+    /** 静态明细（ABI/BLE 能力）是否已记录过；只在首次、序列号变化、5 分钟例报时重打。 */
+    private boolean staticInfoLogged = false;
+    private long lastDetailLogAtMs = 0L;
+
+    /** 明细日志的最小间隔（无变化时）。 */
+    private static final long DETAIL_LOG_THROTTLE_MS = 300_000L;
+
     FallbackBleAdvertiser(Context ctx, Host host) {
         this.ctx = ctx.getApplicationContext();
         this.host = host;
@@ -107,9 +115,12 @@ final class FallbackBleAdvertiser {
      * 启动兜底广播。
      *
      * @param carId 6 字节车机 ID（与 UCarConfig.setCarBrMac 用的是同一份）。
+     * @param sessionActive 当前是否已有投屏会话。空转期（false）SDK 每 30 秒重播一次、
+     *   序列号与配对码每次都变，明细若跟着变就等于没降噪 —— 空转期只做 5 分钟例报；
+     *   会话期内每次启动都是关键事件，照常打明细。
      * @return true 表示启动调用已提交（真正是否发出见 AdvertiseCallback 的日志）。
      */
-    boolean start(byte[] carId) {
+    boolean start(byte[] carId, boolean sessionActive) {
         stop();
         // 每次启动重置自救标志：本轮的失败要用本轮的条件重试。
         droppedScanResponse = false;
@@ -126,27 +137,34 @@ final class FallbackBleAdvertiser {
             return false;
         }
 
-        log("车机信息：ABI=" + Arrays.toString(Build.SUPPORTED_ABIS)
-                + " / Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
-        log("BLE 能力：multipleAdv=" + adapter.isMultipleAdvertisementSupported()
-                + " extendedAdv=" + adapter.isLeExtendedAdvertisingSupported()
-                + " offloadedFilter=" + adapter.isOffloadedFilteringSupported());
-
-        advertiser = adapter.getBluetoothLeAdvertiser();
-        if (advertiser == null) {
-            log("✗ 兜底广播不可用：getBluetoothLeAdvertiser() == null"
-                    + "（该车机蓝牙不支持 BLE 外设广播，BLE 发现这条路走不通）");
-            return false;
-        }
-
         CarCert cert = readCert();
         Integer sdkSerial = readSdkSerial();
+        byte newSerial = serialNum;
         if (sdkSerial != null) {
-            serialNum = (byte) sdkSerial.intValue();
-            log("序列号镜像 SDK：serial=" + (serialNum & 0xFF) + "（与 SDK 广播保持同一配对会话号）");
+            newSerial = (byte) sdkSerial.intValue();
+        }
+        // 明细只在三种情形打：进程首次、会话期内（重连是关键事件）、空转期满 5 分钟。
+        // serial 每次都变（SDK 重播就换号），拿它当触发条件等于没降噪。
+        boolean detail = !staticInfoLogged || sessionActive ||
+                SystemClock.uptimeMillis() - lastDetailLogAtMs > DETAIL_LOG_THROTTLE_MS;
+        if (detail) {
+            lastDetailLogAtMs = SystemClock.uptimeMillis();
+            staticInfoLogged = true;
+            log("车机信息：ABI=" + Arrays.toString(Build.SUPPORTED_ABIS)
+                    + " / Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+            log("BLE 能力：multipleAdv=" + adapter.isMultipleAdvertisementSupported()
+                    + " extendedAdv=" + adapter.isLeExtendedAdvertisingSupported()
+                    + " offloadedFilter=" + adapter.isOffloadedFilteringSupported());
+            if (sdkSerial != null) {
+                serialNum = newSerial;
+                log("序列号镜像 SDK：serial=" + (serialNum & 0xFF) + "（与 SDK 广播保持同一配对会话号）");
+            } else {
+                log("! 读不到 SDK 序列号，沿用本地值 serial=" + (serialNum & 0xFF)
+                        + "（两条广播序列号不一致时手机会当成两个会话）");
+            }
         } else {
-            log("! 读不到 SDK 序列号，沿用本地值 serial=" + (serialNum & 0xFF)
-                    + "（两条广播序列号不一致时手机会当成两个会话）");
+            if (sdkSerial != null) serialNum = newSerial;
+            log("兜底广播重启（serial=" + (serialNum & 0xFF) + "；空转重播，明细略）");
         }
 
         // 车机名必须与 SDK 广播出去的那一个一致，否则手机端会把同一台车当成两个设备。

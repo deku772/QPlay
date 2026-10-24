@@ -19,6 +19,10 @@ import android.os.SystemClock
 import android.os.UserManager
 import android.os.Build
 
+/** MATCH 日志节流：同一手机反复 ACL 重连时，5 分钟内只记第一次（行驶中 BT ACL 每 10–40 秒连断一次）。 */
+private const val MATCH_LOG_THROTTLE_MS = 300_000L
+private var lastMatchLogAtMs = 0L
+
 class AutoStartReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -46,10 +50,17 @@ class AutoStartReceiver : BroadcastReceiver() {
                 intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
             }
 
-            AppLog.i("BT Device connected: ${device?.name} (${device?.address})")
+            // 降噪：BT ACL 在行驶中会以 10–40 秒为周期连断（实测一晚 19 连/20 断），
+            // 下面两行 + AapService 的两行原本每次 ACL_CONNECTED 都打，4 行 × 19 次
+            // 就把自有点额度吃掉一半。设备名/配对态这些细节 BtLinkMonitor 已经记得更全，
+            // 这里降到 d 级（诊断报表只收 INFO 以上），MATCH 行加 5 分钟节流。
+            AppLog.d("BT Device connected: ${device?.name} (${device?.address})")
 
             if (device != null && targetMacs.contains(device.address)) {
-                AppLog.i("MATCH! Starting AapService via Bluetooth Auto-start...")
+                if (SystemClock.elapsedRealtime() - lastMatchLogAtMs > MATCH_LOG_THROTTLE_MS) {
+                    lastMatchLogAtMs = SystemClock.elapsedRealtime()
+                    AppLog.i("MATCH! Starting AapService via Bluetooth Auto-start...")
+                }
 
                 // Start the service to make the app alive. Explicit action so onStartCommand
                 // re-arms wireless mode even if the service process was already running from

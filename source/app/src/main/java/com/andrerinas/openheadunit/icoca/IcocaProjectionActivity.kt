@@ -65,6 +65,10 @@ class IcocaProjectionActivity : AppCompatActivity() {
      */
     private var bindGeneration = 0
 
+    /** 上次记录过的 surfaceChanged 尺寸（同尺寸重复回调不再落日志，见 surfaceChanged）。 */
+    private var lastLoggedSurfaceW = -1
+    private var lastLoggedSurfaceH = -1
+
     /** 占位图当前是否显示中（避免重复淡出 / 重复探测）。 */
     private var placeholderShown = false
 
@@ -191,7 +195,13 @@ class IcocaProjectionActivity : AppCompatActivity() {
                 }
 
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                    AppLog.i("ICCOA projection: surfaceChanged ${width}x$height")
+                    // 降噪：个别 ROM 会在会话期间反复回调同尺寸的 surfaceChanged（实测 10 分钟 71 次），
+                    // 逐次记录会把额度耗在重复行上。同尺寸只记第一次，尺寸变化照常记。
+                    if (width != lastLoggedSurfaceW || height != lastLoggedSurfaceH) {
+                        lastLoggedSurfaceW = width
+                        lastLoggedSurfaceH = height
+                        AppLog.i("ICCOA projection: surfaceChanged ${width}x$height")
+                    }
                     if (bridge.shouldDeferSurfaceBind(width, height)) {
                         // 旋转过渡态：两次回调（先竖后横）若都绑，就是短时间内换两次输出面，
                         // 每换一次都要等一个关键帧。判据见 SurfaceBindPolicy。
