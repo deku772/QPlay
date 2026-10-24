@@ -25,6 +25,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   <li><b>路径二补偿</b>：手机协商开始后按 1s/2.5s/5s 三次尝试 —— 若 SDK 的 reuse 没命中
  *       （手填名 ≠ 手机请求名）且 `mIsApCreated=false`，直接跑注入的 notifier 把凭据推给手机。
  *       会话建立后不再补偿（能建链说明凭据已到）；</li>
+ *   <li><b>接入看门狗补偿（T2）</b>：手机在会话开始前就连上了热点（上车自动回连）时，SDK 的
+ *       20s 接入看门狗因「无人监听客户端列表」永不撤除，到点误杀会话（10008）。协商开始后：
+ *       <b>(a)</b> 注册 `SoftApClientWatcher` 拿权威客户端列表（SDK 在 reuse 分支连回调都不
+ *       注册，反编译 :736–743 提前 return，只能自己来）；<b>(b)</b> 兜底轮询 1.5s 起步、2s
+ *       步进至 27.5s，用邻居表 + ICMP 实测可达判定存量客户端。任一通道确认有客户端即
+ *       [patchAcceptLocked] 镜像 SDK 客户端接入分支 —— 撤看门狗 + 补
+ *       `notifyOnConnected` + 置位 `mIsApConnected`（反编译 :608–614）。武装条件只看
+ *       transport=ap（本 bug 与 ApReuse flag 无关，选热点模式就会踩）；</li>
  *   <li><b>诊断埋点</b>（G5）：结构化日志，凭据只出 SSID 尾 4 位 + 密码长度，永不落全值。</li>
  * </ol>
  *
@@ -52,11 +60,38 @@ class ApReuseMaintenance(
     /** 补偿代次（仅 executor 线程读写）。 */
     private var generation = 0L
 
+    /** 存量客户端探测器（arpReader/pinger 默认实现，单测不直接用到本类）。 */
+    private val clientProbe = HotspotClientProbe { msg -> log.accept("[ApReuse] 探测：$msg") }
+
+    /**
+     * 热点客户端列表监听（T2-A 权威通道）。
+     *
+     * SDK 走「reuse existing softAp」时不注册回调（反编译 :736-743 提前 return），
+     * 我们自己注册一份；收到客户端即驱动补偿。注册失败自动退化到
+     * [clientProbe] 的邻居表 + ICMP 兜底。
+     */
+    private val clientWatcher = SoftApClientWatcher(context, { msg -> log.accept(msg) }) { count, _ ->
+        executor.execute {
+            if (!acceptGuardActive) return@execute
+            if (count > 0) patchAcceptLocked(generation, "SoftAp 回调 clients=$count")
+        }
+    }
+
+    /** 协商进行中（phase≥10）才有补偿意义 —— 回调在会话外触发时直接忽略。 */
+    @Volatile private var acceptGuardActive = false
+
+    /** 接入看门狗补偿已收尾的代次（-1 = 本协商轮尚未收尾）。 */
+    @Volatile private var acceptGuardSettledGen = -1L
+
+    /** 接入看门狗补偿已做过首探日志的代次（防每个轮询周期刷屏）。 */
+    @Volatile private var acceptGuardProbedGen = -1L
+
     // ---- G5 埋点计数（诊断报表可见） ----
     @Volatile var primeCount = 0L; private set
     @Volatile var injectSuccessCount = 0L; private set
     @Volatile var injectFailCount = 0L; private set
     @Volatile var compensateCount = 0L; private set
+    @Volatile var acceptPatchCount = 0L; private set
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
@@ -97,18 +132,34 @@ class ApReuseMaintenance(
         prime("app 启动/重启 建链前注入")
     }
 
-    /** 手机开始协商（onConnectingProgress ≥ 10）：安排路径二补偿序列。 */
+    /** 手机开始协商（onConnectingProgress ≥ 10）：安排路径二补偿序列 + 接入看门狗补偿轮询。 */
     fun onNegotiationStart() {
         executor.execute {
             generation++
             val gen = generation
+            acceptGuardSettledGen = -1L
+            acceptGuardProbedGen = -1L
+            acceptGuardActive = true
+            // T2-A：注册热点客户端回调（幂等）。ARM 失败不影响下面的兜底轮询。
+            if (ApReusePrefs.transport(context) == "ap") runCatching { clientWatcher.register() }
             for (delay in COMPENSATION_DELAYS_MS) {
                 main.postDelayed({
                     executor.execute { compensateLocked(gen) }
                 }, delay)
             }
+            // 接入看门狗补偿（T2）：createSoftAp 已装 20s 看门狗（setAcceptTimeout(true)，
+            // 反编译 :735），存量客户端不会触发 SDK 的撤除回调 —— 覆盖 0~27.5s 全窗口轮询。
+            var d = ACCEPT_GUARD_FIRST_DELAY_MS
+            while (d <= ACCEPT_GUARD_LAST_DELAY_MS) {
+                val delay = d
+                main.postDelayed({
+                    executor.execute { acceptGuardPollLocked(gen) }
+                }, delay)
+                d += ACCEPT_GUARD_STEP_MS
+            }
             log.accept("[ApReuse] 协商开始 → 安排 ${COMPENSATION_DELAYS_MS.size} 次补偿窗口 " +
-                    "(延迟 ${COMPENSATION_DELAYS_MS.joinToString("/")}ms, 代次=$gen)")
+                    "(延迟 ${COMPENSATION_DELAYS_MS.joinToString("/")}ms, 代次=$gen) + " +
+                    "接入看门狗补偿轮询 (${ACCEPT_GUARD_FIRST_DELAY_MS}~${ACCEPT_GUARD_LAST_DELAY_MS}ms)")
         }
     }
 
@@ -150,10 +201,12 @@ class ApReuseMaintenance(
         return ch
     }
 
-    /** 会话建立：只复查不补偿（能建链说明凭据已到或走了别的通道）。 */
+    /** 会话建立：只复查不补偿（能建链说明凭据已到或走了别的通道），并撤掉 SoftAp 客户端回调。 */
     fun onSessionUp() {
         executor.execute {
             generation++
+            acceptGuardActive = false
+            runCatching { clientWatcher.unregister() }
             val service = resolveServiceLocked() ?: return@execute
             val created = readApCreated(service)
             if (!ApReuseGuard.compensateOnSessionUp(created)) {
@@ -165,10 +218,12 @@ class ApReuseMaintenance(
         }
     }
 
-    /** 连接失败 / 断连：作废补偿序列（下一轮协商重新安排）。 */
+    /** 连接失败 / 断连：作废补偿序列（下一轮协商重新安排），并撤掉 SoftAp 客户端回调。 */
     fun onSessionDown(reason: String) {
         executor.execute {
             generation++
+            acceptGuardActive = false
+            runCatching { clientWatcher.unregister() }
             log.accept("[ApReuse] 会话结束（$reason）→ 补偿代次作废（=$generation）")
         }
     }
@@ -212,6 +267,10 @@ class ApReuseMaintenance(
             is ApInjectResult.Degraded -> injectFailCount++
         }
         log.accept("[ApReuse] 注入结果：$result")
+        // 注：这里**不要**清空 SDK 的 mSsid 去「强制重建热点」—— 实测（2026-10-25 00:31）
+        // 那样会让 SDK 走 startTethering → recreateSoftAp → 先 stopTethering（把用户
+        // 热点真的关掉）→ 而第三方 App 无权重新建热点，结果是 `softAp is created failed`
+        // + 10003，比原来的 reuse（10008）更糟：热点都没了。
     }
 
     private fun compensateLocked(gen: Long) {
@@ -267,6 +326,94 @@ class ApReuseMaintenance(
                 "ssid=${ssid?.let { mask(it) }} pwdLen=${password?.length ?: 0}")
     }
 
+    /**
+     * 接入看门狗补偿轮询（T2，executor 线程）。三分支：
+     * 1. SDK 已判定接入（`mIsApConnected=true`，正常回调路径赢了）→ 本轮作罢；
+     * 2. 现场探测到存活存量客户端（ARP 完整表项 + ping 通）→ 镜像 SDK 客户端接入分支
+     *    （反编译 :608–614）：`setAcceptTimeout(false)` 撤看门狗 + `notifyOnConnected()`
+     *    + 置位 `mIsApConnected`（方法自带防重复与 `mIsApClosedByUCar=false` 语义）；
+     * 3. 两者皆无 → 静默返回（到点看门狗自然触发，行为与现状完全一致，零回归）。
+     *
+     * 武装条件只看 transport=ap：本 bug 与 ApReuse flag 无关，选了热点模式、手机先连
+     * （上车自动回连的常态）就必然踩；代次校验防跨会话污染（断连/热点关闭即作废）。
+     */
+    private fun acceptGuardPollLocked(gen: Long) {
+        if (gen != generation || gen == acceptGuardSettledGen) return
+        if (ApReusePrefs.transport(context) != "ap") return
+        val svc = resolveServiceLocked() ?: return
+        val fConn = runCatching {
+            svc.javaClass.getDeclaredField(ApReuseRefs.F_IS_AP_CONNECTED).apply { isAccessible = true }
+        }.getOrNull() ?: return
+        val connected = runCatching { fConn.getBoolean(svc) }.getOrDefault(false)
+        if (connected) {
+            acceptGuardSettledGen = gen
+            log.accept("[ApReuse] 接入看门狗补偿：SDK 已判定客户端接入 → 无需补偿 (代次=$gen)")
+            return
+        }
+        // 本机 tether 地址优先取 SDK 自己填的 mIpAddress（tether 广播路径，实测可靠）；
+        // resolveTetherAddress 依赖 getHardwareAddress，MIUI 上常为 null（「地址待补」的根源）。
+        val tetherIp = runCatching {
+            svc.javaClass.getDeclaredField(ApReuseRefs.F_IP).apply { isAccessible = true }
+                .get(svc) as? String
+        }.getOrNull() ?: ApServiceInjector.resolveTetherAddress()?.first
+        val subnetBase = tetherIp?.substringBeforeLast('.')
+        val firstProbe = acceptGuardProbedGen != gen
+        if (firstProbe) {
+            acceptGuardProbedGen = gen
+            log.accept("[ApReuse] 看门狗补偿首探 (代次=$gen)：tetherIp=$tetherIp 网段=$subnetBase")
+        }
+        val live = clientProbe.hasLiveClient(tetherIp, ApServiceInjector.tetherIfaces, subnetBase)
+        if (!live) {
+            if (firstProbe) {
+                log.accept("[ApReuse] 看门狗补偿首探未发现存量客户端（三轮询继续，静默等待）(代次=$gen)")
+            }
+            return
+        }
+        patchAcceptLocked(gen, "邻居表/ICMP 实测可达（本机 tether=$tetherIp）")
+    }
+
+    /**
+     * 执行补偿（executor 线程）：镜像 SDK 客户端接入分支（反编译 :608–614）——
+     * `setAcceptTimeout(false)` 撤看门狗 → 复查 `mIsApConnected` 防重复 → `notifyOnConnected()`
+     * → 置位。成功与否都收尾本轮（避免同一会话反复补）。
+     *
+     * @param reason 触发来源，进日志便于现场还原是哪条通道立了功。
+     */
+    private fun patchAcceptLocked(gen: Long, reason: String) {
+        if (gen != generation || gen == acceptGuardSettledGen) return
+        val svc = runCatching { resolveServiceLocked() }.getOrNull() ?: return
+        val fConn = runCatching {
+            svc.javaClass.getDeclaredField(ApReuseRefs.F_IS_AP_CONNECTED).apply { isAccessible = true }
+        }.getOrNull() ?: return
+        if (runCatching { fConn.getBoolean(svc) }.getOrDefault(false)) {
+            acceptGuardSettledGen = gen
+            log.accept("[ApReuse] 接入看门狗补偿：SDK 已判定客户端接入 → 无需补偿 (代次=$gen)")
+            return
+        }
+        val patched = runCatching {
+            svc.javaClass
+                .getDeclaredMethod(ApReuseRefs.M_SET_ACCEPT_TIMEOUT, Boolean::class.javaPrimitiveType)
+                .apply { isAccessible = true }
+                .invoke(svc, false)
+            if (!fConn.getBoolean(svc)) {
+                svc.javaClass
+                    .getDeclaredMethod(ApReuseRefs.M_NOTIFY_ON_CONNECTED)
+                    .apply { isAccessible = true }
+                    .invoke(svc)
+                fConn.setBoolean(svc, true)
+            }
+            true
+        }.getOrDefault(false)
+        acceptGuardSettledGen = gen
+        if (patched) {
+            acceptPatchCount++
+            log.accept("[ApReuse] ★ 接入看门狗补偿：$reason → " +
+                    "已撤看门狗并补 notifyOnConnected (第 $acceptPatchCount 次, 代次=$gen)")
+        } else {
+            log.accept("! [ApReuse] 接入看门狗补偿执行失败（反射链断裂，行为退回原状）(代次=$gen)")
+        }
+    }
+
     /** 懒建 backend/injector 并解析出 WifiApService 外层实例；任何一步失败返回 null。 */
     @Synchronized
     private fun resolveServiceLocked(): Any? {
@@ -289,5 +436,12 @@ class ApReuseMaintenance(
     private companion object {
         const val REINJECT_DEBOUNCE_MS = 800L
         val COMPENSATION_DELAYS_MS = listOf(1000L, 2500L, 5000L)
+
+        // 接入看门狗补偿轮询窗口：SDK 看门狗 20s 到点（:539 postDelayed 20000），
+        // 首轮 1.5s（协商开始后 createSoftAp 紧随，差个几 ms 不影响覆盖），2s 步进到 27.5s，
+        // 即看门狗触发前后各有余量。
+        const val ACCEPT_GUARD_FIRST_DELAY_MS = 1500L
+        const val ACCEPT_GUARD_STEP_MS = 2000L
+        const val ACCEPT_GUARD_LAST_DELAY_MS = 27500L
     }
 }

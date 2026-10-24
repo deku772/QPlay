@@ -988,6 +988,10 @@
     <string name="setup_usb_instructions">請使用 USB 傳輸線與車機的 USB 資料埠。解鎖手機，並在 DiAuto 主畫面點選「以 USB 連接」。不需要設定熱點。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">替代設定 · 需要開啟車機的 Wi-Fi 開關。2.4 GHz 連線可能出現卡頓。</string>
+    <string name="setup_restart_needed_title">需要重新啟動應用</string>
+    <string name="setup_restart_needed_msg">連線方式已修改，需重新啟動應用才能生效。是否立即重新啟動？</string>
+    <string name="setup_restart_needed_now">立即重新啟動</string>
+    <string name="setup_restart_needed_later">稍後</string>
     <string name="setup_wifi_direct_instructions">請開啟車機的 Wi-Fi 開關。在被要求時允許「位置」/「附近的裝置」，並在 Android 詢問時啟用「位置」。若播放出現卡頓，請嘗試使用 5 GHz 的車機內建熱點。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
 
     <string name="auto_start_no_paired_devices">找不到已配對的藍牙裝置</string>

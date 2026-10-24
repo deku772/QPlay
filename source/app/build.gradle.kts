@@ -40,19 +40,11 @@ val bydHudAllowedPackages = setOf(
 
 android {
     compileSdk = 36
-    ndkVersion = "29.0.14206865"
     namespace = "com.andrerinas.openheadunit"
 
     buildFeatures {
         buildConfig = true
         aidl = true // needed for shizuku
-    }
-
-    externalNativeBuild {
-        cmake {
-            path("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
     }
 
     val copyRootAssets = tasks.register<Copy>("copyRootAssets") {
@@ -108,8 +100,8 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.1.11.8"
+        versionCode = 31
+        versionName = "0.1.12"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -118,7 +110,6 @@ android {
         // Store available locales in BuildConfig for runtime access
         // This is scanned at build time from values-XX directories
         buildConfigField("String", "AVAILABLE_LOCALES", "\"${availableLocales.joinToString(",")}\"")
-
         // MiAuto replaces the phone protocol with ICCOA CarLink (Xiaomi CarWith), so the Android
         // Auto half of the codebase is dead weight at runtime. This flag lets the shared code —
         // chiefly AapService, which MiAuto keeps only as the foreground keep-alive — skip the
@@ -133,12 +124,6 @@ android {
             "BYD_HUD_ALLOWED_PACKAGES",
             "\"${bydHudAllowedPackages.distinct().joinToString(",")}\"",
         )
-
-        externalNativeBuild {
-            cmake {
-                cppFlags("")
-            }
-        }
     }
 
     flavorDimensions.add("distribution")
@@ -329,19 +314,13 @@ dependencies {
     //   2.4.3 与已验证的旧 poc 工程一致，且本机 Gradle 缓存已有（可离线构建）。
     implementation("androidx.room:room-runtime:2.4.3")
 
-    // Conscrypt (Flavor specific: 2.6.1 for Playstore 16KB alignment; 2.5.3 for Github minSdk 16)
-    "playstoreImplementation"("org.conscrypt:conscrypt-android:2.6.1")
-    "githubImplementation"("org.conscrypt:conscrypt-android:2.5.3")
-
     implementation("com.google.protobuf:protobuf-java:3.25.1")
     implementation("androidx.activity:activity-ktx:1.8.2")
     implementation("androidx.fragment:fragment-ktx:1.6.2")
-    implementation("androidx.media:media:1.6.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("com.google.android.material:material:1.10.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.startup:startup-runtime:1.1.1")
-    implementation("com.google.android.gms:play-services-nearby:19.3.0")
     // ViewModel and LiveData
     implementation("androidx.lifecycle:lifecycle-extensions:2.2.0")
     kapt("androidx.lifecycle:lifecycle-compiler:2.6.2")
@@ -363,9 +342,6 @@ dependencies {
     // Navigation Component
     implementation("androidx.navigation:navigation-fragment-ktx:2.3.5")
     implementation("androidx.navigation:navigation-ui-ktx:2.3.5")
-
-    // DexMaker for runtime subclassing (Hotspot Fix)
-    implementation("com.linkedin.dexmaker:dexmaker:2.28.3")
 
     // Glide for image/GIF loading (custom loading screen)
     implementation("com.github.bumptech.glide:glide:4.16.0")

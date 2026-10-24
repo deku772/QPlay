@@ -36,7 +36,10 @@ object ApReusePrefs {
             .apply()
     }
 
-    /** 建链方式（p2p / ap / both），与 `IccoaManager.transportMode()` 同键同文件。 */
+    /**
+     * 建链方式，与 `IccoaManager.transportMode()` 同键同文件。
+     * 取值 p2p / ap（AP 与 P2P 互斥；历史值 both 由 transportMode() 收敛成二者之一，新代码不要写入）。
+     */
     @JvmStatic fun transport(context: Context): String =
         prefs(context).getString("transport", "p2p") ?: "p2p"
 

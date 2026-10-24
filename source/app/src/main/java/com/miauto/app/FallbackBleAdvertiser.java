@@ -137,6 +137,17 @@ final class FallbackBleAdvertiser {
             return false;
         }
 
+        // 必须每次显式获取：stop() 会把字段置 null，而本类里没有任何其他赋值点 ——
+        // 漏掉这一步时 startAdvertising() 永远落在 null 上（NPE，日志里表现为
+        // 「兜底广播异常（可能缺 BLUETOOTH_ADVERTISE 权限）」）。注意 advertiser 为 null
+        // 还有另一种原因：API 31+ 未授予 BLUETOOTH_ADVERTISE 运行时权限时本方法就返回 null。
+        BluetoothLeAdvertiser le = adapter.getBluetoothLeAdvertiser();
+        if (le == null) {
+            log("✗ 兜底广播跳过：BluetoothLeAdvertiser 不可用（未授予 BLUETOOTH_ADVERTISE 或芯片不支持 BLE 广播）");
+            return false;
+        }
+        advertiser = le;
+
         CarCert cert = readCert();
         Integer sdkSerial = readSdkSerial();
         byte newSerial = serialNum;

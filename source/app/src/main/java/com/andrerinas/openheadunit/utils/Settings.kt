@@ -12,7 +12,6 @@ import com.andrerinas.openheadunit.aap.VideoFaultInjector
 import com.andrerinas.openheadunit.decoder.DeviceMemoryProfile
 import com.andrerinas.openheadunit.aap.PlaybackFocusPolicy
 import com.andrerinas.openheadunit.aap.protocol.proto.Control
-import com.andrerinas.openheadunit.app.UsbAttachedActivity
 import com.andrerinas.openheadunit.connection.UsbDeviceCompat
 
 /**
@@ -1387,16 +1386,8 @@ class Settings(private val context: Context) {
 
 
         fun setUsbAttachedActivityEnabled(context: Context, enabled: Boolean) {
-            val component = ComponentName(context, UsbAttachedActivity::class.java)
-            val newState = if (enabled)
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            if (context.packageManager.getComponentEnabledSetting(component) != newState) {
-                context.packageManager.setComponentEnabledSetting(
-                    component, newState, PackageManager.DONT_KILL_APP
-                )
-            }
+            // UsbAttachedActivity（AA USB 自启）已随 AA 栈移除；保留空实现以兼容
+            // AutoStartFragment / MainActivity / SettingsBackupManager 的既有调用。
         }
 
         /**

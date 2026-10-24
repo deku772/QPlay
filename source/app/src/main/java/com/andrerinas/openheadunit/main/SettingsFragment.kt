@@ -47,7 +47,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
-import com.andrerinas.openheadunit.connection.NativeAaHandshakeManager
 import com.andrerinas.openheadunit.utils.BluetoothHelper
 import com.miauto.app.update.UpdateChecker
 import com.miauto.app.update.UpdatePromptController
@@ -97,7 +96,6 @@ class SettingsFragment : Fragment() {
     private var pendingFullscreenMode: Settings.FullscreenMode? = null
     private var pendingViewMode: Settings.ViewMode? = null
     private var pendingForceSoftware: Boolean? = null
-    private var pendingSoftwareVideoDecoder: Settings.SoftwareVideoDecoder? = null
     private var pendingVideoCodec: String? = null
     private var pendingFpsLimit: Int? = null
     private var pendingBluetoothAddress: String? = null
@@ -112,7 +110,6 @@ class SettingsFragment : Fragment() {
     private var pendingEnableRotary: Boolean? = null
     private var pendingMediaKeyRouting: MediaKeyRoutingPolicy.Mode? = null
     private var pendingAudioLatencyMultiplier: Int? = null
-    private var pendingUseLibusb: Boolean? = null
     private var pendingAudioQueueCapacity: Int? = null
     private var pendingShowFpsCounter: Boolean? = null
     private var pendingShowToastMessages: Boolean? = null
@@ -125,13 +122,6 @@ class SettingsFragment : Fragment() {
     private var pendingAutoEnableHotspot: Boolean? = null
     private var pendingWaitForWifi: Boolean? = null
     private var pendingWaitForWifiTimeout: Int? = null
-    private var pendingBluetoothManagerServiceName: String? = null
-    private var pendingManualSecondaryBluetoothServiceName: String? = null
-    private var pendingNativeWifiVersionExchange: Boolean? = null
-    private var pendingNativeApTransport: Int? = null
-    private var pendingHotspotSsid: String? = null
-    private var pendingHotspotPassword: String? = null
-    private var pendingHotspotInterface: String? = null
 
     // Flag to determine if the projection should stretch to fill the screen
     private var pendingStretchToFill: Boolean? = null
@@ -160,13 +150,6 @@ class SettingsFragment : Fragment() {
     private val RESET_ITEM_ID = 1002
     private var pendingStorageAction: (() -> Unit)? = null
 
-    private val bluetoothPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-        if (isGranted) {
-            handleNativeAaSelection()
-        } else {
-            Toast.makeText(requireContext(), R.string.bt_permission_denied, Toast.LENGTH_LONG).show()
-        }
-    }
 
     private val storagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         val action = pendingStorageAction
@@ -225,7 +208,6 @@ class SettingsFragment : Fragment() {
         pendingFullscreenMode = settings.fullscreenMode
         pendingViewMode = settings.viewMode
         pendingForceSoftware = settings.forceSoftwareDecoding
-        pendingSoftwareVideoDecoder = settings.softwareVideoDecoder
         pendingVideoCodec = settings.videoCodec
         pendingFpsLimit = settings.fpsLimit
         pendingBluetoothAddress = settings.bluetoothAddress
@@ -255,19 +237,11 @@ class SettingsFragment : Fragment() {
         pendingKillOnDisconnect = settings.killOnDisconnect
         pendingAutoEnableHotspot = settings.autoEnableHotspot
         pendingFakeSpeed = settings.fakeSpeed
-        pendingUseLibusb = settings.useLibusb
 
         pendingWifiConnectionMode = settings.wifiConnectionMode
         pendingHelperConnectionStrategy = settings.helperConnectionStrategy
         pendingWaitForWifi = settings.waitForWifiBeforeWifiDirect
         pendingWaitForWifiTimeout = settings.waitForWifiTimeout
-        pendingBluetoothManagerServiceName = settings.bluetoothManagerServiceName
-        pendingManualSecondaryBluetoothServiceName = settings.manualSecondaryBluetoothServiceName
-        pendingNativeWifiVersionExchange = settings.nativeWifiVersionExchange
-        pendingNativeApTransport = settings.nativeApTransport
-        pendingHotspotSsid = settings.hotspotSsid
-        pendingHotspotPassword = settings.hotspotPassword
-        pendingHotspotInterface = settings.hotspotInterface
 
         pendingInsetLeft = settings.insetLeft
         pendingInsetTop = settings.insetTop
@@ -341,7 +315,6 @@ class SettingsFragment : Fragment() {
         pendingFullscreenMode = settings.fullscreenMode
         pendingViewMode = settings.viewMode
         pendingForceSoftware = settings.forceSoftwareDecoding
-        pendingSoftwareVideoDecoder = settings.softwareVideoDecoder
         pendingVideoCodec = settings.videoCodec
         pendingFpsLimit = settings.fpsLimit
         pendingBluetoothAddress = settings.bluetoothAddress
@@ -367,18 +340,10 @@ class SettingsFragment : Fragment() {
         pendingKillOnDisconnect = settings.killOnDisconnect
         pendingAutoEnableHotspot = settings.autoEnableHotspot
         pendingFakeSpeed = settings.fakeSpeed
-        pendingUseLibusb = settings.useLibusb
         pendingWifiConnectionMode = settings.wifiConnectionMode
         pendingHelperConnectionStrategy = settings.helperConnectionStrategy
         pendingWaitForWifi = settings.waitForWifiBeforeWifiDirect
         pendingWaitForWifiTimeout = settings.waitForWifiTimeout
-        pendingBluetoothManagerServiceName = settings.bluetoothManagerServiceName
-        pendingManualSecondaryBluetoothServiceName = settings.manualSecondaryBluetoothServiceName
-        pendingNativeWifiVersionExchange = settings.nativeWifiVersionExchange
-        pendingNativeApTransport = settings.nativeApTransport
-        pendingHotspotSsid = settings.hotspotSsid
-        pendingHotspotPassword = settings.hotspotPassword
-        pendingHotspotInterface = settings.hotspotInterface
         pendingInsetLeft = settings.insetLeft
         pendingInsetTop = settings.insetTop
         pendingInsetRight = settings.insetRight
@@ -477,7 +442,6 @@ class SettingsFragment : Fragment() {
         val oldViewMode = settings.viewMode
         pendingViewMode?.let { settings.viewMode = it }
         pendingForceSoftware?.let { settings.forceSoftwareDecoding = it }
-        pendingSoftwareVideoDecoder?.let { settings.softwareVideoDecoder = it }
         pendingVideoCodec?.let { settings.videoCodec = it }
         pendingFpsLimit?.let { settings.fpsLimit = it }
         pendingBluetoothAddress?.let { settings.bluetoothAddress = it }
@@ -515,7 +479,6 @@ class SettingsFragment : Fragment() {
         pendingKillOnDisconnect?.let { settings.killOnDisconnect = it }
         pendingAutoEnableHotspot?.let { settings.autoEnableHotspot = it }
         pendingFakeSpeed?.let { settings.fakeSpeed = it }
-        pendingUseLibusb?.let { settings.useLibusb = it }
 
         val oldWifiMode = settings.wifiConnectionMode
         val oldHelperStrategy = settings.helperConnectionStrategy
@@ -524,13 +487,6 @@ class SettingsFragment : Fragment() {
         pendingHelperConnectionStrategy?.let { settings.helperConnectionStrategy = it }
         pendingWaitForWifi?.let { settings.waitForWifiBeforeWifiDirect = it }
         pendingWaitForWifiTimeout?.let { settings.waitForWifiTimeout = it }
-        pendingBluetoothManagerServiceName?.let { settings.bluetoothManagerServiceName = it }
-        pendingManualSecondaryBluetoothServiceName?.let { settings.manualSecondaryBluetoothServiceName = it }
-        pendingNativeWifiVersionExchange?.let { settings.nativeWifiVersionExchange = it }
-        pendingNativeApTransport?.let { settings.nativeApTransport = it }
-        pendingHotspotSsid?.let { settings.hotspotSsid = it }
-        pendingHotspotPassword?.let { settings.hotspotPassword = it }
-        pendingHotspotInterface?.let { settings.hotspotInterface = it }
 
         pendingInsetLeft?.let { settings.insetLeft = it }
         pendingInsetTop?.let { settings.insetTop = it }
@@ -601,7 +557,6 @@ class SettingsFragment : Fragment() {
                         pendingFullscreenMode != settings.fullscreenMode ||
                         pendingViewMode != settings.viewMode ||
                         pendingForceSoftware != settings.forceSoftwareDecoding ||
-                        pendingSoftwareVideoDecoder != settings.softwareVideoDecoder ||
                         pendingVideoCodec != settings.videoCodec ||
                         pendingFpsLimit != settings.fpsLimit ||
                         pendingBluetoothAddress != settings.bluetoothAddress ||
@@ -638,15 +593,7 @@ class SettingsFragment : Fragment() {
                         pendingWifiConnectionMode != settings.wifiConnectionMode ||
                         pendingHelperConnectionStrategy != settings.helperConnectionStrategy ||
                         pendingWaitForWifi != settings.waitForWifiBeforeWifiDirect ||
-                        pendingWaitForWifiTimeout != settings.waitForWifiTimeout ||
-                        pendingBluetoothManagerServiceName != settings.bluetoothManagerServiceName ||
-                        pendingManualSecondaryBluetoothServiceName != settings.manualSecondaryBluetoothServiceName ||
-                        pendingNativeWifiVersionExchange != settings.nativeWifiVersionExchange ||
-                        pendingNativeApTransport != settings.nativeApTransport ||
-                        pendingHotspotSsid != settings.hotspotSsid ||
-                        pendingHotspotPassword != settings.hotspotPassword ||
-                        pendingHotspotInterface != settings.hotspotInterface ||
-                        pendingUseLibusb != settings.useLibusb
+                        pendingWaitForWifiTimeout != settings.waitForWifiTimeout
 
         hasChanges = anyChange
 
@@ -658,7 +605,6 @@ class SettingsFragment : Fragment() {
                           pendingPixelAspectRatioE4 != settings.pixelAspectRatioE4 ||
             pendingStaticBSSID != settings.staticBSSID ||
                           pendingForceSoftware != settings.forceSoftwareDecoding ||
-                          pendingSoftwareVideoDecoder != settings.softwareVideoDecoder ||
                           pendingEnableRotary != settings.enableRotary ||
                           pendingMusicViaBluetooth != settings.musicViaBluetooth ||
                         pendingEnableAudioSink != settings.enableAudioSink ||
@@ -673,8 +619,7 @@ class SettingsFragment : Fragment() {
                           pendingInsetTop != settings.insetTop ||
                           pendingInsetRight != settings.insetRight ||
                           pendingInsetBottom != settings.insetBottom ||
-                          pendingWifiConnectionMode != settings.wifiConnectionMode ||
-                          pendingUseLibusb != settings.useLibusb
+                          pendingWifiConnectionMode != settings.wifiConnectionMode
 
         updateSaveButtonState()
     }
@@ -792,19 +737,6 @@ class SettingsFragment : Fragment() {
             }
         ))
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            items.add(SettingItem.ToggleSettingEntry(
-                stableId = "useLibusb",
-                nameResId = R.string.use_libusb,
-                descriptionResId = R.string.use_libusb_description,
-                isChecked = pendingUseLibusb ?: false,
-                onCheckedChanged = { isChecked ->
-                    pendingUseLibusb = isChecked
-                    checkChanges()
-                    updateSettingsList()
-                }
-            ))
-        }
 
         // --- CarWith / ICCOA ---
         // 「仅 5G」与 AP 通道复用配置均已合并到「设置 -> 连接设置」（ConnectionSetupFragment），
@@ -821,15 +753,12 @@ class SettingsFragment : Fragment() {
 
         val wirelessModeOptions = listOf(
             getString(R.string.wireless_mode_helper),
-            getString(R.string.wireless_mode_native),
             getString(R.string.wireless_mode_server)
         )
 
         val wirelessSelectedIndex = when (pendingWifiConnectionMode) {
             2 -> 0 // Helper
-            3 -> 1 // Native
-            0, 1 -> 2 // Server
-            else -> 2
+            else -> 1 // Server
         }
 
         items.add(SettingItem.SegmentedButtonSettingEntry(
@@ -840,170 +769,15 @@ class SettingsFragment : Fragment() {
             onOptionSelected = { index ->
                 val newMode = when (index) {
                     0 -> 2 // Helper
-                    1 -> 3 // Native
-                    2 -> if (pendingWifiConnectionMode == 0) 0 else 1 // Keep manual/auto choice if already in server mode
-                    else -> 1
+                    else -> if (pendingWifiConnectionMode == 0) 0 else 1 // Keep manual/auto choice if already in server mode
                 }
 
-                if (newMode == 3) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                        bluetoothPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
-                    } else {
-                        handleNativeAaSelection()
-                    }
-                } else {
-                    pendingWifiConnectionMode = newMode
-                    checkChanges()
-                    updateSettingsList()
-                }
+                pendingWifiConnectionMode = newMode
+                checkChanges()
+                updateSettingsList()
             }
         ))
 
-        if (pendingWifiConnectionMode == 3) {
-            items.add(SettingItem.SegmentedButtonSettingEntry(
-                stableId = "nativeApTransport",
-                nameResId = R.string.native_ap_transport,
-                options = listOf(
-                    getString(R.string.native_ap_transport_wifi_direct),
-                    getString(R.string.native_ap_transport_hotspot)
-                ),
-                selectedIndex = (pendingNativeApTransport ?: 0).takeIf { it in 0..1 } ?: 0,
-                onOptionSelected = { index ->
-                    pendingNativeApTransport = index
-                    checkChanges()
-                    updateSettingsList()
-                }
-            ))
-
-            if ((pendingNativeApTransport ?: 0) == 1) {
-                items.add(SettingItem.InfoBanner(
-                    stableId = "nativeApTransportHint",
-                    textResId = R.string.native_ap_transport_hint
-                ))
-
-                // The automatic read goes through the same non-public API that a locked-down
-                // device refuses outright, so on those units this override is the only way the
-                // route can learn the network name at all.
-                val manualSsid = pendingHotspotSsid.orEmpty()
-                items.add(SettingItem.SettingEntry(
-                    stableId = "hotspotSsidOverride",
-                    nameResId = R.string.hotspot_ssid_override,
-                    value = manualSsid.ifEmpty { getString(R.string.auto) },
-                    onClick = { _ ->
-                        DialogUtils.showTextInputDialogWithMessage(
-                            requireContext(),
-                            R.string.hotspot_ssid_override,
-                            R.string.hotspot_ssid_override_message,
-                            manualSsid,
-                            { newVal ->
-                                pendingHotspotSsid = newVal.trim()
-                                checkChanges()
-                                updateSettingsList()
-                            }
-                        )
-                    }
-                ))
-
-                val manualPassword = pendingHotspotPassword.orEmpty()
-                items.add(SettingItem.SettingEntry(
-                    stableId = "hotspotPasswordOverride",
-                    nameResId = R.string.hotspot_password_override,
-                    value = if (manualPassword.isEmpty()) getString(R.string.auto) else "\u2022".repeat(manualPassword.length),
-                    onClick = { _ ->
-                        DialogUtils.showTextInputDialogWithMessage(
-                            requireContext(),
-                            R.string.hotspot_password_override,
-                            R.string.hotspot_password_override_message,
-                            manualPassword,
-                            { newVal ->
-                                pendingHotspotPassword = newVal.trim()
-                                checkChanges()
-                                updateSettingsList()
-                            }
-                        )
-                    }
-                ))
-
-                val manualInterface = pendingHotspotInterface.orEmpty()
-                items.add(SettingItem.SettingEntry(
-                    stableId = "hotspotInterfaceOverride",
-                    nameResId = R.string.hotspot_interface_override,
-                    value = manualInterface.ifEmpty { getString(R.string.auto) },
-                    onClick = { _ ->
-                        DialogUtils.showTextInputDialogWithMessage(
-                            requireContext(),
-                            R.string.hotspot_interface_override,
-                            R.string.hotspot_interface_override_message,
-                            manualInterface,
-                            { newVal ->
-                                pendingHotspotInterface = newVal.trim()
-                                checkChanges()
-                                updateSettingsList()
-                            }
-                        )
-                    }
-                ))
-            }
-
-            val currentServiceName = pendingBluetoothManagerServiceName ?: "bluetooth_manager"
-            items.add(SettingItem.SettingEntry(
-                stableId = "bluetoothAdapterServiceName",
-                nameResId = R.string.bluetooth_adapter_label,
-                value = BluetoothHelper.getAdapterDescription(requireContext(), currentServiceName),
-                onClick = { _ ->
-                    val serviceNames = BluetoothHelper.listBluetoothServices()
-                    val displayNames = serviceNames.map { name ->
-                        BluetoothHelper.getAdapterDescription(requireContext(), name)
-                    }.toTypedArray()
-
-                    val selectedIndex = serviceNames.indexOf(currentServiceName).coerceAtLeast(0)
-
-                    MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                        .setTitle(R.string.select_bt_adapter)
-                        .setSingleChoiceItems(displayNames, selectedIndex) { dialog, which ->
-                            dialog.dismiss()
-                            pendingBluetoothManagerServiceName = serviceNames[which]
-                            checkChanges()
-                            updateSettingsList()
-                        }
-                        .show()
-                }
-            ))
-
-            val manualSecondary = pendingManualSecondaryBluetoothServiceName
-            items.add(SettingItem.SettingEntry(
-                stableId = "manualSecondaryBluetoothService",
-                nameResId = R.string.manual_secondary_bt_service_title,
-                value = if (manualSecondary.isNullOrEmpty()) getString(R.string.auto)
-                         else BluetoothHelper.getAdapterDescription(requireContext(), manualSecondary),
-                onClick = { _ ->
-                    DialogUtils.showTextInputDialogWithMessage(
-                        requireContext(),
-                        R.string.manual_secondary_bt_service_title,
-                        R.string.manual_secondary_bt_service_message,
-                        manualSecondary ?: "",
-                        { newVal ->
-                            pendingManualSecondaryBluetoothServiceName = newVal.trim()
-                            checkChanges()
-                            updateSettingsList()
-                        }
-                    )
-                }
-            ))
-
-            items.add(SettingItem.ToggleSettingEntry(
-                stableId = "nativeWifiVersionExchange",
-                nameResId = R.string.native_wifi_version_exchange,
-                descriptionResId = R.string.native_wifi_version_exchange_description,
-                isChecked = pendingNativeWifiVersionExchange ?: false,
-                onCheckedChanged = { isChecked ->
-                    pendingNativeWifiVersionExchange = isChecked
-                    checkChanges()
-                    updateSettingsList()
-                }
-            ))
-        }
 
         // Sub-setting for Headunit Server (Manual vs Auto)
         if (pendingWifiConnectionMode == 0 || pendingWifiConnectionMode == 1) {
@@ -1512,37 +1286,6 @@ class SettingsFragment : Fragment() {
             }
         ))
 
-        if (pendingForceSoftware == true) {
-            items.add(SettingItem.SettingEntry(
-                stableId = "softwareVideoDecoder",
-                nameResId = R.string.software_video_decoder,
-                value = when (pendingSoftwareVideoDecoder) {
-                    Settings.SoftwareVideoDecoder.DEVICE_MEDIACODEC -> getString(R.string.software_video_decoder_device)
-                    Settings.SoftwareVideoDecoder.BUNDLED_FFMPEG -> getString(R.string.software_video_decoder_bundled)
-                    null -> ""
-                },
-                onClick = { _ ->
-                    val decoders = arrayOf(
-                        getString(R.string.software_video_decoder_bundled),
-                        getString(R.string.software_video_decoder_device)
-                    )
-                    val decoderValues = arrayOf(
-                        Settings.SoftwareVideoDecoder.BUNDLED_FFMPEG,
-                        Settings.SoftwareVideoDecoder.DEVICE_MEDIACODEC
-                    )
-                    val currentDecoderIndex = decoderValues.indexOf(pendingSoftwareVideoDecoder).coerceAtLeast(0)
-                    MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                        .setTitle(R.string.software_video_decoder)
-                        .setSingleChoiceItems(decoders, currentDecoderIndex) { dialog, which ->
-                            pendingSoftwareVideoDecoder = decoderValues[which]
-                            checkChanges()
-                            dialog.dismiss()
-                            updateSettingsList()
-                        }
-                        .show()
-                }
-            ))
-        }
 
         items.add(SettingItem.SettingEntry(
             stableId = "videoCodec",
@@ -3635,54 +3378,6 @@ class SettingsFragment : Fragment() {
         editView.requestFocus()
     }
 
-    private fun handleNativeAaSelection() {
-        // An external Bluetooth module is not a "might not work" — the phone is bonded to a chip
-        // this app cannot write to, so say so plainly and name the evidence instead of offering
-        // the generic "try it anyway".
-        val externalBtEvidence = BluetoothHelper.externalBtEvidence
-        if (externalBtEvidence != null) {
-            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                .setTitle(R.string.external_bt_nativeaa)
-                .setMessage(getString(R.string.external_bt_nativeaa_desc, externalBtEvidence))
-                // Selecting the mode is still allowed: on a unit with a second, reachable radio
-                // the user can name it under the secondary-Bluetooth setting, and Native mode
-                // will then run. Without that it stays switched off, and the log says why.
-                .setPositiveButton(android.R.string.ok) { dialog, _ ->
-                    pendingWifiConnectionMode = 3
-                    checkChanges()
-                    updateSettingsList()
-                    dialog.dismiss()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-            return
-        }
-        if (NativeAaHandshakeManager.checkCompatibility(requireContext())) {
-            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                .setTitle(R.string.supported_nativeaa)
-                .setMessage(R.string.supported_nativeaa_desc)
-                .setPositiveButton(android.R.string.ok) { dialog, _ ->
-                    pendingWifiConnectionMode = 3
-                    checkChanges()
-                    updateSettingsList()
-                    dialog.dismiss()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-        } else {
-            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                .setTitle(R.string.not_supported_nativeaa)
-                .setMessage(R.string.not_supported_nativeaa_desc)
-                .setPositiveButton(android.R.string.ok) { dialog, _ ->
-                    pendingWifiConnectionMode = 3
-                    checkChanges()
-                    updateSettingsList()
-                    dialog.dismiss()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-        }
-    }
 
     // ==================================================================
     // 检查更新（com.miauto.app.update）

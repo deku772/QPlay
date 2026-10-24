@@ -898,6 +898,10 @@
     <string name="setup_car_hotspot_hint">仍通过 Wi-Fi Direct（P2P）与手机连接：手机无法通过车机热点访问互联网，连接后手机端也不会显示已连接 Wi-Fi 的提示。数据经局域网传输、连接更稳定；需要您手动开启车载热点。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">备选方式 · 需要打开车辆 Wi-Fi 开关。2.4 GHz 连接可能卡顿。</string>
+    <string name="setup_restart_needed_title">需要重启应用</string>
+    <string name="setup_restart_needed_msg">建链方式已修改，需重启应用才能生效。是否立即重启？</string>
+    <string name="setup_restart_needed_now">立即重启</string>
+    <string name="setup_restart_needed_later">稍后</string>
     <string name="setup_configure_hotspot">2 · 设置车载热点</string>
     <string name="setup_hotspot_instructions">在车辆设置中打开热点，如支持则选择 5 GHz。准确复制名称和密码，连接时保持热点开启。无需在手机上手动加入热点；点击连接手机后，DiAuto 会通过蓝牙发送连接信息。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>

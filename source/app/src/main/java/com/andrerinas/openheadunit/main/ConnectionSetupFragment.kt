@@ -12,6 +12,7 @@ import android.widget.*
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppPermissions
 import com.andrerinas.openheadunit.utils.Settings
@@ -142,13 +143,50 @@ class ConnectionSetupFragment : Fragment() {
 
     private fun selectMode(mode: Int) {
         pendingCarHotspotSetup = false
+        // 先读旧值再写：transport 实际变化且 SDK 已初始化时，改动在本进程内不会生效
+        // （IccoaManager.start() init-once，buildConfig() 只在首次初始化读 transport）。
+        val oldTransport = ApReusePrefs.transport(requireContext())
+        val newTransport = if (mode == 1) "ap" else "p2p"
         settings.nativeApTransport = mode
         settings.wifiConnectionMode = 3
         // 「复用车机热点」开关已删除：选「车载热点」即等于复用（transport=ap + flag 置回默认开，
         // 自愈历史上手动关过 flag 的存量设备）；Wi-Fi Direct → p2p，注入自然不生效。
-        ApReusePrefs.setTransport(requireContext(), if (mode == 1) "ap" else "p2p")
+        ApReusePrefs.setTransport(requireContext(), newTransport)
         if (mode == 1) ApReusePrefs.setFlag(requireContext(), true)
+        val sdkLive = App.provide(requireContext()).icocaBridge.manager.isSdkInitialized()
+        if (newTransport != oldTransport && sdkLive) {
+            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+                .setTitle(getString(R.string.setup_restart_needed_title))
+                .setMessage(getString(R.string.setup_restart_needed_msg))
+                .setPositiveButton(getString(R.string.setup_restart_needed_now)) { _, _ -> restartApp() }
+                .setNegativeButton(getString(R.string.setup_restart_needed_later), null)
+                .show()
+        }
         render()
+    }
+
+    /**
+     * 排一个 200ms 后拉起 MainActivity 的闹钟再杀进程 —— 建链方式（transport）只在
+     * SDK 首次初始化时被读取，进程死亡重启是唯一能让新模式生效的路径（见 IccoaManager
+     * 的 init-once 注释）。AlarmManager 挂在系统层，不受 exitProcess 影响。
+     *
+     * 注意用 am.set() 而非 setExactAndAllowWhileIdle：targetSdk 31+ 无
+     * SCHEDULE_EXACT_ALARM 权限时后者直接抛 SecurityException；200ms 的非精确
+     * 闹钟在前台交互场景（无 doze）误差可忽略，不必为它加权限。
+     */
+    private fun restartApp() {
+        val ctx = requireContext().applicationContext
+        val pi = android.app.PendingIntent.getActivity(
+            ctx, 0,
+            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val am = ctx.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+        am.set(
+            android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            android.os.SystemClock.elapsedRealtime() + 200, pi
+        )
+        kotlin.system.exitProcess(0)
     }
 
     private fun editHotspot(select: Boolean) {

@@ -180,7 +180,8 @@ class ApServiceInjectorTest {
         assertTrue(ApServiceInjector.looksLikeTetherIf("swlan0"))
         assertTrue(ApServiceInjector.looksLikeTetherIf("softap0"))
         assertTrue(ApServiceInjector.looksLikeTetherIf("ap1"))
-        assertTrue(!ApServiceInjector.looksLikeTetherIf("wlan0"))
+        // 单 radio 车机关 Wi-Fi 后 AP 可复用 wlan0（注入器仅在 transport=ap 即 STA 关闭时运行）
+        assertTrue(ApServiceInjector.looksLikeTetherIf("wlan0"))
         assertTrue(!ApServiceInjector.looksLikeTetherIf("p2p-wlan0-0"))
         assertTrue(!ApServiceInjector.looksLikeTetherIf("eth0"))
     }

@@ -985,6 +985,10 @@
     <string name="setup_car_hotspot_hint">Still connects to the phone over Wi-Fi Direct (P2P): the phone cannot access the internet through the car hotspot, and no connected-Wi-Fi notice appears on the phone. Data travels over a local network for a more stable link; you must turn on the car hotspot manually.</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">Alternative setup · Requires the car’s Wi-Fi switch on. A 2.4 GHz link may stutter.</string>
+    <string name="setup_restart_needed_title">Restart required</string>
+    <string name="setup_restart_needed_msg">The connection mode has been changed. Restart the app for it to take effect. Restart now?</string>
+    <string name="setup_restart_needed_now">Restart now</string>
+    <string name="setup_restart_needed_later">Later</string>
     <string name="setup_configure_hotspot">2 · Set up the car hotspot</string>
     <string name="setup_hotspot_instructions">Turn on the hotspot in the car settings and select 5 GHz if available. Copy its name and password exactly. Leave the hotspot on when connecting. You do not need to join it manually on your phone; DiAuto sends the details over Bluetooth after you tap Connect phone. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>

@@ -3,7 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-sdk tools:overrideLibrary="
-        com.google.android.gms.nearby, com.google.android.gms.base, com.google.android.gms.tasks, com.google.android.gms.common,
         rikka.shizuku.provider, rikka.shizuku.api, rikka.shizuku.shared, rikka.shizuku.aidl, com.topjohnwu.superuser" />
 
     <queries>
@@ -31,15 +30,11 @@
         <package android:name="com.byd.clusterdebug" />
         <package android:name="com.byd.amapservice" />
         <package android:name="com.ts.car.someip.service" />
-        <package android:name="com.google.android.projection.gearhead" />
         <!-- Navigation apps the ICCOA SDK probes for on the head unit. -->
         <package android:name="com.baidu.BaiduMap" />
         <package android:name="com.autonavi.minimap" />
     </queries>
 
-    <uses-feature
-        android:name="android.hardware.usb.host"
-        android:required="false" />
     <uses-feature
         android:name="android.hardware.screen.landscape"
         android:required="false" />
@@ -102,7 +97,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <!-- ================================================================================
@@ -134,18 +128,6 @@
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         tools:ignore="GoogleAppIndexingWarning">
-
-        <activity
-            android:name=".aap.AapProjectionActivity"
-            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"
-            android:exported="true"
-            android:hardwareAccelerated="true"
-            android:launchMode="singleTask"
-            android:resizeableActivity="true"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/AppTheme">
-
-        </activity>
 
         <!--
             Carries the instrument-cluster mirror on the cluster display. Never started from the
@@ -182,21 +164,6 @@
             android:resizeableActivity="true"
             android:taskAffinity="com.miauto.app.projection"
             android:theme="@style/AppTheme" />
-
-        <activity
-            android:name=".app.UsbAttachedActivity"
-            android:directBootAware="true"
-            android:exported="true"
-            android:launchMode="singleTop"
-            android:theme="@style/AppTheme.Translucent">
-            <intent-filter>
-                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
-                android:resource="@xml/usb_device_filter" />
-        </activity>
-
 
         <activity
             android:name=".main.MainActivity"
@@ -290,28 +257,12 @@
         <service
             android:name=".aap.AapService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|mediaPlayback"
-            android:stopWithTask="false">
-            <!-- MediaButtonReceiver looks for a Service with this intent-filter -->
-            <intent-filter>
-                <action android:name="android.intent.action.MEDIA_BUTTON" />
-            </intent-filter>
-        </service>
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="false" />
         <service android:name=".location.GpsLocationService" />
 
-        <!-- AndroidX MediaButtonReceiver: Routes MEDIA_BUTTON intents to AapService
-             on Android 8+ where implicit broadcasts to manifest-registered receivers
-             are restricted. This is the standard Android mechanism used by HUR. -->
-        <receiver
-            android:name="androidx.media.session.MediaButtonReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MEDIA_BUTTON" />
-            </intent-filter>
-        </receiver>
-
         <!-- Handles proprietary headunit command intents (com.android.music.*,
-             com.syu.*, etc). MEDIA_BUTTON is handled by MediaButtonReceiver above. -->
+             com.syu.*, etc). MEDIA_BUTTON intents go to CarKeyReceiver below. -->
         <receiver
             android:name=".app.RemoteControlReceiver"
             android:exported="true">

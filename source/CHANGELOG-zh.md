@@ -1,3 +1,36 @@
+# MiAuto 0.1.12 — 2026-10-25
+
+- **新增 AP / P2P 硬互斥**：设置里选「车载热点」→ 只开 `supportSoftAP`、关闭 `supportP2P`；
+  选 Wi‑Fi Direct（或默认）→ 只开 P2P。两个开关在构造上互为反相，物理上不可能同开。
+  历史遗留的 `both` 偏好在启动时自动收敛：有有效热点凭据→`ap`，否则→`p2p`，并打出收敛日志。
+- **「车载热点」模式的已知限制与规避方案**：若在触发连接前手机**已经连着车机热点**，
+  CarWith 的状态机会跳过入网步骤——它认为通道已就绪，于是从不向车机端口发起 TCP 连接，
+  会话在 20 秒后以 `key negotiation not finished` 中止（`10008`）。
+  **规避方案（实机验证有效）：在手机 Wi‑Fi 设置里关掉该车机热点的「自动回连 / 自动加入」。**
+  只要触发连接时手机不处于已连该热点的状态，AP 通道即可正常建立。
+  根因在**手机端 CarWith 的入网判定**，应用层无法从根因修复：第三方应用无权拆除或
+  重建系统热点（`getSoftApConfiguration` 自 API 28 起抛 `SecurityException`；
+  `getHardwareAddress()` 在 Android 11+ 返回占位 MAC `02:00:00:00:00:00`；
+  `/proc/net/arp`、`ip link`、`dumpsys wifi` 均不暴露 AP BSSID）。
+- **AP 存量客户端看门狗补偿（实验性）**：手机在会话开始前就连上车机热点（上车自动回连的
+  常态）时，SDK 的 20s 接入看门狗因「无人监听客户端列表」永不撤除，到点误杀会话（`10008`）。
+  0.1.12 起协商开始后：① 反射注册 `SoftApCallback` 拿权威客户端列表（SDK 在热点复用分支
+  不注册回调）；② 兜底轮询以邻居表 + `/system/bin/ping` 真 ICMP 探测存量客户端。
+  任一通道确认有客户端即镜像 SDK 的接入分支：撤看门狗并补发「客户端已接入」通知，
+  让会话正常建立；探测不到时不干预，行为退回原状。
+- **候选名单补入 `wlan0`**（`ApServiceInjector`）：单 radio 车机在 Wi‑Fi 关闭（与热点互斥）后，
+  ROM 可能把 AP 挂在 `wlan0` 上复用；注入器仅在 `transport=ap` 时运行，此时 STA 已关，
+  扫到的 `wlan0` 必为 AP 口，不会误抓 STA 地址。
+- **AP 通道探测新增 `HotspotClientProbe`**：用 `/system/bin/ping` 发真 ICMP（
+  `InetAddress.isReachable` 在普通 App 上因缺 `CAP_NET_RAW` 退化为 TCP/7 恒失败），
+  `ip neigh` 用绝对路径调用，并输出首探诊断日志（tether IP / 网段）。
+- **已知限制**：AP 模式下车机侧拿不到热点真实 BSSID（Android 11+ MAC 隐私策略），
+  下发给手机的 MAC 为占位值 `02:00:00:00:00:00`；因此依赖 MAC 定位热点的手机端流程
+  在「手机已预先连接该热点」时无法完成。
+- **AP 通道排查要点**：① 确认手机 BLE 广播能被车机收到（RSSI ≥ -60 dBm 门限）；
+  ② 抓 `dumpsys wifi` 看 STA/AP/P2P 三态；③ AP 通道下手机是 GC‑AP 模式加入，不显示在
+  MIUI Wi‑Fi 设置页（「手机没连热点」是假象），需用 `ip addr` 看热点网段接口验证。
+
 # MiAuto 0.1.11.1 — 2026-10-23
 
 - 新增 **「仅 5G」开关**（设置 → 基本 →「CarWith 投屏」分区，默认关）：ICCOA 路的 P2P 组由小米 UCar SDK 建立，SDK 内部把工作信道复位成 0（自动选），App 拿不到建组参数。开关打开后做两件事：建组前用隐藏 `setWifiP2pChannels` 把整机 P2P 工作信道请求到 5G；组建起后读 `p2p0` 的实际频率，落在 2.4G 就停机并在主页提示原因（停机不自动重连，不存在「拒了又连」的循环）。

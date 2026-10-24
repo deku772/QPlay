@@ -18,7 +18,6 @@ import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -26,7 +25,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
-import com.andrerinas.openheadunit.aap.AapProjectionActivity
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.app.BaseActivity
 import com.andrerinas.openheadunit.connection.CommManager
@@ -57,7 +55,6 @@ class MainActivity : BaseActivity() {
     private var isFinishReceiverRegistered = false
     private var isRecreateReceiverRegistered = false
 
-    private val viewModel: MainViewModel by viewModels()
 
     private var autoConnectWatchdog: Job? = null
     private var autoConnectKenBurnsAnim: ObjectAnimator? = null
@@ -128,17 +125,6 @@ class MainActivity : BaseActivity() {
         logLaunchSource()
         clearBootLoopGuardIfOpenedByHand()
 
-        // If an Android Auto session is active, bring the projection activity to front
-        if (App.provide(this).commManager.isConnected && !App.isPiPActive) {
-            AppLog.i("MainActivity: Active session detected in onCreate, bringing projection to front")
-            bringProjectionToFront()
-
-            // If we are auto-forwarding, hide the splash immediately to avoid flashing it twice
-            if (savedInstanceState == null) {
-                findViewById<View>(R.id.splash_overlay)?.visibility = View.GONE
-            }
-        }
-
         setTheme(R.style.AppTheme)
         val mainSettings = Settings(this)
         val isNightActive = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -208,9 +194,7 @@ class MainActivity : BaseActivity() {
 
         // Runtime permissions are requested by the setup wizard's permissions step on fresh
         // installs; for users who already finished onboarding we request them from checkSetupFlow().
-        viewModel.register()
         handleLaunchIntent(intent)
-        setupWifiDirectInfo()
 
         ContextCompat.registerReceiver(
             this, finishReceiver,
@@ -395,12 +379,6 @@ class MainActivity : BaseActivity() {
                 currentState is CommManager.ConnectionState.Connected ||
                 currentState is CommManager.ConnectionState.StartingTransport
         autoConnectStatusText = customStatusText
-        // Hand the status text off to AapProjectionActivity so its own loading
-        // screen continues to show the same context-specific label after the
-        // handshake completes and AAP takes over the UI. AAP reads and clears
-        // this on its first launch; we always overwrite it here (even with
-        // null) so a stale value from a prior attempt can't leak across.
-        AapProjectionActivity.pendingStatusText = customStatusText
         showAutoConnectUi()
     }
 
@@ -494,23 +472,9 @@ class MainActivity : BaseActivity() {
         autoConnectInProgress = false
         hasAdvancedToActiveState = false
         autoConnectStatusText = null
-        if (!success) {
-            // Failure path: AAP is not going to launch, so clear the handover
-            // value so it can't appear on a later, unrelated connection. On
-            // success we leave it alone, AAP either already consumed it in
-            // onCreate or is about to.
-            AapProjectionActivity.pendingStatusText = null
-        }
         // Pill cleanup is cheap and safe to run regardless of mode.
         hideAutoConnectPill()
         if (success) {
-            // Launch the projection activity directly rather than waiting for the
-            // phone to request video focus (AapControl.gainVideoFocus() -> AapBroadcastReceiver).
-            // That broadcast only fires once the phone gets around to its VIDEO
-            // mediaSinkSetupRequest, which can lag well behind HandshakeComplete -
-            // during that gap this overlay had already hidden itself, leaving the
-            // user stuck on HomeFragment with only a relabeled button to notice.
-            bringProjectionToFront()
             // Hiding without an animation avoids the fade competing with the
             // activity transition.
             findViewById<View>(R.id.auto_connect_loading_overlay)?.visibility = View.GONE
@@ -801,23 +765,6 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    private fun setupWifiDirectInfo() {
-        val tvInfo = findViewById<android.widget.TextView>(R.id.wifi_direct_info)
-        val settings = Settings(this)
-
-        lifecycleScope.launch {
-            AapService.wifiDirectName.collectLatest { name ->
-                val isHelperMode = settings.wifiConnectionMode == 2
-                if (isHelperMode && name != null) {
-                    tvInfo.text = "WiFi Direct: $name"
-                    tvInfo.visibility = View.VISIBLE
-                } else {
-                    tvInfo.visibility = View.GONE
-                }
-            }
-        }
-    }
-
     override fun onStart() {
         super.onStart()
     }
@@ -917,25 +864,17 @@ class MainActivity : BaseActivity() {
             return
         }
 
-        if (intentAction == AapService.ACTION_START_SELF_MODE || 
-           (intentData?.scheme == "headunit" && intentData.host == "selfmode")) {
-            AppLog.i("MainActivity: Forced self-mode start requested")
-            HomeFragment.forceSelfModeLaunch = true
-            val selfModeIntent = Intent(this, AapService::class.java).apply {
-                this.action = AapService.ACTION_START_SELF_MODE
-            }
-            ContextCompat.startForegroundService(this, selfModeIntent)
-        }
+        // Self Mode (AA-only auto-connect) has been removed along with the AA stack;
+        // the old "headunit://selfmode" deep link and ACTION_START_SELF_MODE intent
+        // now simply fall through to the normal launch handling below.
 
         if (intent.action == Intent.ACTION_VIEW) {
             if (intentData?.scheme == "headunit" && intentData.host == "connect") {
                 val ip = intentData.getQueryParameter("ip")
                 if (!ip.isNullOrEmpty()) {
-                    AppLog.i("Received connect intent for IP: $ip")
-                    ContextCompat.startForegroundService(this, Intent(this, AapService::class.java).apply {
-                        action = AapService.ACTION_CONNECT_SOCKET
-                    })
-                    lifecycleScope.launch(Dispatchers.IO) { App.provide(this@MainActivity).commManager.connect(ip, 5277) }
+                    // headunit://connect?ip=… was the AA wireless manual-connect deep link;
+                    // the AA transport is gone, so log and ignore the IP.
+                    AppLog.i("Received connect intent for IP: $ip (AA transport removed; ignoring)")
                 } else {
                     AppLog.i("Received connect intent without IP -> triggering last session auto-connect")
                     val autoIntent = Intent(this, AapService::class.java).apply {
@@ -994,28 +933,6 @@ class MainActivity : BaseActivity() {
         requestedOrientation = Settings(this).screenOrientation.androidOrientation
         ContextCompat.registerReceiver(this, orientationReceiver, android.content.IntentFilter(AapService.ACTION_ORIENTATION_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         isOrientationReceiverRegistered = true
-
-        // If an Android Auto session is active, bring the projection activity to front
-        if (App.provide(this).commManager.isConnected && !App.isPiPActive && !AapProjectionActivity.isForeground) {
-            AppLog.i("MainActivity: Active session detected, bringing projection to front")
-            bringProjectionToFront()
-        }
-    }
-
-    /**
-     * The one place the projection relaunch intent is built. The guards stay at the call sites
-     * on purpose - they differ (post-connect must launch unconditionally, onResume checks
-     * foreground) - but the flag recipe must not drift between copies: this launch is what
-     * rebuilds the projection after singleTask semantics tore it down, and the torn-down
-     * instance's late surface callback is exactly the stale-owner case the decoder's ownership
-     * gate exists for.
-     */
-    private fun bringProjectionToFront() {
-        val aapIntent = AapProjectionActivity.intent(this).apply {
-            putExtra(AapProjectionActivity.EXTRA_FOCUS, true)
-            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        startActivity(aapIntent)
     }
 
     override fun onPause() {
@@ -1066,8 +983,7 @@ class MainActivity : BaseActivity() {
             isRecreateReceiverRegistered = false
         }
         if (isFinishing) {
-            AppLog.i("MainActivity finishing, resetting auto-start flag.")
-            HomeFragment.resetAutoStart()
+            AppLog.i("MainActivity finishing")
         }
     }
 

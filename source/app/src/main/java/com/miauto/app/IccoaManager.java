@@ -1768,6 +1768,15 @@ public class IccoaManager {
     /** 是否处于「等用户点连接」的停机状态（UI 据此显示「已断开 + 连接按钮」）。 */
     public boolean isPaused() { return paused; }
 
+    /**
+     * SDK 是否已在本进程内初始化（init-once 守门的现状值）。
+     *
+     * <p>建链方式（transport）只在 {@link #start()} 首次初始化时被 {@code buildConfig()} 读取，
+     * 之后改偏好键不会生效 —— 「连接设置」向导据此判断：SDK 已初始化且 transport 实际变化时，
+     * 必须重启应用（进程死亡 → 重新 init）才能让新模式生效。
+     */
+    public boolean isSdkInitialized() { return sdkInitialized; }
+
     /** 会话是否已建立（连接或投屏任一成立）。按键回传据此决定走不走 ICCOA 通道。 */
     public boolean isSessionActive() { return sessionActive; }
 
@@ -2366,8 +2375,12 @@ public class IccoaManager {
                 .build();
 
         String transport = transportMode();
-        boolean supportP2p = !"ap".equals(transport);
-        boolean supportSoftAp = !"p2p".equals(transport);
+        // AP（车机热点）与 Wi-Fi P2P 互斥 —— 硬约束，两个 flag 恰好一真一假：
+        // 设置界面选了「车载热点」（transport=ap）→ 只开 SoftAP、P2P 必须关（实车实测热点
+        // 占用射频后 P2P 组建不起来，见 DiAuto-report-20261024-194338 的 10003 瞬败）；
+        // 其余情况只开 P2P。历史遗留的「both」在 transportMode() 里已收敛，这里不可能出现两者同开。
+        boolean supportSoftAp = "ap".equals(transport);
+        boolean supportP2p = !supportSoftAp;
         log("建链方式：transport=" + transport + "（supportP2P=" + supportP2p
                 + " supportSoftAP=" + supportSoftAp + "）");
 
@@ -2447,25 +2460,38 @@ public class IccoaManager {
     }
 
     /**
-     * 建链方式：{@code p2p}（默认）/ {@code ap} / {@code both}。
+     * 建链方式：{@code p2p}（默认）/ {@code ap}。
      *
-     * <p><b>默认只用 Wi-Fi P2P</b>：SDK 的 SoftAP 分支是靠反射调 {@code WifiManager
-     * .setWifiApConfiguration} / {@code ConnectivityManager.startTethering} 这类系统 API
-     * 建热点的，普通签名应用没有权限，失败后手机连不上车机热点，报「连接失败，请尝试重新
-     * 开启手机 WLAN」。P2P 组网普通应用即可完成，兼容性最好；SDK 里也有「手机要 AP、车机只
-     * 支持 P2P 时自动改用 P2P」的兜底分支。
+     * <p><b>AP 与 P2P 互斥</b>（2026-10-24 用户决策，实车 10003 瞬败定位后的方案 A）：设置界面
+     * 选了「车载热点」→ transport=ap，只开 SoftAP、P2P 必须关；选 Wi-Fi Direct 或默认 → p2p。
+     * 不存在两者同开的形态。
      *
-     * <p>要改成只用热点或两者都开：写一个偏好即可（见交付文档里的 adb 命令）。
+     * <p><b>默认只用 Wi-Fi P2P</b>：SDK 的 SoftAP 分支需要热点凭据（设置界面「编辑热点」保存，
+     * 同步写 {@link ApReusePrefs}），没配凭据时热点链路无法工作；P2P 组网普通应用即可完成，
+     * 兼容性最好。
+     *
+     * <p>历史遗留值 {@code both} 在此收敛：有有效热点凭据 → 按 ap，否则回 p2p ——
+     * 「both」会让 SDK 把两个 flag 同开，与本互斥约束冲突。
      */
     private String transportMode() {
+        String v;
         try {
-            String v = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+            v = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
                     .getString(PREF_TRANSPORT, "p2p");
-            if ("ap".equals(v) || "both".equals(v) || "p2p".equals(v)) return v;
-            log("! transport 取值非法（" + v + "），按 p2p 处理");
         } catch (Throwable ignored) {
+            return "p2p";
         }
-        return "p2p";
+        if (!"ap".equals(v) && !"both".equals(v) && !"p2p".equals(v)) {
+            log("! transport 取值非法（" + v + "），按 p2p 处理");
+            return "p2p";
+        }
+        if ("both".equals(v)) {
+            boolean credsOk = ApReusePolicy.isValidSsid(ApReusePrefs.ssid(appCtx))
+                    && ApReusePolicy.isValidPassphrase(ApReusePrefs.password(appCtx));
+            v = credsOk ? "ap" : "p2p";
+            log("transport=both（历史遗留）→ AP/P2P 互斥，按 " + v + " 收敛");
+        }
+        return v;
     }
 
     private byte[] generateCarId() {

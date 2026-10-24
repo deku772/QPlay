@@ -154,7 +154,5 @@ class HomeFragment : Fragment() {
 
     companion object {
         // Retained for existing automation entry points; self projection has no standby control.
-        var forceSelfModeLaunch = false
-        fun resetAutoStart() { forceSelfModeLaunch = false }
     }
 }

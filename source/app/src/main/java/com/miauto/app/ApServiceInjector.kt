@@ -40,6 +40,16 @@ object ApReuseRefs {
     /** 私有通知方法：参数 (ssid, password, ip, mac, frequency)。 */
     const val M_NOTIFY_AP_CREATED = "notifyOnApCreated"
 
+    // ---- 接入看门狗补偿（T2）：反编译 WifiApService.java 逐条核对过 ----
+    /** 只读字段：是否已有客户端接入（:38 声明；仅 onConnectedClientsChanged/onNumClientsChanged 维护）。 */
+    const val F_IS_AP_CONNECTED = "mIsApConnected"
+
+    /** 私有方法：撤/装 20s 接入看门狗，参数 (boolean)（:535–541）。 */
+    const val M_SET_ACCEPT_TIMEOUT = "setAcceptTimeout"
+
+    /** 私有方法：通知观察者客户端已接入（:454–466，内含 mIsApClosedByUCar=false 副作用）。 */
+    const val M_NOTIFY_ON_CONNECTED = "notifyOnConnected"
+
     // ---- ShareLinkService 的抢跑目标字段（反编译 ShareLinkService.java 逐条核对过） ----
     /** 手机经 BLE open() 下发的请求 ssid（:56 附近声明，:349/:868 传给 createSoftAp）。 */
     const val F_SLS_SSID = "mSsid"
@@ -62,6 +72,7 @@ sealed class ApInjectResult {
     /** 降级：不注入，任由 SDK 走既有路径；reason 落诊断（D-A5）。 */
     data class Degraded(val reason: String) : ApInjectResult()
 }
+
 
 /**
  * 注入器接缝：真实现经 `bindService` 拿 binder，测试用假实现。
@@ -241,7 +252,13 @@ class ApServiceInjector(
 
     companion object {
         // 常见高通平台 tether 网口名：ap0/swlan0/softap0 是 AP 专用口；wlan1 为兼容存量机型保留。
-        private val TETHER_IFACE_NAMES = setOf("ap0", "ap1", "swlan0", "softap0", "wlan1")
+        // wlan0：单 radio 车机在 Wi-Fi 关闭（与热点互斥）后，ROM 可能把 AP 挂在 wlan0 上复用
+        // （DiAuto 上游文档亦列 wlan0 为常见 AP 口名）。注入器只在 transport=ap 时运行，此时
+        // STA 已关，扫到的 wlan0 必为 AP 口，不会误抓 STA 地址。
+        private val TETHER_IFACE_NAMES = setOf("ap0", "ap1", "swlan0", "softap0", "wlan1", "wlan0")
+
+        /** tether 网口名单（只读暴露：接入看门狗补偿的 ARP 过滤复用同一份清单）。 */
+        internal val tetherIfaces: Set<String> get() = TETHER_IFACE_NAMES
 
         /** 信道 → 频率（MHz）。2.4G: ch1..13 = 2412+5(n-1)，ch14 = 2484；5G: 5000+5ch。 */
         fun frequencyForChannel(channel: Int): Int = when {

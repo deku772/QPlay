@@ -79,8 +79,8 @@ final class ApReusePolicy {
     static Decision decide(boolean flagEnabled, String transport, ApState apState,
                            String ssid, String password, boolean injectorHealthy) {
         if (!flagEnabled) return Decision.NOT_APPLICABLE;
-        // "both" 模式本次刻意不注入：会话最终走哪条通道由手机端协商，提前置位
-        // mIsSystemApEnabled 会影响 stopTethering 的早退语义，未经验证不放开（零风险原则）。
+        // 非 ap 一律不管：AP/P2P 互斥（IccoaManager.transportMode 已把历史 "both" 收敛成
+        // ap 或 p2p），p2p 通道下热点与注入都无关。
         if (!"ap".equals(transport)) return Decision.NOT_APPLICABLE;
         if (!injectorHealthy) return Decision.DECLINE;
         if (apState != ApState.ENABLED) return Decision.DECLINE;

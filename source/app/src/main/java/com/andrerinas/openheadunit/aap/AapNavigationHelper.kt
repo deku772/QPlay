@@ -246,7 +246,8 @@ val actionText = state?.stepsList?.firstOrNull()?.maneuver?.type?.let { maneuver
                 PendingIntent.getActivity(
                     appContext,
                     0,
-                    AapProjectionActivity.intent(appContext),
+                    android.content.Intent(appContext, com.andrerinas.openheadunit.main.MainActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP),
                     pendingIntentFlags
                 )
             )

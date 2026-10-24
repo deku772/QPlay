@@ -30,14 +30,8 @@
 # -keep class com.andrerinas.openheadunit.decoder.** { *; }
 
 # --- JNI ---
--keep class com.andrerinas.openheadunit.aap.AapSslNative { *; }
--keep class com.andrerinas.openheadunit.decoder.FfmpegHevcDecoder { *; }
--keep class com.andrerinas.openheadunit.decoder.FfmpegHevcDecoder$Companion { *; }
-
-# --- Conscrypt Rules ---
--dontwarn org.conscrypt.**
--keep class org.conscrypt.Conscrypt { *; }
--keep class org.conscrypt.OpenSSLProvider { *; }
+# (AA-era JNI keeps removed with the Android Auto stack: AapSslNative was an empty file,
+#  and the bundled FFmpeg HEVC decoder (cpp/ffmpeg) went with it.)
 
 # --- Glide Rules ---
 -keep public class * implements com.bumptech.glide.module.GlideModule

@@ -68,12 +68,6 @@ class LocationUpdateIntent(location: Location): Intent(action) {
     }
 }
 
-class ProjectionActivityRequest: Intent(action) {
-    companion object {
-        const val action = "${HeadUnit.packageName}.ACTION_REQUEST_PROJECTION"
-    }
-}
-
 /**
  * Broadcast sent when Open Headunit receives navigation updates from Android Auto
  * (from any nav app: Google Maps, Yandex Maps, etc.). Do not setPackage() — implicit broadcast
