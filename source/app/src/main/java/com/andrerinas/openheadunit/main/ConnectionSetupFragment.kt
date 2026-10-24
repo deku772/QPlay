@@ -15,6 +15,7 @@ import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppPermissions
 import com.andrerinas.openheadunit.utils.Settings
+import com.miauto.app.ApReusePrefs
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -60,6 +61,8 @@ class ConnectionSetupFragment : Fragment() {
             setNavigationOnClickListener { findNavController().popBackStack() }
         })
         text(root, getString(R.string.setup_intro), 28)
+        // 更新须知（2026-10-25）：清数据重配对 + 两种无线模式改配置后必须重启。
+        text(root, getString(R.string.setup_update_notice), 15)
         text(root, getString(R.string.setup_saved_details_hint), 16)
         card(root, getString(R.string.setup_choose_connection)) { box ->
             val options = listOf(
@@ -108,6 +111,12 @@ class ConnectionSetupFragment : Fragment() {
                     openSystem(Intent(SystemSettings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${requireContext().packageName}")))
                 }
                 text(box, if (granted) getString(R.string.setup_system_settings_access_allowed) else getString(R.string.setup_automatic_control_needs_permission), 15)
+
+                // --- AP 通道复用不再单设任何入口（2026-10-24 用户决策）---
+                // 复用车机热点 = 「车载热点」连接方式本身：selectMode 写 transport=ap 并保证 flag 默认开；
+                // 凭据由上方「编辑热点」对话框统一保存（同步写 ApReusePrefs）；状态展示与跳转
+                // 由本卡片既有的状态文本和「打开车载热点设置」承担。偏好键不变，注入逻辑在
+                // IccoaManager 建链前照常读取（transport=ap && flag=true 才注入）。
             }
         } else if (settings.wifiConnectionMode != 3) {
             card(root, getString(R.string.setup_select_mode)) { box ->
@@ -135,6 +144,10 @@ class ConnectionSetupFragment : Fragment() {
         pendingCarHotspotSetup = false
         settings.nativeApTransport = mode
         settings.wifiConnectionMode = 3
+        // 「复用车机热点」开关已删除：选「车载热点」即等于复用（transport=ap + flag 置回默认开，
+        // 自愈历史上手动关过 flag 的存量设备）；Wi-Fi Direct → p2p，注入自然不生效。
+        ApReusePrefs.setTransport(requireContext(), if (mode == 1) "ap" else "p2p")
+        if (mode == 1) ApReusePrefs.setFlag(requireContext(), true)
         render()
     }
 
@@ -190,6 +203,8 @@ class ConnectionSetupFragment : Fragment() {
                 }
                 settings.hotspotSsid = ssid
                 settings.hotspotPassword = password
+                // 同一份凭据同步给 ICCOA AP 复用注入（ApReusePrefs）——热点凭据从此只有这一个编辑入口。
+                ApReusePrefs.setCredentials(requireContext(), ssid, password)
                 hideKeyboard()
                 dialog.dismiss()
                 if (select) selectMode(1) else render()

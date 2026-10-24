@@ -7,7 +7,7 @@ class SoftApBandPolicyTest {
 
     @Test
     fun `5 GHz is tried first, with 2 point 4 kept only as a fallback`() {
-        assertEquals(listOf(ApBand.BAND_5GHZ, ApBand.BAND_2GHZ), SoftApBandPolicy.attemptOrder())
+        assertEquals(listOf(ApBand.BAND_5GHZ, ApBand.BAND_2GHZ), SoftApBandPolicy.attemptOrder(prefer5Ghz = true))
     }
 
     @Test

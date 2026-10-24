@@ -311,7 +311,6 @@
     <string name="export_logs">Export Logs</string>
     <string name="export_logs_description">Save logs for debugging</string>
 
-
     <string name="not_set">Not Set</string>
     <string name="keymap_description">Change the Key-Bindings for your Headunit</string>
 
@@ -439,7 +438,6 @@
     <string name="hud_mirroring_description">Flips the display horizontally for windshield reflection (Head-Up Display). Requires TextureView or GLES20 view mode (does not work with SurfaceView).</string>
     <string name="use_measured_touch_surface">Experimental touch alignment fix</string>
     <string name="use_measured_touch_surface_description">Normalize touch input against the measured projection overlay. May help when small Android Auto controls feel shifted.</string>
-
 
     <!-- Audio Settings -->
     <string name="category_audio">Audio</string>
@@ -714,12 +712,10 @@
     <string name="debug_video_fault_rate" translatable="false">Fault rate (one in N)</string>
     <string name="debug_video_fault_budget" translatable="false">Fault budget</string>
     <string name="debug_force_memory_profile" translatable="false">Force memory profile</string>
-    <string name="debug_force_p2p_band_24" translatable="false">Force WiFi Direct onto 2.4 GHz</string>
-    <string name="p2p_legacy_5ghz" translatable="false">Ask for 5 GHz on Android 9 and older</string>
-    <string name="p2p_legacy_5ghz_description" translatable="false">Below Android 10 there is no way to request a band, so the WiFi Direct group lands wherever the driver puts it — often 2.4 GHz, shared with Bluetooth. This asks for a 5 GHz channel instead. Leave it off unless the picture or sound stutters: a unit whose WiFi Direct cannot host 5 GHz will fail to create a group, and the app then clears the request and retries once. No effect on Android 10 and newer.</string>
-    <string name="p2p_legacy_5ghz_upper" translatable="false">Use the upper 5 GHz range</string>
-    <string name="p2p_legacy_5ghz_upper_description" translatable="false">Asks for channel 149 instead of channel 36. Try this only if channel 36 fails — some regions allow one range and not the other.</string>
-    <string name="debug_force_p2p_band_24_description" translatable="false">Native AA hosts its group on 2.4 GHz instead of asking for 5 GHz, and stops remaking a group that lands there. For reproducing 2.4 GHz link faults on a 5 GHz rig; leave off otherwise. Applies on the next connection.</string>
+    <string name="ask_five_ghz">Ask for 5 GHz</string>
+    <string name="ask_five_ghz_description">The single 5 GHz switch for every path that can ask for a band; turning it off is how anything gets onto 2.4 GHz. Car hotspot (AP): on, 5 GHz is requested first with 2.4 GHz as the only fallback; off, the hotspot is asked for on 2.4 GHz only. WiFi Direct, any Android version: on, Android 10+ requests the 5 GHz band (a group that lands on 2.4 GHz is torn down and remade) and Android 9 and older ask the P2P stack for a 5 GHz channel — a unit whose radio cannot host a 5 GHz group owner then fails to form one, and the app clears the request and retries once; off, Android 10+ asks for the 2.4 GHz band directly and Android 9 and older leave the channel to the driver. CarWith (ICCOA): on, a 5 GHz channel is requested before the group forms and the session stops if the group still lands on 2.4 GHz; off, nothing intervenes. Leave it off unless 5 GHz misbehaves on this unit. Applies on the next connection.</string>
+    <string name="ask_five_ghz_upper">Use the upper 5 GHz range</string>
+    <string name="ask_five_ghz_upper_description">Asks for channel 149 instead of channel 36 wherever a 5 GHz channel is actually requested: the WiFi Direct channel request on Android 9 and older, and the CarWith (ICCOA) pre-group bias on any Android version. The car hotspot\'s and Android 10+\'s band requests choose a band only (5 GHz vs 2.4 GHz) and have no channel choice, so this setting cannot reach them. Requires "Ask for 5 GHz". Try this only if channel 36 fails — some regions allow one range and not the other.</string>
     <string name="debug_video_low_latency" translatable="false">Request decoder low-latency mode</string>
     <string name="debug_video_low_latency_description" translatable="false">Sets the vendor low-latency MediaFormat key when configuring the video decoder. Falls back automatically if the decoder rejects it.</string>
     <string name="show_fps_counter_description">Display a real-time FPS overlay in the top-left corner during projection.</string>
@@ -982,14 +978,15 @@
     <string name="setup_edit_hotspot">Edit saved hotspot · %1$s</string>
     <string name="setup_not_set">Not set</string>
     <string name="setup_intro">Set up once. Ready for the next drive.</string>
+    <string name="setup_update_notice">Update notice: after installing this version, clear this app\'s existing data in system settings and delete the old connection record on your phone, then pair again. After switching between Car hotspot and Wi-Fi Direct, you must save the configuration and restart the app, otherwise the connection may fail.</string>
     <string name="setup_saved_details_hint">Your details stay saved. Changes apply to the next connection.</string>
     <string name="setup_choose_connection">1 · Choose your connection</string>
     <string name="setup_built_in_car_hotspot">Built-in car hotspot</string>
-    <string name="setup_car_hotspot_hint">Use the car’s own hotspot. Select 5 GHz in car settings if available.</string>
+    <string name="setup_car_hotspot_hint">Still connects to the phone over Wi-Fi Direct (P2P): the phone cannot access the internet through the car hotspot, and no connected-Wi-Fi notice appears on the phone. Data travels over a local network for a more stable link; you must turn on the car hotspot manually.</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">Alternative setup · Requires the car’s Wi-Fi switch on. A 2.4 GHz link may stutter.</string>
     <string name="setup_configure_hotspot">2 · Set up the car hotspot</string>
-    <string name="setup_hotspot_instructions">Turn on the hotspot in the car settings and select 5 GHz if available. Copy its name and password exactly. Leave the hotspot on when connecting. You do not need to join it manually on your phone; DiAuto sends the details over Bluetooth after you tap Connect phone.</string>
+    <string name="setup_hotspot_instructions">Turn on the hotspot in the car settings and select 5 GHz if available. Copy its name and password exactly. Leave the hotspot on when connecting. You do not need to join it manually on your phone; DiAuto sends the details over Bluetooth after you tap Connect phone. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>
     <string name="setup_hotspot_off">Car hotspot is off · Turn it on before connecting.</string>
     <string name="setup_hotspot_unknown">Hotspot status unavailable · Check it in car settings.</string>
@@ -1004,7 +1001,7 @@
     <string name="setup_select_mode">2 · Select a setup above</string>
     <string name="setup_existing_connection_hint">Your existing connection settings are saved. Choose one of the wireless options above to use this guided setup.</string>
     <string name="setup_prepare_car">2 · Prepare the car</string>
-    <string name="setup_wifi_direct_instructions">Turn the car’s Wi-Fi switch on. Allow Location / Nearby devices when requested and enable Location when Android asks. If playback stutters, try the built-in car hotspot at 5 GHz.</string>
+    <string name="setup_wifi_direct_instructions">Turn the car’s Wi-Fi switch on. Allow Location / Nearby devices when requested and enable Location when Android asks. If playback stutters, try the built-in car hotspot at 5 GHz. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
     <string name="setup_pair_and_connect">3 · Pair and connect</string>
     <string name="setup_pair_instructions">Keep Bluetooth and Wi-Fi on your Android phone. Pair with the car’s Bluetooth. Return to DiAuto, tap Connect phone and select your phone. Accept the Android Auto prompts on the phone. A car internet plan is not required; mobile data depends on your phone’s network settings.</string>
     <string name="setup_open_bluetooth_settings">Open Bluetooth settings</string>
@@ -1117,7 +1114,5 @@
     <string name="cluster_map_trigger_always">Always</string>
     <string name="cluster_map_trigger_cruise">Cruise + nav</string>
     <string name="cluster_map_trigger_navigation">Nav only</string>
-    <string name="iccoa_five_ghz_only">5 GHz only</string>
-    <string name="iccoa_five_ghz_only_description">Best effort: request a 5 GHz operating channel before the group forms (refused while a P2P group already exists — that is normal), then read the actual frequency and stop the session with a home-screen prompt if it landed on 2.4 GHz. The UCar SDK may reset the channel itself.</string>
-    <string name="category_iccoa_cast">CarWith casting</string>
+
 </resources>

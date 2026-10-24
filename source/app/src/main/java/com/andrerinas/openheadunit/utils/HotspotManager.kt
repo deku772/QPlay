@@ -137,12 +137,15 @@ object HotspotManager {
                 AppLog.w("HotspotManager: Failed to disable WiFi: ${e.message}")
             }
 
-            // 5 GHz first, 2.4 GHz only if the radio will not host an access point on it. See
-            // SoftApBandPolicy for why the order is not a preference.
+            // Band order follows the "Ask for 5 GHz" switch (Settings.askFiveGhz) — the single
+            // entry point for forcing 5 GHz in this app: on = 5 GHz first with 2.4 GHz as the only
+            // fallback, off = 2.4 GHz only. See SoftApBandPolicy for why trying is the only way
+            // to find out what the radio will host.
+            val order = SoftApBandPolicy.attemptOrder(Settings(context).askFiveGhz)
             var attemptedAny = false
-            for ((index, band) in SoftApBandPolicy.attemptOrder().withIndex()) {
+            for ((index, band) in order.withIndex()) {
                 if (index > 0) {
-                    AppLog.w("HotspotManager: no access point on ${SoftApBandPolicy.describe(SoftApBandPolicy.attemptOrder()[index - 1])}; retrying on ${SoftApBandPolicy.describe(band)}. Android Auto is known to drop within seconds on 2.4 GHz — if the projection dies shortly after connecting, this line is why.")
+                    AppLog.w("HotspotManager: no access point on ${SoftApBandPolicy.describe(order[index - 1])}; retrying on ${SoftApBandPolicy.describe(band)}. Android Auto is known to drop within seconds on 2.4 GHz — if the projection dies shortly after connecting, this line is why.")
                 }
                 val outcome = startOnBand(context, enabled = true, band = band)
                 attemptedAny = attemptedAny || outcome.attempted
@@ -156,7 +159,7 @@ object HotspotManager {
                     // point again. Measured on a unit that refuses setSoftApConfiguration(): three
                     // start requests, all `channels {3=0}`, two of them tearing down an access
                     // point the previous one had just brought up.
-                    AppLog.w("HotspotManager: This device would not take a band request, so trying ${SoftApBandPolicy.describe(SoftApBandPolicy.attemptOrder().last())} would start the same access point again. Leaving the band to the device.")
+                    AppLog.w("HotspotManager: This device would not take a band request, so trying ${SoftApBandPolicy.describe(order.last())} would start the same access point again. Leaving the band to the device.")
                     break
                 }
             }

@@ -1210,8 +1210,10 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
 
         // Read once per attempt rather than held in a field: the setting is written between runs on
         // a rig, and a group made after the write must be the one the write asked for.
+        // "Ask for 5 GHz" off = put the WiFi Direct group on 2.4 GHz (it used to be a separate
+        // debug switch; the two asked for opposite bands and could fight each other).
         val appSettings = App.provide(context).settings
-        val force24 = appSettings.debugForceP2pBand24
+        val force24 = !appSettings.askFiveGhz
         val band = NativeGroupBandPolicy.bandFor(force24)
         val bandLabel = NativeGroupBandPolicy.label(band)
 
@@ -1254,7 +1256,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                 // band, so it is the only one whose answer can be mismatched. Below Q the request
                 // does not exist and standardCreateGroup leaves the field UNSPECIFIED.
                 nativeRequestedBand = band
-                AppLog.i("WifiDirectManager: Requesting Native AA P2P group on $bandLabel band.${if (force24) " Forced by debug setting." else ""}")
+                AppLog.i("WifiDirectManager: Requesting Native AA P2P group on $bandLabel band.${if (force24) " \"Ask for 5 GHz\" is off." else ""}")
                 sessionOwnership.expect(requireNotNull(config.networkName))
                 ownershipPrefs.edit().putString("network_name", config.networkName).apply()
                 mgr.createGroup(ch, config, object : WifiP2pManager.ActionListener {
@@ -1302,8 +1304,8 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         // change while no group exists, and drops it silently afterwards.
         val operatingChannel = P2pOperatingChannelPolicy.operatingChannel(
             sdkInt = Build.VERSION.SDK_INT,
-            requestFiveGhz = appSettings.p2pLegacyFiveGhz && !force24,
-            useUpperBand = appSettings.p2pLegacyFiveGhzUpperBand,
+            requestFiveGhz = appSettings.askFiveGhz,
+            useUpperBand = appSettings.askFiveGhzUpperBand,
         )
         if (operatingChannel == P2pOperatingChannelPolicy.CHANNEL_UNRESTRICTED) {
             AppLog.i("WifiDirectManager: 5GHz P2P group request requires Android 10+. Using standard createGroup.")

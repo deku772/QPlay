@@ -19,10 +19,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * <ol>
  *   <li><b>建组前偏置</b>：用隐藏的 {@code setWifiP2pChannels} 把整机 P2P 工作信道限制到
- *       UNII-1 的 36（5180MHz）。UCar 建组时有可能自己复位成 0 把这层限制抹掉——抹掉了这条
- *       就退化成「不干预」，不会让连接失败。</li>
+ *       5G（UNII-1 的 36 或 UNII-3 的 149，按「Use the upper 5 GHz range」偏好）。UCar 建组时
+ *       有可能自己复位成 0 把这层限制抹掉——抹掉了这条就退化成「不干预」，不会让连接失败。</li>
  *   <li><b>建组后校验</b>：读 p2p0 当前组的实际频率，交回调用方；调用方据此决定是否中止会话。</li>
  * </ol>
+ *
+ * <p><b>开关来源</b>：全局 5G 开关 {@code ask-five-ghz}（"Ask for 5 GHz"）——车载热点频段顺序、
+ * AA Wi-Fi Direct（10+ 受支持频段请求 / 9- 隐藏信道请求）与 ICCOA 路共用的唯一入口，ICCOA 侧
+ * 不限系统版本。原调试偏好 {@code debugForceP2pBand24} 已删除，「强制 2.4G」语义由关掉该开关承担。
  *
  * <p>整个类没有「失败即中断」的路径：反射不到、权限不够、组还不存在，都只是日志里多一行。
  */
@@ -73,12 +77,18 @@ object IccoaFiveGhzGate {
     private var lastFrequency = 0
     private var lastFrequencyAt = 0L
 
-    /** 建组前调用。返回是否被平台接受；{@code false} 只意味着这层偏置没生效。 */
+    /**
+     * 建组前调用。返回是否被平台接受；{@code false} 只意味着这层偏置没生效。
+     *
+     * @param useUpperBand 与 AA 路共用「Use the upper 5 GHz range」偏好：请求 UNII-3 的 149
+     *   而不是 UNII-1 的 36（仅某些监管域拒收 UNII-1 时才需要）。
+     */
     @JvmStatic
-    fun apply(context: Context, logger: Logger) {
+    fun apply(context: Context, logger: Logger, useUpperBand: Boolean = false) {
         main.post {
             val ch = ensureChannel(context, logger) ?: return@post
-            val target = P2pOperatingChannelPolicy.CHANNEL_LOWER
+            val target = if (useUpperBand) P2pOperatingChannelPolicy.CHANNEL_UPPER
+                         else P2pOperatingChannelPolicy.CHANNEL_LOWER
             WifiP2pChannelCompat.setOperatingChannel(manager!!, ch, target) { applied, detail ->
                 if (applied) {
                     restrictionApplied = true

@@ -228,7 +228,7 @@ public class IccoaManager {
     private static final long RE_ADVERTISE_DELAY_MS = 1200L;
 
     /**
-     * 「仅 5G」开关的本地快照。
+     * 「仅 5G」的本地快照（实际生效值，开关源见 {@link #refreshFiveGhzOnly()}）。
      *
      * <p>这条路的 P2P 组由小米 UCar SDK 建（内部 "set channel to 0" 自动选），MiAuto 不能直接
      * 指定频段。开关打开后只做两件尽力而为的事：建组前用隐藏 setWifiP2pChannels 把整机 P2P 工作
@@ -302,6 +302,8 @@ public class IccoaManager {
      * 连上取、失败 / 断开 / 停机放。
      */
     private final SessionKeepAlive keepAlive;
+    /** AP 复用注入维护层（方案 G4）：建链前注入 + 热点状态跟随 + 路径二补偿。 */
+    private final ApReuseMaintenance apReuse;
 
     /**
      * 昼夜主题诊断采样器（只读为主；只有 adb 显式设了强制值才会向手机发包）。
@@ -886,6 +888,8 @@ public class IccoaManager {
         this.keepAlive = new SessionKeepAlive(this.appCtx, this::log);
         this.fallback = new FallbackBleAdvertiser(this.appCtx, this::log);
         this.dayNight = new DayNightProbe(this.appCtx, this::log, this::sendDayNightForProbe);
+        // AP 复用维护层（G4）：flag 关闭时不 bind、不注入、几乎无痕 —— 见 ApReuseGuard.isArmed。
+        this.apReuse = new ApReuseMaintenance(this.appCtx, this::log);
     }
 
     public void setScreenSize(int w, int h) {
@@ -1459,6 +1463,9 @@ public class IccoaManager {
         //   OPENHU。车上没有 adb，这是唯一能把「no focus, drop data」「WfdSinkStopped」
         //   这类判死因的行带回实验室的通道。幂等，重复调用无害。
         SdkLogCapture.start();
+        // ★ AP 复用（G4）：注册热点状态广播并做一次建链前注入。全部动作在维护层自己的
+        //   后台线程串行执行；flag 关闭时 isArmed 不过，连 bindService 都不发生（零副作用）。
+        apReuse.onManagerStart();
         // 新一轮由人发起的链路：phase 时间线从这里重新记，避免把上一次的残留混进失败现场。
         synchronized (phaseHistory) {
             phaseHistory.clear();
@@ -1668,6 +1675,7 @@ public class IccoaManager {
         releaseAudio();
         keepAlive.release();
         dayNight.stop();
+        apReuse.onSessionDown("stop()");
         stopLocationFeed();
         lastFrame.invalidate("链路彻底停止（stop）");
         resetTouchStats();
@@ -1785,7 +1793,8 @@ public class IccoaManager {
         //   这里就退化成「不干预」，最终以 verifyFiveGhz() 读到的实频为准。
         refreshFiveGhzOnly();
         if (fiveGhzOnly) {
-            IccoaFiveGhzGate.apply(appCtx, this::log);
+            IccoaFiveGhzGate.apply(appCtx, this::log,
+                    new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhzUpperBand());
         }
         boolean ok = adapter.startAdvertise();
         // 空转期每次重播都会走到这里，30 秒一条没有判读价值；首次与「刚连上又掉了」
@@ -1805,15 +1814,24 @@ public class IccoaManager {
     }
 
     /**
-     * 重读「仅 5G」开关；设置页保存后下一次广播/连接即生效，不需要重启进程。
+     * 重读「仅 5G」的实际生效值；设置页保存后下一次广播/连接即生效，不需要重启进程。
      *
-     * <p>顺带处理「开→关」的跃迁：关掉开关时若已经把信道限制下发给了平台，必须当场撤销，
-     * 否则用户以为自己关掉了，实际整机 P2P 还钉在 5G 上（限制存在 supplicant 里，不在本进程）。
+     * <p>2026-10-24 起不再有独立偏好：改由全局 5G 开关 {@code ask-five-ghz}
+     * （"Ask for 5 GHz"，车载热点频段顺序 / AA 遗留信道请求 / 本路闸门共用的唯一入口）驱动；
+     * 上频段偏好 {@code ask-five-ghz-upper} 一并透传给建组前偏置。
+     *
+     * <p>两个口径：
+     * <ul>
+     *   <li>开关源即全局 {@code ask-five-ghz}（"Ask for 5 GHz"），不再叠加任何例外 —— 原先压制
+     *       本闸门的调试开关 debugForceP2pBand24 已删除，其「强制 2.4G」语义由关掉本开关承担；</li>
+     *   <li>「开→关」的跃迁仍要当场撤销已下发的信道限制，否则用户以为关掉了，
+     *       实际整机 P2P 还钉在 5G 上（限制存在 supplicant 里，不在本进程）。</li>
+     * </ul>
      */
     private void refreshFiveGhzOnly() {
         boolean previous = fiveGhzOnly;
         try {
-            fiveGhzOnly = new com.andrerinas.openheadunit.utils.Settings(appCtx).getIccoaFiveGhzOnly();
+            fiveGhzOnly = new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhz();
         } catch (Throwable t) {
             fiveGhzOnly = false;
         }
@@ -2036,6 +2054,8 @@ public class IccoaManager {
                     // 会话一建立就把非音乐流的预缓冲水位抬起来：此刻导航/通知的播放器还没建，
                     // 但参数会被存进 mPlayersParams，建播放器时立刻被读取应用，所以不用等第一句播报。
                     primeBufferingFloors();
+                    // ★ AP 复用（G4）：会话建立只复查不补偿 —— 能建链说明凭据已到或走了别的通道。
+                    apReuse.onSessionUp();
                     // ★ SDK 在建链完成时会自己 stopAdvertise()，我们的兜底广播必须同步停 ——
                     //   会话期间还在广播，手机端会把车机当成「可连接的陌生设备」反复重扫，
                     //   廉价蓝牙/Wi-Fi 共用前端时还会互相抢时隙（掉线、卡顿的来源之一）。
@@ -2057,6 +2077,7 @@ public class IccoaManager {
                     // 把 phase 时间线完整摊开：单一 phase 值会被 SDK 的复位事件污染，
                     // 只有时间线能看出「笔直走完」还是「中途回退过」。
                     logConnectFailureContext(param);
+                    apReuse.onSessionDown("连接失败 code=" + param);
                     sessionActive = false;
                     sessionStartedAt = 0L;
                     stopHeartbeat();
@@ -2119,6 +2140,8 @@ public class IccoaManager {
                     dayNight.stop();
                     // 会话结束 = 那台手机的画面到此为止；留着会在下次连接的第一帧之前闪出旧画面。
                     lastFrame.invalidate("会话断开");
+                    // ★ AP 复用（G4）：断连即作废补偿代次，防止旧凭据推给下一台手机。
+                    apReuse.onSessionDown("state=" + state);
                     // state=5 的 param 恒为 -1（SDK 只在此报「投屏停止」），真实断开原因挂在随后
                     // 到达的 DISCONNECTED(1) 上。此处先完成统一收尾，但把「重连 / 停机」的判定让给
                     // 那条带真因的回调，避免对手机端主动断开抢跑一次多余的「异常断连 → 立即重播」。
@@ -2168,6 +2191,12 @@ public class IccoaManager {
             if (progress >= 10 && !sessionActive) {
                 // 手机已经找到我们、正在握手：让看门狗避开，并启动 90 秒自救计时。
                 negotiating = true;
+                // ★ G8 抢跑（必须同步执行，createSoftAp 紧随其后）：覆写 ShareLinkService
+                //   下发三值 + 注入 WifiApService，令 SDK 复用判定命中原生通知路径。
+                apReuse.preemptOnPhoneInfo();
+                // ★ AP 复用补偿窗口（路径二，G4）：手机马上会请求 AP 凭据，若 SDK 的 reuse
+                //   没命中（手填热点名 ≠ 手机请求名），按 1s/2.5s/5s 三次尝试补发通知。
+                apReuse.onNegotiationStart();
                 armRescue();
             }
         }
@@ -2342,7 +2371,11 @@ public class IccoaManager {
         log("建链方式：transport=" + transport + "（supportP2P=" + supportP2p
                 + " supportSoftAP=" + supportSoftAp + "）");
 
-        return new UCarConfig.Builder()
+        // G8b：AP 复用开启时经官方 API 声明车机热点凭据 —— UCarConnectProxy.open() 会把
+        // carConfig.getWifiSsid()/getWifiPassword() 传给 ShareLinkService.open()，从而
+        // createSoftAp 的 actualSsid = 手填值，复用判定得以命中（反编译 :556/:868/:736）。
+        // setter 对非法值会抛 IllegalArgumentException，先用与 SDK 同口径的策略层预校验。
+        UCarConfig.Builder cfgBuilder = new UCarConfig.Builder()
                 .setCarBrMac(carId)                  // 必须恰好 6 字节
                 .setDpi(dpi)                         // 120..640
                 .setRealDpi(realDpi)                 // 120..640
@@ -2361,8 +2394,16 @@ public class IccoaManager {
                 .setSupportLowLatencyDecodingMode(false)
                 .setSupportPOINav(false)
                 .setCcdFilePath("ccd.data")
-                .setSupportedWorkModes(workMode)
-                .build();
+                .setSupportedWorkModes(workMode);
+        String apSsid = ApReusePrefs.ssid(appCtx);
+        String apPwd = ApReusePrefs.password(appCtx);
+        if (ApReusePrefs.flag(appCtx) && "ap".equals(transport)
+                && ApReusePolicy.isValidSsid(apSsid) && ApReusePolicy.isValidPassphrase(apPwd)) {
+            cfgBuilder = cfgBuilder.setWifiSsid(apSsid).setWifiPassword(apPwd);
+            log("UCarConfig：声明车机热点凭据（ssid=" + ApReusePrefs.mask(apSsid) + " pwdLen="
+                    + (apPwd == null ? 0 : apPwd.length()) + "）—— official API 通道");
+        }
+        return cfgBuilder.build();
     }
 
     private static int clamp(int v, int lo, int hi) {

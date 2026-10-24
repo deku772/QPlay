@@ -11,6 +11,14 @@
             <action android:name="android.settings.WIFI_SETTINGS" />
         </intent>
         <!--
+            AP 复用引导（方案 G2）：跳转「车机热点设置」前用 resolveActivity 探测热点页是否
+            存在（不存在则降级跳无线设置总入口）。targetSdk 30+ 包可见性会滤掉未声明的
+            intent，必须显式声明这个 action 才能探得到。
+        -->
+        <intent>
+            <action android:name="com.android.settings.WIFI_TETHER_SETTINGS" />
+        </intent>
+        <!--
             「返回车机」要用 resolveActivity(ACTION_MAIN + CATEGORY_HOME) 判断对方是不是真的桌面
             （见 utils/SystemHome）。targetSdk 30+ 的包可见性会过滤掉未声明的包，那个解析可能直接
             返回 null，于是按钮静默退回 moveTaskToBack —— 也就是这条 bug 原本要修的行为。
@@ -79,7 +87,6 @@
     <!-- 在线更新：无 root/Shizuku 时回退系统安装界面需要本权限（Android 8+ 另需用户在
          「允许安装未知应用」里给本 App 单选授权，见 com.miauto.app.update.InstallDispatcher） -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.ACCESS_SUPERUSER" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.BROADCAST_STICKY" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -104,18 +111,19 @@
          SDK 的 BLE 广播、WiFi AP/P2P 会话协商、信任设备(Peer)数据库都依赖这些权限；
          缺失时 UCarAdapter.startAdvertise() 静默失败 —— 手机端根本发现不到车机，
          表现为「不弹窗连接、界面无配对码、点按钮无效」。
+
+         注（2026-10-24 G6 清理）：SDK 样本里的 BLUETOOTH_PRIVILEGED / LOCAL_MAC_ADDRESS /
+         NETWORK_SETTINGS / NETWORK_STACK / TETHER_PRIVILEGED / OVERRIDE_WIFI_CONFIG 均为
+         signature|privileged 级，普通安装永远不会被授予（granted=false），属死声明，已移除。
+         AP 通道复用走「用户手开热点 + 同进程反射注入」，不依赖这些特权权限
+         （见 analysis/2026-10-24-零权限热点引导与复用方案.md §2）。ACCESS_SUPERUSER 同批移除
+         （请求 root 走 libsu 的运行时 su，不靠清单声明）。
          ================================================================================ -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.MANAGE_USB" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-    <uses-permission android:name="android.permission.LOCAL_MAC_ADDRESS" />
-    <uses-permission android:name="android.permission.NETWORK_SETTINGS" />
-    <uses-permission android:name="android.permission.NETWORK_STACK" />
-    <uses-permission android:name="android.permission.TETHER_PRIVILEGED" />
-    <uses-permission android:name="android.permission.OVERRIDE_WIFI_CONFIG" />
 
     <application
         android:name=".App"

@@ -950,7 +950,7 @@
     <string name="setup_automatic_control_needs_permission">自動控制需要權限</string>
     <string name="setup_built_in_car_hotspot">車機內建熱點</string>
     <string name="setup_car_hotspot_details">車機熱點詳細資料</string>
-    <string name="setup_car_hotspot_hint">使用車機本身的熱點。若可用，請在車機設定中選擇 5 GHz。</string>
+    <string name="setup_car_hotspot_hint">仍透過 Wi-Fi Direct（P2P）與手機連線：手機無法透過車機熱點存取網際網路，連線後手機端也不會顯示已連接 Wi-Fi 的提示。資料經區域網路傳輸、連線更穩定；需要您手動開啟車機熱點。</string>
     <string name="setup_choose_connection">1 · 選擇連線方式</string>
     <string name="setup_configure_hotspot">2 · 設定車機熱點</string>
     <string name="setup_done_return_to_diauto">完成 · 返回 DiAuto</string>
@@ -958,7 +958,7 @@
     <string name="setup_existing_connection_hint">你現有的連線設定已儲存。請選擇上方任一無線選項以使用此引導設定。</string>
     <string name="setup_hide_keyboard">隱藏鍵盤</string>
     <string name="setup_hotspot_copy_hint">請從車機熱點設定複製名稱與密碼。在此儲存不會變更車機熱點。</string>
-    <string name="setup_hotspot_instructions">請在車機設定中開啟熱點，若可用請選擇 5 GHz。確實複製其名稱與密碼。連線時請保持熱點開啟。你不需要在手機上手動加入；在你點選「連接手機」後，DiAuto 會透過藍牙傳送這些資訊。</string>
+    <string name="setup_hotspot_instructions">請在車機設定中開啟熱點，若可用請選擇 5 GHz。確實複製其名稱與密碼。連線時請保持熱點開啟。你不需要在手機上手動加入；在你點選「連接手機」後，DiAuto 會透過藍牙傳送這些資訊。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
     <string name="setup_hotspot_name">熱點名稱</string>
     <string name="setup_hotspot_off">車機熱點已關閉 · 請先開啟再連線。</string>
     <string name="setup_hotspot_on">車機熱點已開啟 · 請確認車機設定中已選擇 5 GHz。</string>
@@ -966,6 +966,7 @@
     <string name="setup_hotspot_pending">完成設定 · 儲存熱點資訊以使用此模式。</string>
     <string name="setup_hotspot_unknown">無法取得熱點狀態 · 請在車機設定中確認。</string>
     <string name="setup_intro">設定一次，下次上路即可使用。</string>
+    <string name="setup_update_notice">更新須知：安裝本版後，請先在系統設定中清除本應用程式的既有資料，並在手機端刪除原有的連線記錄後重新配對；切換「車機熱點」或「Wi-Fi Direct」模式後，必須儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
     <string name="setup_invalid_hotspot_name">請輸入熱點名稱（1–32 位元組）</string>
     <string name="setup_invalid_hotspot_password">請輸入熱點密碼（8–63 個 ASCII 字元）</string>
     <string name="setup_not_set">未設定</string>
@@ -987,7 +988,7 @@
     <string name="setup_usb_instructions">請使用 USB 傳輸線與車機的 USB 資料埠。解鎖手機，並在 DiAuto 主畫面點選「以 USB 連接」。不需要設定熱點。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">替代設定 · 需要開啟車機的 Wi-Fi 開關。2.4 GHz 連線可能出現卡頓。</string>
-    <string name="setup_wifi_direct_instructions">請開啟車機的 Wi-Fi 開關。在被要求時允許「位置」/「附近的裝置」，並在 Android 詢問時啟用「位置」。若播放出現卡頓，請嘗試使用 5 GHz 的車機內建熱點。</string>
+    <string name="setup_wifi_direct_instructions">請開啟車機的 Wi-Fi 開關。在被要求時允許「位置」/「附近的裝置」，並在 Android 詢問時啟用「位置」。若播放出現卡頓，請嘗試使用 5 GHz 的車機內建熱點。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
 
     <string name="auto_start_no_paired_devices">找不到已配對的藍牙裝置</string>
     <string name="auto_start_unknown_device">未知裝置</string>
@@ -1040,4 +1041,5 @@
     <string name="cluster_map_trigger_always">常開</string>
     <string name="cluster_map_trigger_cruise">巡航與導航</string>
     <string name="cluster_map_trigger_navigation">僅導航</string>
+
 </resources>

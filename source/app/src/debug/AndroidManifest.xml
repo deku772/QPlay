@@ -12,5 +12,7 @@
              android.permission.DUMP, so neither may be promoted to src/main/AndroidManifest.xml. -->
         <receiver android:name="com.andrerinas.openheadunit.hud.HudStatusReceiver" android:exported="true" android:permission="android.permission.DUMP" />
         <activity android:name="com.andrerinas.openheadunit.hud.StandaloneHudDemoActivity" android:exported="true" android:permission="android.permission.DUMP" />
+        <!-- AP 复用 POC 探针（只读，不调 startTethering）：同上，仅 debug 变体存在，DUMP 守门。 -->
+        <receiver android:name="com.miauto.app.ApReusePocProbe" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>

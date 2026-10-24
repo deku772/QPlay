@@ -498,50 +498,48 @@ class Settings(private val context: Context) {
         set(value) { prefs.edit().putString("debug-force-memory-profile", value?.name).apply() }
 
     /**
-     * Puts the Native AA WiFi Direct group on 2.4 GHz instead of asking for 5 GHz.
+     * 「Ask for 5 GHz」——本 App 里**唯一**的 5G 开关，关掉它就是原来调试项
+     * 「Force WiFi Direct onto 2.4 GHz」的替代（该调试项已删除，避免两个反向开关互相打架）。
+     * 四条路都吃它：
      *
-     * Off by default, and it is a rig lever rather than a preference: 5 GHz is what a working
-     * session runs on and nothing here recommends moving off it. What it exists for is that the
-     * link-outage reports come from 2.4 GHz head units and the rig could never be put on that band
-     * - the group is requested as 5 GHz and any group that lands on 2.4 GHz is torn down and
-     * remade. Both of those are turned off together by this one flag; see
-     * [com.andrerinas.openheadunit.aap.NativeGroupBandPolicy], which is where the coupling lives.
+     * - **车载热点（AP，AA 路）**：开 = 热点先试 5 GHz、2.4 GHz 仅作回退（[com.andrerinas.openheadunit.aap.SoftApBandPolicy]
+     *   的频段顺序由它驱动）；关 = 只按 2.4 GHz 起热点，不请求 5G。
+     * - **Wi-Fi Direct（AA 路，全版本）**：开 = Android 10+ 经受支持的频段请求要 5 GHz（落在 2.4G
+     *   的组会被拆掉重建），Android 9 及以下经隐藏 `setWifiP2pChannels` 请求 5G 工作信道（见
+     *   [com.andrerinas.openheadunit.aap.P2pOperatingChannelPolicy]，请求是禁用频率表：P2P 固件
+     *   撑不起 5G GO 的车机不会回落 2.4G 而是建不出组，bring-up 会清掉限制重试一次）；
+     *   关 = Android 10+ 直接按 2.4 GHz 频段建组且不重建，Android 9 及 below 不做任何信道请求。
+     * - **CarWith（ICCOA 路，不限系统版本）**：开 = 建组前经 [com.miauto.app.IccoaFiveGhzGate] 请求
+     *   5G 信道，组建起后读实际频率，落在 2.4G 就停机（UCar SDK 会自行复位信道，只能尽力而为）；
+     *   关 = 不偏置不校验。
      *
-     * Applies to the next group, so it needs a reconnect rather than only a settings write.
+     * 默认关。历史：本项原名 `p2pLegacyFiveGhz`（键 `p2p-legacy-5ghz`），曾只覆盖 Wi-Fi Direct
+     * 的 legacy 路（Android 10+ 恒 5G、由独立的调试开关强制 2.4）；2026-10-24 起语义扩展为全路
+     * 统一开关并吸收该调试项。存储键迁移到 `ask-five-ghz`，读取时回退旧键，写入后清除旧键。
      */
-    var debugForceP2pBand24: Boolean
-        get() = prefs.getBoolean("debug-force-p2p-band-24", false)
-        set(value) { prefs.edit().putBoolean("debug-force-p2p-band-24", value).apply() }
+    var askFiveGhz: Boolean
+        get() = prefs.getBoolean("ask-five-ghz", prefs.getBoolean("p2p-legacy-5ghz", false))
+        set(value) {
+            prefs.edit().putBoolean("ask-five-ghz", value).remove("p2p-legacy-5ghz").apply()
+        }
 
     /**
-     * On a device with no band API, asks the P2P stack for a 5 GHz operating channel.
-     *
-     * Below API 29 there is no `WifiP2pConfig.Builder`, so the group's band is the driver's choice
-     * and this app has never had a say in it - which is every pre-Android-10 head unit, including
-     * both units in the periodic-outage reports. The hidden `setWifiP2pChannels` is the one lever
-     * left; see [com.andrerinas.openheadunit.aap.P2pOperatingChannelPolicy].
-     *
-     * **Off by default, and it should stay off until a unit reports back.** The request is a
-     * disallowed-frequency list, so a unit whose P2P firmware cannot host a 5 GHz group owner is not
-     * left on 2.4 GHz - it is left unable to form a group at all. The bring-up clears the restriction
-     * and retries once when that happens, but an opt-in costs nothing and a wrong default costs
-     * every pre-Q unit its connection.
-     *
-     * Ignored from API 29 up, where the supported band request does this properly.
-     */
-    var p2pLegacyFiveGhz: Boolean
-        get() = prefs.getBoolean("p2p-legacy-5ghz", false)
-        set(value) { prefs.edit().putBoolean("p2p-legacy-5ghz", value).apply() }
-
-    /**
-     * Asks for UNII-3 (channel 149) instead of UNII-1 (channel 36) when [p2pLegacyFiveGhz] is on.
+     * Asks for UNII-3 (channel 149) instead of UNII-1 (channel 36) when [askFiveGhz] is on.
      *
      * Both are non-DFS and channel 36 is what the reference implementations use, so this exists only
-     * for a regulatory domain that refuses the lower range.
+     * for a regulatory domain that refuses the lower range. Applies wherever a 5 GHz **channel** is
+     * requested: the Wi-Fi Direct legacy request (API < 29, [com.andrerinas.openheadunit.aap.P2pOperatingChannelPolicy])
+     * and the ICCOA pre-group bias on any Android version ([com.miauto.app.IccoaFiveGhzGate]). The
+     * car hotspot's and Android 10+'s band requests choose a band only (5 GHz vs 2.4 GHz) and have
+     * no channel choice, so this item cannot reach them.
+     *
+     * 存储键同 [askFiveGhz] 迁移到 `ask-five-ghz-upper`（旧键 `p2p-legacy-5ghz-upper` 回退后清除）。
      */
-    var p2pLegacyFiveGhzUpperBand: Boolean
-        get() = prefs.getBoolean("p2p-legacy-5ghz-upper", false)
-        set(value) { prefs.edit().putBoolean("p2p-legacy-5ghz-upper", value).apply() }
+    var askFiveGhzUpperBand: Boolean
+        get() = prefs.getBoolean("ask-five-ghz-upper", prefs.getBoolean("p2p-legacy-5ghz-upper", false))
+        set(value) {
+            prefs.edit().putBoolean("ask-five-ghz-upper", value).remove("p2p-legacy-5ghz-upper").apply()
+        }
 
     /**
      * Asks the decoder for low-latency mode, through whichever key its vendor understands.
@@ -869,17 +867,6 @@ class Settings(private val context: Context) {
     var reopenOnReconnection: Boolean
         get() = prefs.getBoolean("reopen-on-reconnection", true)
         set(value) { prefs.edit().putBoolean("reopen-on-reconnection", value).apply() }
-
-    /**
-     * ICCOA 路「仅 5G」。
-     *
-     * 小米 UCar SDK 建 P2P 组时自己把信道复位成 0（自动选），MiAuto 不能直接指定频段。打开本项后
-     * 做两件尽力而为的事：建组前把整机 P2P 工作信道请求到 5G；组建起后读实际频率，落在 2.4G 就
-     * 停机（不自动重连，避免「拒了又连」的循环）。默认关，关掉即恢复原行为并撤销已下发的信道限制。
-     */
-    var iccoaFiveGhzOnly: Boolean
-        get() = prefs.getBoolean("iccoa-five-ghz-only", false)
-        set(value) { prefs.edit().putBoolean("iccoa-five-ghz-only", value).apply() }
 
     var autoConnectPriorityOrder: List<String>
         get() {

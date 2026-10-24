@@ -891,14 +891,15 @@
     <string name="setup_edit_hotspot">编辑已保存的热点 · %1$s</string>
     <string name="setup_not_set">未设置</string>
     <string name="setup_intro">一次设置，下次出行即可使用。</string>
+    <string name="setup_update_notice">更新须知：安装本版后，请先在系统设置中清除本应用的既有数据，并在手机端删除原有的连接记录后重新配对；切换「车载热点」或「Wi-Fi Direct」模式后，必须保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_saved_details_hint">信息会保持保存。更改将在下次连接时生效。</string>
     <string name="setup_choose_connection">1 · 选择连接方式</string>
     <string name="setup_built_in_car_hotspot">车载热点</string>
-    <string name="setup_car_hotspot_hint">使用车辆自带的热点。如支持，请在车辆设置中选择 5 GHz。</string>
+    <string name="setup_car_hotspot_hint">仍通过 Wi-Fi Direct（P2P）与手机连接：手机无法通过车机热点访问互联网，连接后手机端也不会显示已连接 Wi-Fi 的提示。数据经局域网传输、连接更稳定；需要您手动开启车载热点。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">备选方式 · 需要打开车辆 Wi-Fi 开关。2.4 GHz 连接可能卡顿。</string>
     <string name="setup_configure_hotspot">2 · 设置车载热点</string>
-    <string name="setup_hotspot_instructions">在车辆设置中打开热点，如支持则选择 5 GHz。准确复制名称和密码，连接时保持热点开启。无需在手机上手动加入热点；点击连接手机后，DiAuto 会通过蓝牙发送连接信息。</string>
+    <string name="setup_hotspot_instructions">在车辆设置中打开热点，如支持则选择 5 GHz。准确复制名称和密码，连接时保持热点开启。无需在手机上手动加入热点；点击连接手机后，DiAuto 会通过蓝牙发送连接信息。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>
     <string name="setup_hotspot_off">车载热点已关闭 · 请在连接前开启。</string>
     <string name="setup_hotspot_unknown">无法获取热点状态 · 请在车辆设置中检查。</string>
@@ -913,7 +914,7 @@
     <string name="setup_select_mode">2 · 选择上方的连接方式</string>
     <string name="setup_existing_connection_hint">现有连接设置已保存。选择上方的一种无线方式以使用此设置向导。</string>
     <string name="setup_prepare_car">2 · 准备车辆</string>
-    <string name="setup_wifi_direct_instructions">打开车辆 Wi-Fi 开关。按提示允许位置信息和附近设备权限，并在 Android 要求时开启定位。如播放卡顿，请尝试 5 GHz 车载热点。</string>
+    <string name="setup_wifi_direct_instructions">打开车辆 Wi-Fi 开关。按提示允许位置信息和附近设备权限，并在 Android 要求时开启定位。如播放卡顿，请尝试 5 GHz 车载热点。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_pair_and_connect">3 · 配对并连接</string>
     <string name="setup_pair_instructions">保持 Android 手机的蓝牙和 Wi-Fi 开启，与车辆蓝牙配对。返回 DiAuto，点击连接手机并选择手机。在手机上接受 Android Auto 提示。不需要车辆流量套餐；移动数据取决于手机的网络设置。</string>
     <string name="setup_open_bluetooth_settings">打开蓝牙设置</string>
@@ -1064,7 +1065,10 @@
     <string name="update_shell_failed">静默安装失败（%1$s），将改用系统安装界面</string>
     <string name="update_no_privileged">无 root / Shizuku 权限，将拉起系统安装界面</string>
     <string name="update_unknown_sources_guide">MiAuto 需要「允许安装未知应用」权限，请在下一页允许</string>
-    <string name="iccoa_five_ghz_only">仅 5G</string>
-    <string name="iccoa_five_ghz_only_description">尽力而为：建组前请求 5G 工作信道（已有 P2P 组时该请求会被平台拒绝，属正常），连上后读实际频率，落在 2.4G 就停止本次连接并在主页提示。UCar SDK 可能自行复位信道。</string>
-    <string name="category_iccoa_cast">CarWith 投屏</string>
+
+    <!-- 5 GHz 开关（显示与性能 → 高端）：AA / ICCOA 共用的唯一 5G 入口 -->
+    <string name="ask_five_ghz">请求 5 GHz</string>
+    <string name="ask_five_ghz_description">所有链路共用的 5G 开关。车载热点：开 = 优先 5G（2.4G 兜底），关 = 仅 2.4G。Wi-Fi Direct：开 = 请求 5G（Android 10+ 落在 2.4G 的组会被拆除重建；Android 9 及更早版本请求 5G 信道，射频不支持时建组失败并自动重试一次），关 = 使用 2.4G。CarWith：开 = 建组前请求 5G 信道，组仍落在 2.4G 就停止本次连接；关 = 不干预。默认关闭，除非本机 5G 异常。下次连接生效。</string>
+    <string name="ask_five_ghz_upper">使用 5 GHz 高频段</string>
+    <string name="ask_five_ghz_upper_description">请求信道 149 而非 36，仅作用于有信道选择的 5G 请求：Wi-Fi Direct（Android 9 及更早）与 CarWith 建组前偏置。车载热点与 Android 10+ 的频段请求只选频段、不选信道，不受本项影响。需先开启「请求 5 GHz」，仅当信道 36 不可用时尝试。</string>
 </resources>

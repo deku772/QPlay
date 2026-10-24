@@ -12,10 +12,11 @@ package com.andrerinas.openheadunit.aap
  * `onGroupInfoAvailable` undoes any group that does not come up there, so the rig had two
  * independent reasons never to run the configuration the reports come from.
  *
- * The override is a debug lever, off by default, and it turns off *both* of those: asking for 2.4
- * GHz while leaving the mismatch retry armed would tear the group down as soon as it succeeded.
- * That coupling is the whole reason this is one object with a test rather than two booleans read in
- * two places.
+ * The 2.4 GHz override is driven by the user's "Ask for 5 GHz" switch inverted ("Ask for 5 GHz"
+ * off = put the group on 2.4 GHz; it used to be a separate debug switch), and it turns off *both*
+ * of those: asking for 2.4 GHz while leaving the mismatch retry armed would tear the group down as
+ * soon as it succeeded. That coupling is the whole reason this is one object with a test rather
+ * than two booleans read in two places.
  */
 object NativeGroupBandPolicy {
 

@@ -7,15 +7,16 @@ enum class ApBand { BAND_5GHZ, BAND_2GHZ }
  * Which band to bring the head unit's access point up on for wireless Android Auto, and in what
  * order to try.
  *
- * 5 GHz first is not a preference, it is what the link needs. On 2.4 GHz the handshake completes
- * and the projection then dies within seconds — a failure mode that reads as "Android Auto starts
- * and drops" and has cost several rounds of log-reading to recognise. The reference head unit
- * software running this route on the same class of hardware brings its AP up on channel 36, and
- * the AA protocol itself carries the phone's answer to the same question (`selected_wifi_channel
- * _type`, one of 2.4-only / 5-only / dual).
+ * 5 GHz first is what the link needs: on 2.4 GHz the handshake completes and the projection then
+ * dies within seconds — a failure mode that reads as "Android Auto starts and drops" and has cost
+ * several rounds of log-reading to recognise. The reference head unit software running this route on
+ * the same class of hardware brings its AP up on channel 36, and the AA protocol itself carries the
+ * phone's answer to the same question (`selected_wifi_channel_type`, one of 2.4-only / 5-only /
+ * dual).
  *
- * 2.4 GHz is kept only as a fallback for radios with no 5 GHz support at all, where the choice is
- * between a shaky link and none.
+ * Whether 5 GHz is attempted at all is not decided here: the caller passes the user's
+ * "Ask for 5 GHz" switch (`Settings.askFiveGhz`), which is the single entry point for forcing 5 GHz
+ * everywhere in the app. Off, the access point is asked for on 2.4 GHz only.
  */
 object SoftApBandPolicy {
 
@@ -23,8 +24,12 @@ object SoftApBandPolicy {
      * The bands to try, best first. Trying is the only way to find out: an app cannot ask whether
      * the soft AP will accept 5 GHz — `is5GHzBandSupported()` describes the station side, and
      * vendors ship radios that answer yes there and still refuse to host an AP on it.
+     *
+     * @param prefer5Ghz the user's "Ask for 5 GHz" switch. No default: every caller must say
+     *   explicitly which switch value it is acting on, so a new call site cannot silently revert
+     *   to always-5 GHz.
      */
-    fun attemptOrder(prefer5Ghz: Boolean = true): List<ApBand> =
+    fun attemptOrder(prefer5Ghz: Boolean): List<ApBand> =
         if (prefer5Ghz) listOf(ApBand.BAND_5GHZ, ApBand.BAND_2GHZ)
         else listOf(ApBand.BAND_2GHZ)
 

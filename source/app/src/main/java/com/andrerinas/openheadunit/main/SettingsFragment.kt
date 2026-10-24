@@ -80,7 +80,7 @@ class SettingsFragment : Fragment() {
     private val basicSettingIds = setOf(
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
-        "keymap", "version", "checkUpdate", "about", "iccoaFiveGhzOnly"
+        "keymap", "version", "checkUpdate", "about"
     )
 
     // Local state to hold changes before saving
@@ -128,7 +128,6 @@ class SettingsFragment : Fragment() {
     private var pendingBluetoothManagerServiceName: String? = null
     private var pendingManualSecondaryBluetoothServiceName: String? = null
     private var pendingNativeWifiVersionExchange: Boolean? = null
-    private var pendingIccoaFiveGhzOnly: Boolean? = null
     private var pendingNativeApTransport: Int? = null
     private var pendingHotspotSsid: String? = null
     private var pendingHotspotPassword: String? = null
@@ -265,7 +264,6 @@ class SettingsFragment : Fragment() {
         pendingBluetoothManagerServiceName = settings.bluetoothManagerServiceName
         pendingManualSecondaryBluetoothServiceName = settings.manualSecondaryBluetoothServiceName
         pendingNativeWifiVersionExchange = settings.nativeWifiVersionExchange
-        pendingIccoaFiveGhzOnly = settings.iccoaFiveGhzOnly
         pendingNativeApTransport = settings.nativeApTransport
         pendingHotspotSsid = settings.hotspotSsid
         pendingHotspotPassword = settings.hotspotPassword
@@ -377,7 +375,6 @@ class SettingsFragment : Fragment() {
         pendingBluetoothManagerServiceName = settings.bluetoothManagerServiceName
         pendingManualSecondaryBluetoothServiceName = settings.manualSecondaryBluetoothServiceName
         pendingNativeWifiVersionExchange = settings.nativeWifiVersionExchange
-        pendingIccoaFiveGhzOnly = settings.iccoaFiveGhzOnly
         pendingNativeApTransport = settings.nativeApTransport
         pendingHotspotSsid = settings.hotspotSsid
         pendingHotspotPassword = settings.hotspotPassword
@@ -530,7 +527,6 @@ class SettingsFragment : Fragment() {
         pendingBluetoothManagerServiceName?.let { settings.bluetoothManagerServiceName = it }
         pendingManualSecondaryBluetoothServiceName?.let { settings.manualSecondaryBluetoothServiceName = it }
         pendingNativeWifiVersionExchange?.let { settings.nativeWifiVersionExchange = it }
-        pendingIccoaFiveGhzOnly?.let { settings.iccoaFiveGhzOnly = it }
         pendingNativeApTransport?.let { settings.nativeApTransport = it }
         pendingHotspotSsid?.let { settings.hotspotSsid = it }
         pendingHotspotPassword?.let { settings.hotspotPassword = it }
@@ -646,7 +642,6 @@ class SettingsFragment : Fragment() {
                         pendingBluetoothManagerServiceName != settings.bluetoothManagerServiceName ||
                         pendingManualSecondaryBluetoothServiceName != settings.manualSecondaryBluetoothServiceName ||
                         pendingNativeWifiVersionExchange != settings.nativeWifiVersionExchange ||
-                        pendingIccoaFiveGhzOnly != settings.iccoaFiveGhzOnly ||
                         pendingNativeApTransport != settings.nativeApTransport ||
                         pendingHotspotSsid != settings.hotspotSsid ||
                         pendingHotspotPassword != settings.hotspotPassword ||
@@ -812,21 +807,8 @@ class SettingsFragment : Fragment() {
         }
 
         // --- CarWith / ICCOA ---
-        // 「无线连接」整段在 ICCOA_ONLY 构建里被 isHiddenByIccoaOnly() 隐藏（AA 专属），
-        // 所以这条开关必须自成一个分区，放在那个分区里永远不会显示。
-        items.add(SettingItem.CategoryHeader("iccoaCast", R.string.category_iccoa_cast))
-
-        items.add(SettingItem.ToggleSettingEntry(
-            stableId = "iccoaFiveGhzOnly",
-            nameResId = R.string.iccoa_five_ghz_only,
-            descriptionResId = R.string.iccoa_five_ghz_only_description,
-            isChecked = pendingIccoaFiveGhzOnly ?: false,
-            onCheckedChanged = { isChecked ->
-                pendingIccoaFiveGhzOnly = isChecked
-                checkChanges()
-                updateSettingsList()
-            }
-        ))
+        // 「仅 5G」与 AP 通道复用配置均已合并到「设置 -> 连接设置」（ConnectionSetupFragment），
+        // 不再在本页单独暴露；偏好键（iccoa-five-ghz-only / ap_reuse 等）与读写口不变。
 
         // --- Wireless Connection ---
         items.add(SettingItem.CategoryHeader("wirelessConnection", R.string.category_wireless))
@@ -1958,46 +1940,35 @@ class SettingsFragment : Fragment() {
             }
         ))
 
-        // Puts the Native AA P2P group on 2.4 GHz, which the rig can otherwise never run: the group
-        // is requested as 5 GHz and any group that lands on 2.4 GHz is torn down and remade. Both of
-        // those come off together - see NativeGroupBandPolicy. Applies on the next connection.
-        items.add(SettingItem.ToggleSettingEntry(
-            stableId = "debugForceP2pBand24",
-            nameResId = R.string.debug_force_p2p_band_24,
-            descriptionResId = R.string.debug_force_p2p_band_24_description,
-            isChecked = settings.debugForceP2pBand24,
-            searchKeywords = "2.4 ghz band wifi direct p2p group native link outage",
-            onCheckedChanged = { isChecked ->
-                settings.debugForceP2pBand24 = isChecked
-                updateSettingsList()
-            }
-        ))
-
-        // Below Android 10 there is no band request at all, so this is the only lever those units
-        // have. Off by default: the request is a frequency whitelist, so a unit that cannot host a
+        // The single entry point for 5 GHz — and turning it OFF is how the group goes onto
+        // 2.4 GHz (the former "Force WiFi Direct onto 2.4 GHz" debug switch was folded into it,
+        // since the two asked for opposite bands): the car hotspot's band order (HotspotManager),
+        // the WiFi Direct group band on every Android version (WifiDirectManager), and the
+        // CarWith (ICCOA) 5 GHz gate (IccoaManager) all read this one switch. Off by default:
+        // the below-Android-10 request is a frequency whitelist, so a unit that cannot host a
         // 5 GHz group owner fails to create one rather than falling back - see the retry in
         // WifiDirectManager. Applies on the next connection.
         items.add(SettingItem.ToggleSettingEntry(
-            stableId = "p2pLegacyFiveGhz",
-            nameResId = R.string.p2p_legacy_5ghz,
-            descriptionResId = R.string.p2p_legacy_5ghz_description,
-            isChecked = settings.p2pLegacyFiveGhz,
-            searchKeywords = "5 ghz band wifi direct legacy android 9 channel 36 stutter",
+            stableId = "askFiveGhz",
+            nameResId = R.string.ask_five_ghz,
+            descriptionResId = R.string.ask_five_ghz_description,
+            isChecked = settings.askFiveGhz,
+            searchKeywords = "5 ghz band wifi direct p2p hotspot ap channel 36 stutter",
             onCheckedChanged = { isChecked ->
-                settings.p2pLegacyFiveGhz = isChecked
+                settings.askFiveGhz = isChecked
                 updateSettingsList()
             }
         ))
 
-        if (settings.p2pLegacyFiveGhz) {
+        if (settings.askFiveGhz) {
             items.add(SettingItem.ToggleSettingEntry(
-                stableId = "p2pLegacyFiveGhzUpperBand",
-                nameResId = R.string.p2p_legacy_5ghz_upper,
-                descriptionResId = R.string.p2p_legacy_5ghz_upper_description,
-                isChecked = settings.p2pLegacyFiveGhzUpperBand,
+                stableId = "askFiveGhzUpperBand",
+                nameResId = R.string.ask_five_ghz_upper,
+                descriptionResId = R.string.ask_five_ghz_upper_description,
+                isChecked = settings.askFiveGhzUpperBand,
                 searchKeywords = "channel 149 upper 5 ghz unii region",
                 onCheckedChanged = { isChecked ->
-                    settings.p2pLegacyFiveGhzUpperBand = isChecked
+                    settings.askFiveGhzUpperBand = isChecked
                     updateSettingsList()
                 }
             ))
