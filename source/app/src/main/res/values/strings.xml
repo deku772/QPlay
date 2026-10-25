@@ -978,7 +978,6 @@
     <string name="setup_edit_hotspot">Edit saved hotspot · %1$s</string>
     <string name="setup_not_set">Not set</string>
     <string name="setup_intro">Set up once. Ready for the next drive.</string>
-    <string name="setup_update_notice">Update notice: after installing this version, clear this app\'s existing data in system settings and delete the old connection record on your phone, then pair again. After switching between Car hotspot and Wi-Fi Direct, you must save the configuration and restart the app, otherwise the connection may fail.</string>
     <string name="setup_saved_details_hint">Your details stay saved. Changes apply to the next connection.</string>
     <string name="setup_choose_connection">1 · Choose your connection</string>
     <string name="setup_built_in_car_hotspot">Built-in car hotspot</string>
@@ -990,7 +989,7 @@
     <string name="setup_restart_needed_now">Restart now</string>
     <string name="setup_restart_needed_later">Later</string>
     <string name="setup_configure_hotspot">2 · Set up the car hotspot</string>
-    <string name="setup_hotspot_instructions">Turn on the hotspot in the car settings and select 5 GHz if available. Copy its name and password exactly. Leave the hotspot on when connecting. You do not need to join it manually on your phone; DiAuto sends the details over Bluetooth after you tap Connect phone. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
+    <string name="setup_hotspot_instructions">Turn on the hotspot in the car settings and select 5 GHz if available. Copy its name and password exactly. Leave the hotspot on when connecting. You do not need to join it manually on your phone; MiAuto sends the details over Bluetooth after you tap Connect phone. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>
     <string name="setup_hotspot_off">Car hotspot is off · Turn it on before connecting.</string>
     <string name="setup_hotspot_unknown">Hotspot status unavailable · Check it in car settings.</string>
@@ -1009,12 +1008,12 @@
     <string name="setup_p2p_hotspot_conflict_hint">The built-in car hotspot is currently ON. It occupies the wireless radio and can make Wi-Fi Direct pairing fail (error 10003/10008). The app cannot turn it off itself — please switch it off in system settings, then connect.</string>
     <string name="setup_p2p_turn_off_hotspot">Turn off the car hotspot (open system settings)</string>
     <string name="setup_pair_and_connect">3 · Pair and connect</string>
-    <string name="setup_pair_instructions">Keep Bluetooth and Wi-Fi on your Android phone. Pair with the car’s Bluetooth. Return to DiAuto, tap Connect phone and select your phone. Accept the Android Auto prompts on the phone. A car internet plan is not required; mobile data depends on your phone’s network settings.</string>
+    <string name="setup_pair_instructions">Keep Bluetooth and Wi-Fi on your Android phone. Pair with the car’s Bluetooth. Return to MiAuto, tap Connect phone and select your phone. Accept the CarWith prompts on the phone. A car internet plan is not required; mobile data depends on your phone’s network settings.</string>
     <string name="setup_open_bluetooth_settings">Open Bluetooth settings</string>
     <string name="setup_review_app_permissions">Review app permissions</string>
-    <string name="setup_done_return_to_diauto">Done · Return to DiAuto</string>
+    <string name="setup_done_return_to_diauto">Done · Return to MiAuto</string>
     <string name="setup_prefer_a_cable">Prefer a cable?</string>
-    <string name="setup_usb_instructions">Use a USB data cable and the car’s USB data port. Unlock your phone and tap Connect with USB on DiAuto’s home screen. No hotspot setup is needed.</string>
+    <string name="setup_usb_instructions">Use a USB data cable and the car’s USB data port. Unlock your phone and tap Connect with USB on MiAuto’s home screen. No hotspot setup is needed.</string>
     <string name="setup_hotspot_copy_hint">Copy the name and password from the car’s hotspot settings. Saving here does not change the car’s hotspot.</string>
     <string name="setup_hotspot_name">Hotspot name</string>
     <string name="setup_hotspot_password">Hotspot password</string>

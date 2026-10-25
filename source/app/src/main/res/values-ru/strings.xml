@@ -895,7 +895,7 @@
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">Другой вариант · Включите Wi-Fi автомобиля. На частоте 2,4 ГГц возможны прерывания.</string>
     <string name="setup_configure_hotspot">2 · Настройте точку доступа автомобиля</string>
-    <string name="setup_hotspot_instructions">Включите точку доступа в настройках автомобиля и по возможности выберите 5 ГГц. Точно скопируйте имя и пароль. Не выключайте точку доступа при подключении. Подключать телефон к ней вручную не нужно: DiAuto передаст данные по Bluetooth после нажатия «Подключить телефон».</string>
+    <string name="setup_hotspot_instructions">Включите точку доступа в настройках автомобиля и по возможности выберите 5 ГГц. Точно скопируйте имя и пароль. Не выключайте точку доступа при подключении. Подключать телефон к ней вручную не нужно: MiAuto передаст данные по Bluetooth после нажатия «Подключить телефон».</string>
     <string name="setup_hotspot_on">Точка доступа включена · Проверьте, что выбрано 5 ГГц.</string>
     <string name="setup_hotspot_off">Точка доступа выключена · Включите её перед подключением.</string>
     <string name="setup_hotspot_unknown">Состояние точки доступа недоступно · Проверьте настройки автомобиля.</string>
@@ -912,12 +912,12 @@
     <string name="setup_prepare_car">2 · Подготовьте автомобиль</string>
     <string name="setup_wifi_direct_instructions">Включите Wi-Fi автомобиля. Разрешите доступ к местоположению и устройствам поблизости и включите геолокацию по запросу Android. При прерываниях попробуйте точку доступа автомобиля на 5 ГГц.</string>
     <string name="setup_pair_and_connect">3 · Выполните сопряжение и подключитесь</string>
-    <string name="setup_pair_instructions">Оставьте Bluetooth и Wi-Fi телефона включёнными. Выполните сопряжение с автомобилем. Вернитесь в DiAuto, нажмите «Подключить телефон» и выберите телефон. Примите запросы Android Auto на телефоне. Интернет-тариф для автомобиля не нужен; мобильные данные зависят от сетевых настроек телефона.</string>
+    <string name="setup_pair_instructions">Оставьте Bluetooth и Wi-Fi телефона включёнными. Выполните сопряжение с автомобилем. Вернитесь в MiAuto, нажмите «Подключить телефон» и выберите телефон. Примите запросы CarWith на телефоне. Интернет-тариф для автомобиля не нужен; мобильные данные зависят от сетевых настроек телефона.</string>
     <string name="setup_open_bluetooth_settings">Открыть настройки Bluetooth</string>
     <string name="setup_review_app_permissions">Проверить разрешения приложения</string>
-    <string name="setup_done_return_to_diauto">Готово · Вернуться в DiAuto</string>
+    <string name="setup_done_return_to_diauto">Готово · Вернуться в MiAuto</string>
     <string name="setup_prefer_a_cable">Предпочитаете кабель?</string>
-    <string name="setup_usb_instructions">Используйте USB-кабель и USB-порт автомобиля с передачей данных. Разблокируйте телефон и нажмите «Подключить по USB» на главном экране DiAuto. Настраивать точку доступа не нужно.</string>
+    <string name="setup_usb_instructions">Используйте USB-кабель и USB-порт автомобиля с передачей данных. Разблокируйте телефон и нажмите «Подключить по USB» на главном экране MiAuto. Настраивать точку доступа не нужно.</string>
     <string name="setup_hotspot_copy_hint">Скопируйте имя и пароль из настроек точки доступа автомобиля. Сохранение здесь не меняет её настройки.</string>
     <string name="setup_hotspot_name">Имя точки доступа</string>
     <string name="setup_hotspot_password">Пароль точки доступа</string>

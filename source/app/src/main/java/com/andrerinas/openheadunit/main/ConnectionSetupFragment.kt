@@ -64,8 +64,6 @@ class ConnectionSetupFragment : Fragment() {
             setNavigationOnClickListener { findNavController().popBackStack() }
         })
         text(root, getString(R.string.setup_intro), 28)
-        // 更新须知（2026-10-25）：清数据重配对 + 两种无线模式改配置后必须重启。
-        text(root, getString(R.string.setup_update_notice), 15)
         text(root, getString(R.string.setup_saved_details_hint), 16)
         card(root, getString(R.string.setup_choose_connection)) { box ->
             val options = listOf(

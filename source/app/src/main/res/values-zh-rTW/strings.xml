@@ -953,12 +953,12 @@
     <string name="setup_car_hotspot_hint">仍透過 Wi-Fi Direct（P2P）與手機連線：手機無法透過車機熱點存取網際網路，連線後手機端也不會顯示已連接 Wi-Fi 的提示。資料經區域網路傳輸、連線更穩定；需要您手動開啟車機熱點。</string>
     <string name="setup_choose_connection">1 · 選擇連線方式</string>
     <string name="setup_configure_hotspot">2 · 設定車機熱點</string>
-    <string name="setup_done_return_to_diauto">完成 · 返回 DiAuto</string>
+    <string name="setup_done_return_to_diauto">完成 · 返回 MiAuto</string>
     <string name="setup_edit_hotspot">編輯已儲存的熱點 · %1$s</string>
     <string name="setup_existing_connection_hint">你現有的連線設定已儲存。請選擇上方任一無線選項以使用此引導設定。</string>
     <string name="setup_hide_keyboard">隱藏鍵盤</string>
     <string name="setup_hotspot_copy_hint">請從車機熱點設定複製名稱與密碼。在此儲存不會變更車機熱點。</string>
-    <string name="setup_hotspot_instructions">請在車機設定中開啟熱點，若可用請選擇 5 GHz。確實複製其名稱與密碼。連線時請保持熱點開啟。你不需要在手機上手動加入；在你點選「連接手機」後，DiAuto 會透過藍牙傳送這些資訊。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
+    <string name="setup_hotspot_instructions">請在車機設定中開啟熱點，若可用請選擇 5 GHz。確實複製其名稱與密碼。連線時請保持熱點開啟。你不需要在手機上手動加入；在你點選「連接手機」後，MiAuto 會透過藍牙傳送這些資訊。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
     <string name="setup_hotspot_name">熱點名稱</string>
     <string name="setup_hotspot_off">車機熱點已關閉 · 請先開啟再連線。</string>
     <string name="setup_hotspot_on">車機熱點已開啟 · 請確認車機設定中已選擇 5 GHz。</string>
@@ -966,7 +966,6 @@
     <string name="setup_hotspot_pending">完成設定 · 儲存熱點資訊以使用此模式。</string>
     <string name="setup_hotspot_unknown">無法取得熱點狀態 · 請在車機設定中確認。</string>
     <string name="setup_intro">設定一次，下次上路即可使用。</string>
-    <string name="setup_update_notice">更新須知：安裝本版後，請先在系統設定中清除本應用程式的既有資料，並在手機端刪除原有的連線記錄後重新配對；切換「車機熱點」或「Wi-Fi Direct」模式後，必須儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
     <string name="setup_invalid_hotspot_name">請輸入熱點名稱（1–32 位元組）</string>
     <string name="setup_invalid_hotspot_password">請輸入熱點密碼（8–63 個 ASCII 字元）</string>
     <string name="setup_not_set">未設定</string>
@@ -974,7 +973,7 @@
     <string name="setup_open_car_hotspot_settings">開啟車機熱點設定</string>
     <string name="setup_open_settings_manually">請從車機主畫面開啟設定。</string>
     <string name="setup_pair_and_connect">3 · 配對並連線</string>
-    <string name="setup_pair_instructions">請保持 Android 手機的藍牙與 Wi-Fi 開啟。與車機藍牙配對。返回 DiAuto，點選「連接手機」並選擇你的手機。在手機上接受 Android Auto 提示。不需要車機網路方案；行動數據取決於手機的網路設定。</string>
+    <string name="setup_pair_instructions">請保持 Android 手機的藍牙與 Wi-Fi 開啟。與車機藍牙配對。返回 MiAuto，點選「連接手機」並選擇你的手機。在手機上接受 CarWith 提示。不需要車機網路方案；行動數據取決於手機的網路設定。</string>
     <string name="setup_prefer_a_cable">偏好使用有線？</string>
     <string name="setup_prepare_car">2 · 準備車機</string>
     <string name="setup_review_app_permissions">檢查應用程式權限</string>
@@ -985,7 +984,7 @@
     <string name="setup_show_password">顯示密碼</string>
     <string name="setup_system_settings_access_allowed">已允許存取系統設定</string>
     <string name="setup_turn_hotspot_on_automatically">自動開啟熱點</string>
-    <string name="setup_usb_instructions">請使用 USB 傳輸線與車機的 USB 資料埠。解鎖手機，並在 DiAuto 主畫面點選「以 USB 連接」。不需要設定熱點。</string>
+    <string name="setup_usb_instructions">請使用 USB 傳輸線與車機的 USB 資料埠。解鎖手機，並在 MiAuto 主畫面點選「以 USB 連接」。不需要設定熱點。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">替代設定 · 需要開啟車機的 Wi-Fi 開關。2.4 GHz 連線可能出現卡頓。</string>
     <string name="setup_restart_needed_title">需要重新啟動應用</string>

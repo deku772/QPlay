@@ -891,7 +891,6 @@
     <string name="setup_edit_hotspot">编辑已保存的热点 · %1$s</string>
     <string name="setup_not_set">未设置</string>
     <string name="setup_intro">一次设置，下次出行即可使用。</string>
-    <string name="setup_update_notice">更新须知：安装本版后，请先在系统设置中清除本应用的既有数据，并在手机端删除原有的连接记录后重新配对；切换「车载热点」或「Wi-Fi Direct」模式后，必须保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_saved_details_hint">信息会保持保存。更改将在下次连接时生效。</string>
     <string name="setup_choose_connection">1 · 选择连接方式</string>
     <string name="setup_built_in_car_hotspot">车载热点</string>
@@ -903,7 +902,7 @@
     <string name="setup_restart_needed_now">立即重启</string>
     <string name="setup_restart_needed_later">稍后</string>
     <string name="setup_configure_hotspot">2 · 设置车载热点</string>
-    <string name="setup_hotspot_instructions">在车辆设置中打开热点，如支持则选择 5 GHz。准确复制名称和密码，连接时保持热点开启。无需在手机上手动加入热点；点击连接手机后，DiAuto 会通过蓝牙发送连接信息。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
+    <string name="setup_hotspot_instructions">在车辆设置中打开热点，如支持则选择 5 GHz。准确复制名称和密码，连接时保持热点开启。无需在手机上手动加入热点；点击连接手机后，MiAuto 会通过蓝牙发送连接信息。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>
     <string name="setup_hotspot_off">车载热点已关闭 · 请在连接前开启。</string>
     <string name="setup_hotspot_unknown">无法获取热点状态 · 请在车辆设置中检查。</string>
@@ -922,12 +921,12 @@
     <string name="setup_p2p_hotspot_conflict_hint">检测到车载热点已开启：热点会占用无线射频，可能导致 Wi-Fi 直连建链失败（错误码 10003/10008）。应用无法自行关闭热点，请先到系统设置手动关闭后再发起连接。</string>
     <string name="setup_p2p_turn_off_hotspot">前往系统设置关闭车载热点</string>
     <string name="setup_pair_and_connect">3 · 配对并连接</string>
-    <string name="setup_pair_instructions">保持 Android 手机的蓝牙和 Wi-Fi 开启，与车辆蓝牙配对。返回 DiAuto，点击连接手机并选择手机。在手机上接受 Android Auto 提示。不需要车辆流量套餐；移动数据取决于手机的网络设置。</string>
+    <string name="setup_pair_instructions">保持 Android 手机的蓝牙和 Wi-Fi 开启，与车辆蓝牙配对。返回 MiAuto，点击连接手机并选择手机。在手机上接受 CarWith 提示。不需要车辆流量套餐；移动数据取决于手机的网络设置。</string>
     <string name="setup_open_bluetooth_settings">打开蓝牙设置</string>
     <string name="setup_review_app_permissions">检查应用权限</string>
-    <string name="setup_done_return_to_diauto">完成 · 返回 DiAuto</string>
+    <string name="setup_done_return_to_diauto">完成 · 返回 MiAuto</string>
     <string name="setup_prefer_a_cable">更喜欢有线连接？</string>
-    <string name="setup_usb_instructions">使用 USB 数据线和车辆的数据 USB 接口。解锁手机，在 DiAuto 主屏幕点击通过 USB 连接。无需设置热点。</string>
+    <string name="setup_usb_instructions">使用 USB 数据线和车辆的数据 USB 接口。解锁手机，在 MiAuto 主屏幕点击通过 USB 连接。无需设置热点。</string>
     <string name="setup_hotspot_copy_hint">从车辆热点设置中复制名称和密码。在此保存不会更改车载热点设置。</string>
     <string name="setup_hotspot_name">热点名称</string>
     <string name="setup_hotspot_password">热点密码</string>

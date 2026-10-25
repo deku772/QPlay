@@ -894,7 +894,7 @@
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">خيار بديل · يتطلب تشغيل Wi-Fi في السيارة. قد يتقطع الاتصال بتردد 2.4 غيغاهرتز.</string>
     <string name="setup_configure_hotspot">2 · إعداد نقطة اتصال السيارة</string>
-    <string name="setup_hotspot_instructions">شغّل نقطة الاتصال في إعدادات السيارة واختر 5 غيغاهرتز إن توفر. انسخ الاسم وكلمة المرور بدقة واترك نقطة الاتصال قيد التشغيل أثناء الاتصال. لا يلزم الانضمام إليها يدوياً من الهاتف؛ يرسل DiAuto البيانات عبر Bluetooth بعد الضغط على توصيل الهاتف.</string>
+    <string name="setup_hotspot_instructions">شغّل نقطة الاتصال في إعدادات السيارة واختر 5 غيغاهرتز إن توفر. انسخ الاسم وكلمة المرور بدقة واترك نقطة الاتصال قيد التشغيل أثناء الاتصال. لا يلزم الانضمام إليها يدوياً من الهاتف؛ يرسل MiAuto البيانات عبر Bluetooth بعد الضغط على توصيل الهاتف.</string>
     <string name="setup_hotspot_on">نقطة اتصال السيارة تعمل · تأكد من اختيار 5 غيغاهرتز في إعداداتها.</string>
     <string name="setup_hotspot_off">نقطة اتصال السيارة متوقفة · شغّلها قبل الاتصال.</string>
     <string name="setup_hotspot_unknown">حالة نقطة الاتصال غير متاحة · تحقق منها في إعدادات السيارة.</string>
@@ -911,12 +911,12 @@
     <string name="setup_prepare_car">2 · تجهيز السيارة</string>
     <string name="setup_wifi_direct_instructions">شغّل Wi-Fi في السيارة. اسمح بالموقع والأجهزة القريبة عند الطلب، وفعّل الموقع عندما يطلب Android ذلك. إذا تقطع التشغيل، جرّب نقطة اتصال السيارة بتردد 5 غيغاهرتز.</string>
     <string name="setup_pair_and_connect">3 · الاقتران والاتصال</string>
-    <string name="setup_pair_instructions">أبقِ Bluetooth وWi-Fi مفعّلين على هاتف Android واقترن ببلوتوث السيارة. ارجع إلى DiAuto واضغط توصيل الهاتف واختر هاتفك. وافق على مطالبات Android Auto على الهاتف. لا تحتاج إلى اشتراك إنترنت للسيارة؛ تعتمد بيانات الهاتف على إعدادات شبكته.</string>
+    <string name="setup_pair_instructions">أبقِ Bluetooth وWi-Fi مفعّلين على هاتف Android واقترن ببلوتوث السيارة. ارجع إلى MiAuto واضغط توصيل الهاتف واختر هاتفك. وافق على مطالبات CarWith على الهاتف. لا تحتاج إلى اشتراك إنترنت للسيارة؛ تعتمد بيانات الهاتف على إعدادات شبكته.</string>
     <string name="setup_open_bluetooth_settings">فتح إعدادات Bluetooth</string>
     <string name="setup_review_app_permissions">مراجعة أذونات التطبيق</string>
-    <string name="setup_done_return_to_diauto">تم · العودة إلى DiAuto</string>
+    <string name="setup_done_return_to_diauto">تم · العودة إلى MiAuto</string>
     <string name="setup_prefer_a_cable">تفضل الاتصال بسلك؟</string>
-    <string name="setup_usb_instructions">استخدم كابل USB لنقل البيانات ومنفذ بيانات USB في السيارة. افتح قفل هاتفك واضغط الاتصال عبر USB في شاشة DiAuto الرئيسية. لا يلزم إعداد نقطة اتصال.</string>
+    <string name="setup_usb_instructions">استخدم كابل USB لنقل البيانات ومنفذ بيانات USB في السيارة. افتح قفل هاتفك واضغط الاتصال عبر USB في شاشة MiAuto الرئيسية. لا يلزم إعداد نقطة اتصال.</string>
     <string name="setup_hotspot_copy_hint">انسخ الاسم وكلمة المرور من إعدادات نقطة اتصال السيارة. الحفظ هنا لا يغير نقطة اتصال السيارة.</string>
     <string name="setup_hotspot_name">اسم نقطة الاتصال</string>
     <string name="setup_hotspot_password">كلمة مرور نقطة الاتصال</string>
