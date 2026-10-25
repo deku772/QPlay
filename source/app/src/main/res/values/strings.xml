@@ -1006,6 +1006,8 @@
     <string name="setup_existing_connection_hint">Your existing connection settings are saved. Choose one of the wireless options above to use this guided setup.</string>
     <string name="setup_prepare_car">2 · Prepare the car</string>
     <string name="setup_wifi_direct_instructions">Turn the car’s Wi-Fi switch on. Allow Location / Nearby devices when requested and enable Location when Android asks. If playback stutters, try the built-in car hotspot at 5 GHz. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
+    <string name="setup_p2p_hotspot_conflict_hint">The built-in car hotspot is currently ON. It occupies the wireless radio and can make Wi-Fi Direct pairing fail (error 10003/10008). The app cannot turn it off itself — please switch it off in system settings, then connect.</string>
+    <string name="setup_p2p_turn_off_hotspot">Turn off the car hotspot (open system settings)</string>
     <string name="setup_pair_and_connect">3 · Pair and connect</string>
     <string name="setup_pair_instructions">Keep Bluetooth and Wi-Fi on your Android phone. Pair with the car’s Bluetooth. Return to DiAuto, tap Connect phone and select your phone. Accept the Android Auto prompts on the phone. A car internet plan is not required; mobile data depends on your phone’s network settings.</string>
     <string name="setup_open_bluetooth_settings">Open Bluetooth settings</string>

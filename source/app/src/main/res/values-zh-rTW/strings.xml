@@ -993,6 +993,8 @@
     <string name="setup_restart_needed_now">立即重新啟動</string>
     <string name="setup_restart_needed_later">稍後</string>
     <string name="setup_wifi_direct_instructions">請開啟車機的 Wi-Fi 開關。在被要求時允許「位置」/「附近的裝置」，並在 Android 詢問時啟用「位置」。若播放出現卡頓，請嘗試使用 5 GHz 的車機內建熱點。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
+    <string name="setup_p2p_hotspot_conflict_hint">偵測到車機熱點已開啟：熱點會佔用無線射頻，可能導致 Wi-Fi Direct 建鏈失敗（錯誤碼 10003/10008）。應用程式無法自行關閉熱點，請先到系統設定手動關閉後再發起連線。</string>
+    <string name="setup_p2p_turn_off_hotspot">前往系統設定關閉車機熱點</string>
 
     <string name="auto_start_no_paired_devices">找不到已配對的藍牙裝置</string>
     <string name="auto_start_unknown_device">未知裝置</string>

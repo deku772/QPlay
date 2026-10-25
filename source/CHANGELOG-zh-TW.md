@@ -1,3 +1,23 @@
+# MiAuto 0.1.13 — 2026-10-25
+
+- **修復：SDK 車機圖示解碼的 NPE 刷屏**。SDK 的 `BitmapUtil` 對 `BitmapFactory.decodeResource`
+  的回傳值直接壓縮；本工程只注入 SDK dex、從不合併其資源，圖示資源 id 永遠解析不到，
+  解碼回傳 null，每次金鑰協商都會在 `receivedClientHello` 裡拋一條 `Bitmap.compress` 空指標。
+  現由應用側同名類（`com.ucar.vehiclesdk.util.BitmapUtil`）遮蔽修復——類別載入順序上 app 的 dex
+  先於注入的 `classesN.dex`，同名類永遠先命中應用版本；解碼失敗回退內建預設圖示
+  （`assets/ic_ucar_default.png`），兩條路都失敗時安全降級。因執行期引用只來自注入 dex、
+  編譯期不可見，另配了 ProGuard keep 規則防止 R8 把該類當死代碼剥离。
+- **新增：Wi-Fi Direct 卡片的熱點衝突引導**。連線頁探測到車機熱點開啟
+  （`CarHotspotStatus` 三級回退探測）時，提示熱點會佔用無線射頻、可能導致
+  Wi-Fi Direct 建鏈失敗（錯誤碼 10003/10008），並提供跳轉系統設定的入口——
+  第三方應用無權自行關閉系統熱點。探測結果為 UNKNOWN 時按「未開啟」處理，不做阻塞。
+- **應用內更新須知與熱點模式說明**。連線設定頁頂部新增更新須知：安裝後先清除本應用程式
+  既有資料、手機端刪除原有配對記錄後重新配對；在「車機熱點」與「Wi-Fi Direct」之間切換後
+  必須儲存設定並重新啟動應用程式，否則可能導致連線失敗。「車機熱點」選項說明改為明示：
+  該模式仍透過 Wi-Fi Direct（P2P）與手機連線——手機無法透過熱點存取網際網路，
+  手機端也不會顯示已連接 Wi-Fi 的提示；資料經區域網路傳輸、連線更穩定，
+  代價是需要手動開啟車機熱點。
+
 # MiAuto 0.1.12 — 2026-10-25
 
 - **新增 AP / P2P 硬性互斥**：設定中選「車載熱點」→ 只開 `supportSoftAP`、關閉 `supportP2P`；

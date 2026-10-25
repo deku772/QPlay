@@ -919,6 +919,8 @@
     <string name="setup_existing_connection_hint">现有连接设置已保存。选择上方的一种无线方式以使用此设置向导。</string>
     <string name="setup_prepare_car">2 · 准备车辆</string>
     <string name="setup_wifi_direct_instructions">打开车辆 Wi-Fi 开关。按提示允许位置信息和附近设备权限，并在 Android 要求时开启定位。如播放卡顿，请尝试 5 GHz 车载热点。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
+    <string name="setup_p2p_hotspot_conflict_hint">检测到车载热点已开启：热点会占用无线射频，可能导致 Wi-Fi 直连建链失败（错误码 10003/10008）。应用无法自行关闭热点，请先到系统设置手动关闭后再发起连接。</string>
+    <string name="setup_p2p_turn_off_hotspot">前往系统设置关闭车载热点</string>
     <string name="setup_pair_and_connect">3 · 配对并连接</string>
     <string name="setup_pair_instructions">保持 Android 手机的蓝牙和 Wi-Fi 开启，与车辆蓝牙配对。返回 DiAuto，点击连接手机并选择手机。在手机上接受 Android Auto 提示。不需要车辆流量套餐；移动数据取决于手机的网络设置。</string>
     <string name="setup_open_bluetooth_settings">打开蓝牙设置</string>

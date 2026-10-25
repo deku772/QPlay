@@ -1,3 +1,23 @@
+# MiAuto 0.1.13 — 2026-10-25
+
+- **修复：SDK 车机图标解码的 NPE 刷屏**。SDK 的 `BitmapUtil` 对 `BitmapFactory.decodeResource`
+  的返回值直接压缩；本工程只注入 SDK dex、从不合并其资源，图标资源 id 永远解析不到，
+  解码返回 null，每次密钥协商都会在 `receivedClientHello` 里抛一条 `Bitmap.compress` 空指针。
+  现由应用侧同名类（`com.ucar.vehiclesdk.util.BitmapUtil`）遮蔽修复——类加载顺序上 app 的 dex
+  先于注入的 `classesN.dex`，同名类永远先命中应用版本；解码失败回退内置默认图标
+  （`assets/ic_ucar_default.png`），两条路都失败时安全降级。因运行期引用只来自注入 dex、
+  编译期不可见，另配了 ProGuard keep 规则防止 R8 把该类当死代码剥离。
+- **新增：Wi-Fi Direct 卡片的热点冲突引导**。连接页探测到车载热点开启
+  （`CarHotspotStatus` 三级回退探测）时，提示热点会占用无线射频、可能导致
+  Wi-Fi 直连建链失败（错误码 10003/10008），并提供跳转系统设置的入口——
+  第三方应用无权自行关闭系统热点。探测结果为 UNKNOWN 时按「未开启」处理，不做阻塞。
+- **应用内更新须知与热点模式说明**。连接设置页顶部新增更新须知：安装后先清除本应用
+  既有数据、手机端删除原有配对记录后重新配对；在「车载热点」与「Wi-Fi Direct」之间切换后
+  必须保存配置并重启应用，否则可能导致连接失败。「车载热点」选项说明改为明示：
+  该模式仍通过 Wi-Fi Direct（P2P）与手机连接——手机无法通过热点访问互联网，
+  手机端也不会显示已连接 Wi-Fi 的提示；数据经局域网传输、连接更稳定，
+  代价是需要手动开启车载热点。
+
 # MiAuto 0.1.12 — 2026-10-25
 
 - **新增 AP / P2P 硬互斥**：设置里选「车载热点」→ 只开 `supportSoftAP`、关闭 `supportP2P`；

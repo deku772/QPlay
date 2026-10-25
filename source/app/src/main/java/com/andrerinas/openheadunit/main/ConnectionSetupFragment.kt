@@ -17,6 +17,8 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppPermissions
 import com.andrerinas.openheadunit.utils.Settings
 import com.miauto.app.ApReusePrefs
+import com.miauto.app.CarHotspotStatus
+import com.miauto.app.HotspotState
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -127,6 +129,16 @@ class ConnectionSetupFragment : Fragment() {
             card(root, getString(R.string.setup_prepare_car)) { box ->
                 text(box, getString(R.string.setup_wifi_direct_instructions), 16)
                 button(box, getString(R.string.native_local_hotspot_wifi_settings)) { openSystem(Intent(SystemSettings.ACTION_WIFI_SETTINGS)) }
+                // AP/P2P 射频互斥（实测定案：热点开启时 setWifiEnabled(true) 直接失败，
+                // P2P 建链报 10003/10008）。关闭热点需要系统特权（TETHER_PRIVILEGED），
+                // 第三方 app 无法代做 → 探测到 ENABLED 就引导用户去系统设置手动关闭；
+                // UNKNOWN 按「未开启」处理、不阻塞（见 CarHotspotStatus 的三级回退纪律）。
+                if (CarHotspotStatus.probe(requireContext()) == HotspotState.ENABLED) {
+                    text(box, getString(R.string.setup_p2p_hotspot_conflict_hint), 16)
+                    button(box, getString(R.string.setup_p2p_turn_off_hotspot)) {
+                        openSystem(Intent("com.android.settings.WIFI_TETHER_SETTINGS"))
+                    }
+                }
             }
         }
         card(root, getString(R.string.setup_pair_and_connect)) { box ->

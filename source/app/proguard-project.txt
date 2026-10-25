@@ -55,6 +55,13 @@
 -keep class com.andrerinas.openheadunit.connection.IcocaBridge { *; }
 -keep class com.andrerinas.openheadunit.icoca.** { *; }
 
+# BitmapUtil shadowing (2026-10-25): app/src/main/java/com/ucar/vehiclesdk/util/BitmapUtil.java
+# intentionally re-declares an SDK class to mask the NPE-prone original inside the injected
+# classesN.dex (the app dexes — classes.dex/classes2.dex — precede it in the dexElements
+# order). No app code references it — only the injected SDK calls it at runtime — so without
+# -keep R8 would strip it as dead code and the fix would silently vanish from release builds.
+-keep class com.ucar.vehiclesdk.util.BitmapUtil { *; }
+
 # R8 runs before the SDK dex is injected, so it cannot see that the SDK reaches into these
 # program classes at runtime. Without the rules below it strips them and the release build
 # dies at startup with NoClassDefFoundError — which is exactly what happened with
