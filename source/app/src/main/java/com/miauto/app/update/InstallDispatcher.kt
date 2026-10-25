@@ -187,6 +187,13 @@ object SignatureCheck {
      *
      * API 28+ 用 `GET_SIGNING_CERTIFICATES`（signingInfo），低版本回退 `GET_SIGNATURES`。
      * 任一侧读不出签名一律判不一致（宁可不装）。
+     *
+     * 注意 flags 与回退链（2026-10-25 车机实测教训）：部分平台（QCX Android 10）的
+     * `getPackageArchiveInfo` 对存档 APK **不回填 signingInfo**，只传
+     * `GET_SIGNING_CERTIFICATES` 会读到 0 张证书 → 误判 SIGNATURE_MISMATCH 拦死正常升级
+     * （签名实际匹配，系统安装器手动安装可成功）。因此：
+     *  - flags 同时要 `GET_SIGNATURES`（对 archive 解析在 API 28+ 仍有效）；
+     *  - `signingInfo` 为空时回退读弃用的 `info.signatures`。
      */
     fun sameSignature(context: Context, apk: File): Boolean {
         val current = currentFingerprints(context)
@@ -195,11 +202,17 @@ object SignatureCheck {
             AppLog.w("更新安装：签名读取失败（当前 ${current.size} 张 / 待装 ${archive.size} 张证书）")
             return false
         }
-        val ok = archive.all { it in current }
+        val ok = sameFingerprints(current, archive)
         if (!ok) {
             AppLog.w("更新安装：待装包签名不在当前应用证书集合内（当前=$current，待装=$archive）")
         }
         return ok
+    }
+
+    /** 纯比对（单测覆盖，禁碰 Android API）：任一侧为空 → false；否则待装集合须为当前集合的子集。 */
+    fun sameFingerprints(current: Set<String>, archive: Set<String>): Boolean {
+        if (current.isEmpty() || archive.isEmpty()) return false
+        return archive.all { it in current }
     }
 
     private fun currentFingerprints(context: Context): Set<String> {
@@ -223,7 +236,10 @@ object SignatureCheck {
 
     private fun signatureFlags(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
+            // 同时要 GET_SIGNATURES：部分平台 getPackageArchiveInfo 不回填 signingInfo
+            //（见 sameSignature 注释），archive 侧需靠弃用字段兜底
+            PackageManager.GET_SIGNING_CERTIFICATES or
+                @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
         } else {
             @Suppress("DEPRECATION")
             PackageManager.GET_SIGNATURES
@@ -233,14 +249,16 @@ object SignatureCheck {
         if (info == null) return emptySet()
         val out = mutableSetOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signingInfo = info.signingInfo ?: return emptySet()
-            val certs = if (signingInfo.hasMultipleSigners()) {
-                signingInfo.apkContentsSigners
-            } else {
-                signingInfo.signingCertificateHistory
+            val signingInfo = info.signingInfo
+            val certs = when {
+                signingInfo == null -> null
+                signingInfo.hasMultipleSigners() -> signingInfo.apkContentsSigners
+                else -> signingInfo.signingCertificateHistory
             }
             certs?.forEach { out += sha256(it.toByteArray()) }
-        } else {
+        }
+        if (out.isEmpty()) {
+            // 回退：signingInfo 缺失（常见于 getPackageArchiveInfo）时读弃用的 signatures
             @Suppress("DEPRECATION")
             info.signatures?.forEach { out += sha256(it.toByteArray()) }
         }
