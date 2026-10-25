@@ -78,7 +78,7 @@ class SettingsFragment : Fragment() {
     // Wireless items here only appear in Basic when the user connects wirelessly (see filterSettings).
     private val basicSettingIds = setOf(
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
-        "dpiPixelDensity", "viewMode", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
+        "dpiPixelDensity", "viewMode", "screenOrientation", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
         "keymap", "version", "checkUpdate", "about"
     )
 
@@ -1179,25 +1179,22 @@ class SettingsFragment : Fragment() {
         items.add(SettingItem.SettingEntry(
             stableId = "screenOrientation",
             nameResId = R.string.screen_orientation,
-            value = resources.getStringArray(R.array.screen_orientation)[pendingScreenOrientation!!.value],
-            searchKeywords = resources.getStringArray(R.array.screen_orientation).joinToString(" "),
+            descriptionResId = R.string.screen_orientation_summary,
+            value = pendingScreenOrientation!!.uiLabel(requireContext()),
+            searchKeywords = Settings.ScreenOrientation.UI_CHOICES
+                .joinToString(" ") { it.uiLabel(requireContext()) },
             onClick = { _ ->
-                val orientationOptions = resources.getStringArray(R.array.screen_orientation)
-                val currentIdx = pendingScreenOrientation!!.value
+                val choices = Settings.ScreenOrientation.UI_CHOICES
+                val labels = resources.getStringArray(R.array.screen_orientation_choices)
+                val currentIdx = choices.indexOf(pendingScreenOrientation!!.normalizeForUi())
                 MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
                     .setTitle(R.string.change_screen_orientation)
-                    .setSingleChoiceItems(orientationOptions, currentIdx) { dialog, whiches ->
-                        val newOrientation = Settings.ScreenOrientation.fromInt(whiches) ?: Settings.ScreenOrientation.SYSTEM
+                    .setSingleChoiceItems(labels, currentIdx) { dialog, whiches ->
+                        val newOrientation = choices[whiches]
                         pendingScreenOrientation = newOrientation
 
-                        // Apply immediately
-                        settings.screenOrientation = newOrientation
-                        settings.commit()
-
-                        requireActivity().requestedOrientation = newOrientation.androidOrientation
-                        requireContext().sendBroadcast(Intent(AapService.ACTION_ORIENTATION_CHANGED).apply {
-                            setPackage(requireContext().packageName)
-                        })
+                        // 写设置 + 按需弹「需重新连接生效」——只作用于投屏画布，不转 App 界面
+                        applyOrientationChange(requireActivity(), newOrientation)
 
                         checkChanges()
                         dialog.dismiss()
@@ -2173,8 +2170,10 @@ class SettingsFragment : Fragment() {
         // Navigation
         "gpsNavigation", "clusterMap", "clusterMapTrigger", "showNavigationNotifications",
         // Graphic
+        // screenOrientation 不在此列：ICCOA 侧 ScreenSizePolicy 按它决定上报画布长短边序，
+        // 竖屏车机/竖屏平板依赖它协商编码画布，不再是 AA-only 死配置。
         "resolution", "pixelAspectRatioE4", "customInsets", "startInFullscreenMode",
-        "viewMode", "screenOrientation", "stretchToFill", "useMeasuredTouchSurface", "forcedScale",
+        "viewMode", "stretchToFill", "useMeasuredTouchSurface", "forcedScale",
         // Video
         "forceSoftwareDecoding", "softwareVideoDecoder", "videoCodec", "fpsLimit",
         // Input

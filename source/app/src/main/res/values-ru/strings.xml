@@ -78,11 +78,8 @@
     <string name="screen_orientation">Ориентация экрана</string>
     <string name="change_screen_orientation">Выберите ориентацию экрана</string>
     <string name="orientation_system_default">Как в системе</string>
-    <string name="orientation_auto_sensor">Автоматически (по датчику)</string>
     <string name="orientation_landscape">Альбомная (0°)</string>
-    <string name="orientation_landscape_reverse">Альбомная перевернутая (180°)</string>
     <string name="orientation_portrait">Портретная (90°)</string>
-    <string name="orientation_portrait_reverse">Портретная перевернутая (270°)</string>
     <string name="enter_dpi_value">Введите значение DPI (0 - автоматически)</string>
     <string name="custom_margin">Настройка отступов дисплея</string>
     <string name="custom_margin_description">Установить отступы дисплея (0 - автоматически)</string>

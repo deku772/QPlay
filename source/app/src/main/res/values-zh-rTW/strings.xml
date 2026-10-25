@@ -75,13 +75,11 @@
     <string name="gles_view">GLES20</string>
     <string name="auto">自動</string>
     <string name="screen_orientation">螢幕方向</string>
+    <string name="screen_orientation_summary">僅作用於互連投屏畫布，應用程式介面跟隨系統；重新建立連線後生效</string>
     <string name="change_screen_orientation">變更螢幕方向</string>
     <string name="orientation_system_default">系統預設</string>
-    <string name="orientation_auto_sensor">自動 (感應器)</string>
     <string name="orientation_landscape">橫向 (0°)</string>
-    <string name="orientation_landscape_reverse">橫向反轉 (180°)</string>
     <string name="orientation_portrait">直向 (90°)</string>
-    <string name="orientation_portrait_reverse">直向反轉 (270°)</string>
     <string name="enter_dpi_value">輸入 DPI 值 (0 為自動)</string>
     <string name="custom_margin">自訂邊距</string>
     <string name="custom_margin_description">設定自訂顯示邊距 (0 為自動)</string>
@@ -991,6 +989,11 @@
     <string name="setup_restart_needed_msg">連線方式已修改，需重新啟動應用才能生效。是否立即重新啟動？</string>
     <string name="setup_restart_needed_now">立即重新啟動</string>
     <string name="setup_restart_needed_later">稍後</string>
+    <string name="orient_reconnect_title">投屏方向已變更</string>
+    <string name="orient_reconnect_msg">螢幕方向設定僅作用於互連投屏畫布，重新建立連線後新方向才能生效。是否立即斷開目前連線？</string>
+    <string name="orient_reconnect_now">立即斷開</string>
+    <string name="orient_reconnect_later">保持目前連線</string>
+    <string name="orient_reconnect_done">已斷開，重新連線後依新方向投屏</string>
     <string name="setup_wifi_direct_instructions">請開啟車機的 Wi-Fi 開關。在被要求時允許「位置」/「附近的裝置」，並在 Android 詢問時啟用「位置」。若播放出現卡頓，請嘗試使用 5 GHz 的車機內建熱點。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
     <string name="setup_p2p_hotspot_conflict_hint">偵測到車機熱點已開啟：熱點會佔用無線射頻，可能導致 Wi-Fi Direct 建鏈失敗（錯誤碼 10003/10008）。應用程式無法自行關閉熱點，請先到系統設定手動關閉後再發起連線。</string>
     <string name="setup_p2p_turn_off_hotspot">前往系統設定關閉車機熱點</string>

@@ -1496,17 +1496,42 @@ class Settings(private val context: Context) {
         }
     }
 
-    enum class ScreenOrientation(val value: Int, val androidOrientation: Int) {
-        SYSTEM(0, android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER),
-        AUTO(1, android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR),
-        LANDSCAPE(2, android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE),
-        LANDSCAPE_REVERSE(3, android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE),
-        PORTRAIT(4, android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT),
-        PORTRAIT_REVERSE(5, android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT);
+    /**
+     * 屏幕方向设置。**只作用于互联投屏的画布上报序**（见
+     * [com.miauto.app.ScreenSizePolicy]），不转 App 自身界面 ——  App 方向跟随系统，
+     * 因此这里不再需要 ActivityInfo 方向常量。
+     *
+     * <p>六档全部保留：AUTO / *_REVERSE 是历史设置值（备份导入 / 旧版残留）的落点，
+     * [fromInt] 要靠它们解析；投屏语义上经 [normalizeForUi] 塌缩成三档。
+     */
+    enum class ScreenOrientation(val value: Int) {
+        SYSTEM(0),
+        AUTO(1),
+        LANDSCAPE(2),
+        LANDSCAPE_REVERSE(3),
+        PORTRAIT(4),
+        PORTRAIT_REVERSE(5);
+
+        /**
+         * 归一到 UI 三档：跟随系统 / 横屏 / 竖屏。
+         *
+         * <p>方向设置**只作用于互联投屏的画布上报序**，不转 App 自身界面，因此
+         * AUTO（感应器）与 SYSTEM 同为「透传当前窗口」、REVERSE 与正向同为横/竖序，
+         * 六档在投屏语义上塌缩成三档。历史设置值（备份导入/旧版残留）经此归一后显示与
+         * 协商行为都与手动选三档一致。
+         */
+        fun normalizeForUi(): ScreenOrientation = when (this) {
+            SYSTEM, AUTO -> SYSTEM
+            LANDSCAPE, LANDSCAPE_REVERSE -> LANDSCAPE
+            PORTRAIT, PORTRAIT_REVERSE -> PORTRAIT
+        }
 
         companion object {
             private val map = values().associateBy(ScreenOrientation::value)
             fun fromInt(value: Int) = map[value]
+
+            /** 方向设置对话框暴露的三档，顺序即显示顺序。 */
+            val UI_CHOICES = listOf(SYSTEM, LANDSCAPE, PORTRAIT)
         }
     }
 

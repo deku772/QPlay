@@ -140,6 +140,28 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         _state.update { it.copy(phase = Phase.Idle, pinCode = null) }
     }
 
+    /**
+     * 屏幕方向变更后重建协商画布（会话级生效）。
+     *
+     * UCarConfig 的 screen/video 尺寸只在 SDK init 时灌入、运行期改不了，而 start() 在
+     * sdkInitialized 后只走 reAdvertise —— 不拆 SDK 的话「改了方向、重连还是老方向」。
+     * 这里拆掉当前会话并 deInit，下一次 start() 会带新画布完整重init。
+     */
+    fun reinitForOrientation() {
+        started = false
+        AppLog.i("ICCOA: reinitForOrientation — tearing down for a fresh canvas")
+        _state.update { it.copy(phase = Phase.Idle, pinCode = null) }
+        manager.reinitForOrientation()
+    }
+
+    /** 用户在投屏中改方向但选择保持当前连接：下次断开时补拆 SDK（见 IccoaManager.markReinitPending）。 */
+    fun markOrientationReinitPending() {
+        manager.markReinitPending()
+    }
+
+    /** SDK 是否已初始化（init-once 守门为真时，重连不会重新协商画布）。 */
+    fun isSdkInitialized(): Boolean = manager.isSdkInitialized()
+
     val isStarted: Boolean get() = started
 
     /**

@@ -78,11 +78,8 @@
     <string name="screen_orientation">Orientare ecran</string>
     <string name="change_screen_orientation">Schimbă orientarea ecranului</string>
     <string name="orientation_system_default">Implicit din sistem</string>
-    <string name="orientation_auto_sensor">Auto (Senzor)</string>
     <string name="orientation_landscape">Orizontal (0°)</string>
-    <string name="orientation_landscape_reverse">Orizontal inversat (180°)</string>
     <string name="orientation_portrait">Vertical (90°)</string>
-    <string name="orientation_portrait_reverse">Vertical inversat (270°)</string>
     <string name="enter_dpi_value">Introdu valoarea DPI (0 pentru auto)</string>
     <string name="custom_margin">Margini personalizate</string>
     <string name="custom_margin_description">Setează margini de afișare personalizate (0 pentru auto)</string>

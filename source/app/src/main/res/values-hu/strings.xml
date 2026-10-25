@@ -77,11 +77,8 @@
     <string name="screen_orientation">Képernyő tájolása</string>
     <string name="change_screen_orientation">Képernyő tájolásának megváltoztatása</string>
     <string name="orientation_system_default">Rendszer alapértelmezett</string>
-    <string name="orientation_auto_sensor">Automatikus (Érzékelő)</string>
     <string name="orientation_landscape">Fekvő (0°)</string>
-    <string name="orientation_landscape_reverse">Fordított fekvő (180°)</string>
     <string name="orientation_portrait">Álló (90°)</string>
-    <string name="orientation_portrait_reverse">Fordított álló (270°)</string>
     <string name="enter_dpi_value">Add meg a DPI értéket (0 az automatikushoz)</string>
     <string name="custom_margin">Egyedi margó</string>
     <string name="custom_margin_description">Állíts be egyedi margót (0 az automatikushoz).</string>

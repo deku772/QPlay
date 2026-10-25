@@ -26,6 +26,8 @@ sealed class SettingItem {
         val searchKeywords: String? = null,
         // 红点徽标（如「检查更新」发现新版本时）。
         val showBadge: Boolean = false,
+        // 可选描述行（显示在 value 下方；null 时隐藏）。
+        @StringRes val descriptionResId: Int? = null,
         val onClick: (settingId: String) -> Unit // Callback when the setting is clicked
     ) : SettingItem()
 
@@ -148,12 +150,19 @@ class SettingsAdapter : ListAdapter<SettingItem, RecyclerView.ViewHolder>(Settin
     class SettingViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val settingName: TextView = itemView.findViewById(R.id.settingName)
         private val settingValue: TextView = itemView.findViewById(R.id.settingValue)
+        private val settingDescription: TextView = itemView.findViewById(R.id.settingDescription)
         private val settingBadge: View = itemView.findViewById(R.id.settingBadge)
 
         fun bind(setting: SettingItem.SettingEntry) {
             if (setting.nameOverride != null) settingName.text = setting.nameOverride
             else settingName.setText(setting.nameResId)
             settingValue.text = setting.value
+            if (setting.descriptionResId != null) {
+                settingDescription.setText(setting.descriptionResId)
+                settingDescription.visibility = View.VISIBLE
+            } else {
+                settingDescription.visibility = View.GONE
+            }
             settingBadge.visibility = if (setting.showBadge) View.VISIBLE else View.GONE
             itemView.setOnClickListener { setting.onClick(setting.stableId) }
         }

@@ -76,13 +76,11 @@
     <string name="gles_view">GLES20</string>
     <string name="auto">自动</string>
     <string name="screen_orientation">屏幕方向</string>
+    <string name="screen_orientation_summary">仅作用于互联投屏画布，应用界面跟随系统；重新建立连接后生效</string>
     <string name="change_screen_orientation">变更屏幕方向</string>
     <string name="orientation_system_default">系统缺省</string>
-    <string name="orientation_auto_sensor">自动 (感应器)</string>
     <string name="orientation_landscape">横向 (0°)</string>
-    <string name="orientation_landscape_reverse">横向反转 (180°)</string>
     <string name="orientation_portrait">直向 (90°)</string>
-    <string name="orientation_portrait_reverse">直向反转 (270°)</string>
     <string name="enter_dpi_value">输入 DPI 值 (0 为自动)</string>
     <string name="custom_margin">自订边距</string>
     <string name="custom_margin_description">设置自订显示边距 (0 为自动)</string>
@@ -901,6 +899,11 @@
     <string name="setup_restart_needed_msg">建链方式已修改，需重启应用才能生效。是否立即重启？</string>
     <string name="setup_restart_needed_now">立即重启</string>
     <string name="setup_restart_needed_later">稍后</string>
+    <string name="orient_reconnect_title">投屏方向已更改</string>
+    <string name="orient_reconnect_msg">屏幕方向设置仅作用于互联投屏画布，重新建立连接后新方向才能生效。是否立即断开当前连接？</string>
+    <string name="orient_reconnect_now">立即断开</string>
+    <string name="orient_reconnect_later">保持当前连接</string>
+    <string name="orient_reconnect_done">已断开，重新连接后按新方向投屏</string>
     <string name="setup_configure_hotspot">2 · 设置车载热点</string>
     <string name="setup_hotspot_instructions">在车辆设置中打开热点，如支持则选择 5 GHz。准确复制名称和密码，连接时保持热点开启。无需在手机上手动加入热点；点击连接手机后，MiAuto 会通过蓝牙发送连接信息。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>

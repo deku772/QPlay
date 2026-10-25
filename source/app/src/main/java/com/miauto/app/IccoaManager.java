@@ -17,6 +17,7 @@ import android.view.Surface;
 import android.view.SurfaceView;
 
 import com.andrerinas.openheadunit.utils.SdkLogCapture;
+import com.andrerinas.openheadunit.utils.Settings;
 import com.share.connect.WifiOwnerConfig;
 import com.ucar.vehiclesdk.IAppSurfaceStateListener;
 import com.ucar.vehiclesdk.ICarConnectListener;
@@ -125,6 +126,15 @@ public class IccoaManager {
 
     private volatile boolean sdkInitialized = false;
     private volatile boolean sdkReady = false;
+    /**
+     * 「方向已改、SD 协商画布还挂着旧值」的挂起标记。
+     *
+     * <p>用户在投屏中把方向设置改了但选了「保持当前连接」时置位：当前会话继续放，
+     * 但下一次 {@link #resumeLink()}（主页「连接」）或 {@link #stop()}（手动断开 /
+     * 异常断连停机）必须顺手把 SDK 拆掉，否则重连走 reAdvertise 分支、旧画布原样带到
+     * 下一场会话。
+     */
+    private volatile boolean reinitPending = false;
     private volatile String lastPinCode = null;
 
     /** SDK 是否已经真正调用过 {@code startAdvertise()}（用于 {@link #EARLY_FALLBACK_MS} 自救判定）。 */
@@ -859,6 +869,11 @@ public class IccoaManager {
     // 宁可等一帧重试（见 MainActivity.startIcocaLink），也不要静默用错的值。
     // 真实分辨率由 DeviceDisplay 在运行时量出，经 setScreenSize() 灌进来。
     private volatile int screenW = 0, screenH = 0, videoW = 0, videoH = 0;
+    // 上一次 buildConfig() → initSdk 真正灌进 UCarConfig 的画布上报序（0 = 尚未记下）。
+    // 协商画布在 init 那一刻定死、运行期没有任何 API 能改；于是「现在量到的画布」与「当初
+    // 灌进去的那份」不一致时，重连必须拆 SDK 重新 init —— 否则 start() 的 reAdvertise 分支
+    // 只是拿旧 config 重播（SYSTEM 档转过屏幕再连、却还是老方向，根因就在这里）。
+    private volatile int initCanvasW = 0, initCanvasH = 0;
 
     /** 屏幕尺寸是否已经量到 —— {@link #refreshScreenSizeIfNeeded} 的短路判据。 */
     boolean screenSizeReady() {
@@ -875,10 +890,67 @@ public class IccoaManager {
      */
     public boolean refreshScreenSizeIfNeeded() {
         if (screenSizeReady()) return true;
+        remeasureScreenSize();
+        return screenSizeReady();
+    }
+
+    /**
+     * 不管当前有没有值，都重新量一次屏幕并按 {@link ScreenSizePolicy} 归一后灌进来。
+     *
+     * <p>与 {@link #refreshScreenSizeIfNeeded} 的区别只在那条 {@code screenSizeReady()} 短路：
+     * 本方法**总是**重量，给「停机期间用户转过屏幕 / 改过方向设置」这类场景用
+     * （见 {@link #resumeLink()}）。量不到（窗口未 attach 等）就原样沿用上一次的有效值，
+     * 由调用方按旧画布继续 —— 不猜一个「常见分辨率」顶上。
+     *
+     * <p>上报序与 {@code MainActivity.startIcocaLink} 的正常路径同口径（竖屏档短边在前、
+     * 横屏档长边在前、SYSTEM/AUTO 透传当前窗口）。两条路必须一致，否则会出现「首页按横屏
+     * 协商、兜底却按竖屏」这种只在特定时序下复现的错位。
+     */
+    public void remeasureScreenSize() {
         int[] size = DeviceDisplay.realSizePx(appCtx);
-        if (size[0] <= 0 || size[1] <= 0) return false;
-        setScreenSize(Math.max(size[0], size[1]), Math.min(size[0], size[1]));
-        log("屏幕分辨率（兜底量取）= " + screenW + "x" + screenH);
+        if (size[0] <= 0 || size[1] <= 0) {
+            log("! 屏幕分辨率重量失败（窗口未 attach？）—— 沿用上一次的有效值 "
+                    + screenW + "x" + screenH);
+            return;
+        }
+        int orientation = new Settings(appCtx).getScreenOrientation().getValue();
+        int[] reported = ScreenSizePolicy.reported(size[0], size[1], orientation);
+        if (reported[0] == screenW && reported[1] == screenH) return;   // 没变就别刷、也别刷日志
+        log("屏幕分辨率（重量）= " + reported[0] + "x" + reported[1] + "（方向档 " + orientation + "）");
+        setScreenSize(reported[0], reported[1]);
+    }
+
+    /**
+     * 现在量到的画布与 SDK 初始化时灌进 {@code UCarConfig} 的那份是否不一致（= 是否该重谈）。
+     *
+     * <p>判定本身是纯函数（{@link ScreenSizePolicy#needsRenegotiation}，有单测钉住）；这里只负责
+     * 把两个字段递过去。横竖互换、分辨率变化（换屏 / 改显示大小）都算「不一致」。
+     */
+    private boolean canvasStale() {
+        return ScreenSizePolicy.needsRenegotiation(screenW, screenH, initCanvasW, initCanvasH);
+    }
+
+    /**
+     * 画布与 SDK 初始化时灌进 {@code UCarConfig} 的那份不一致（或用户改过方向但选了
+     * 「保持当前连接」、有挂起的重init）时：拆掉 SDK 并完整重init，让这次连接按新画布协商。
+     *
+     * <p>{@link #start()} 的重播分支与 {@link #resumeLink()}（主页「连接」按钮）共用同一个
+     * 判断 —— 两处都面对「SDK 还活着但画布可能已经作废」的局面，各写一遍必然漂移。
+     *
+     * @param reason 写进日志的触发点
+     * @return true = 已经接手重init，调用方不要再走 reAdvertise / 重播分支
+     */
+    private boolean renegotiateIfStale(String reason) {
+        boolean pending = reinitPending;
+        if (pending) {
+            reinitPending = false;
+            log("兑现挂起的方向重init（用户当时选了「保持当前连接」）");
+        }
+        if (!pending && !canvasStale()) return false;
+        log("协商画布需重谈（init 时 " + initCanvasW + "x" + initCanvasH
+                + " → 现在 " + screenW + "x" + screenH + "）→ 拆 SDK 重新 init（" + reason + "）");
+        deinitAdapter(reason);
+        beginFreshLink();
         return true;
     }
 
@@ -1479,10 +1551,23 @@ public class IccoaManager {
         dayNight.startStandaloneIfRequested();
         startLocationFeed();
         if (sdkInitialized && adapter != null) {
+            // 画布过期（停机期间转过屏幕 / 改过方向设置）时，helper 会拆 SDK 并完整重init。
+            if (renegotiateIfStale("start() 画布变化")) return;
             log("重启：SDK 已初始化，仅重新广播");
             reAdvertise();
             return;
         }
+        beginFreshLink();
+    }
+
+    /**
+     * 完整初始化一段新链路：建 config（带上当前画布）→ 拿 adapter → 注册监听 → init。
+     *
+     * <p>{@link #start()} 与 {@link #resumeLink()}（主页「连接」按钮，停机期间画布可能已变）
+     * 共用。画布是在 {@link #buildConfig()} 里读 {@link #screenW}/{@link #screenH} 的，所以
+     * 调用方必须先 {@link #setScreenSize} / {@link #remeasureScreenSize()} 把新画布灌好。
+     */
+    private void beginFreshLink() {
         // ★ 兜底广播与 SDK 解耦：不管 SDK 初始化成不成功，5 秒后只要没走到 startAdvertise()
         //   就把兜底广播独立拉起来（见 EARLY_FALLBACK_MS 的说明）。
         advertiseAttempted = false;
@@ -1503,6 +1588,12 @@ public class IccoaManager {
             log("✗ getInstance/register 异常: " + t);
             return;
         }
+        // 记下这次真正灌进 UCarConfig 的画布，供 canvasStale() 判断「下次重连要不要重谈」。
+        // screenW 只可能是 0 或正数（setScreenSize 拒收 ≤0），0 原样留 0：那次 init 用的是
+        // Math.max(1, …) 的残缺画布，那份 config 不该被当成有效基准，让 canvasStale() 继续报
+        // 「需重谈」。
+        initCanvasW = screenW;
+        initCanvasH = screenH;
         initSdk(config);
     }
 
@@ -1684,7 +1775,64 @@ public class IccoaManager {
         // 不能拿 fiveGhzOnly 当门：用户可能先开开关（限制已下发）再关掉它，那时快照是 false，
         // 限制就永远留着了。闸门自己知道有没有东西可撤（restrictionApplied），无脑调即可。
         IccoaFiveGhzGate.release(this::log);
-        // 保留 sdkInitialized —— init() 进程一次性，重启只走 reAdvertise()。
+        // 方向挂起补偿：用户在投屏中改了方向但选了「保持当前连接」，此刻会话真的断了，
+        // 把 SDK 拆掉，让下一次 start() 用新画布重新协商（见 reinitPending 的注释）。
+        if (reinitPending) {
+            reinitPending = false;
+            deinitAdapter("stop() 方向挂起补偿");
+        }
+        // sdkInitialized 一般保留（init() 进程一次性，重启走 reAdvertise）；但上面的方向挂起
+        // 补偿可能已经把它拆掉 —— 那正是为了让下一次连接按新画布重新协商。
+    }
+
+    /**
+     * 屏幕方向变更后重建 SDK 协商画布 —— **会话级生效**的落点。
+     *
+     * <p>为什么必须拆 SDK：协商画布（[UCarConfig] 的 screen/video 尺寸）只在
+     * {@link #buildConfig()} → {@link #initSdk} 时灌入，运行期没有任何 API 能改；
+     * 而 {@link #start()} 在 {@code sdkInitialized} 为真时只走 reAdvertise 分支，
+     * 拿着旧 config 重播 —— 这就是「改了方向、重连还是老方向」的根因。
+     * 拆掉之后，下一次 {@code start()} 必然走完整分支：重新 buildConfig（新画布）
+     * + 重新 init，新方向从下一次建立连接起生效。
+     *
+     * <p>当前会话会被一并拆掉（stop + deInit 的语义如此），调用方负责提示用户重连。
+     */
+    public void reinitForOrientation() {
+        log("=== 方向切换：重建 SDK 协商画布 ===");
+        // 没投过屏时 stop() 也是幂等的（adapter 有 null 守卫，各组件自管），无需额外判断。
+        stop();
+        reinitPending = false;
+        deinitAdapter("reinitForOrientation");
+    }
+
+    /** 标记「下次恢复连接/停止时补拆 SDK」（用户在投屏中改方向但选择保持当前连接）。 */
+    public void markReinitPending() {
+        if (!sdkInitialized && adapter == null) return;
+        reinitPending = true;
+        log("方向切换：保持当前连接，SDK 重init 已挂起（下次恢复连接或停止时生效）");
+    }
+
+    /**
+     * 反初始化 SDK 并清掉 init-once 守门，让下一次 {@link #start()} 重新 buildConfig + init。
+     *
+     * <p>deInit 是 SDK 的公开入口（见 {@code UCarAdapter#deInit}），与 init 成对；
+     * 异常路径也照样清标志 —— 下次 start() 重新 init 试一试，总比挂着旧 config 强。
+     */
+    private void deinitAdapter(String reason) {
+        UCarAdapter ad = adapter;
+        adapter = null;   // 下一次 start() 重新 getInstance + register + init
+        sdkInitialized = false;
+        sdkReady = false;
+        if (ad == null) {
+            log("SDK 重init（" + reason + "）：adapter 本就为空，仅清标志");
+            return;
+        }
+        try {
+            ad.deInit();
+            log("SDK deInit 完成（" + reason + "）—— 下次连接按新方向协商");
+        } catch (Throwable t) {
+            log("! deInit 异常（" + reason + "，忽略，标志已清下次重新 init）: " + t);
+        }
     }
 
     /**
@@ -1760,6 +1908,14 @@ public class IccoaManager {
         }
         enableUsbTransport();   // 停机时关掉的 USB 自动发现，一并恢复
         startLocationFeed();    // 停机时停掉的定位采样，随恢复一起拉起
+        // 画布保鲜（0.1.14）：停机期间用户可能转过屏幕（SYSTEM 档「系统缺省」尤其常见 —— 该档
+        // 不转 App 界面，只在连接时按窗口真实方向上报画布），也可能在会话里改过方向但选了
+        // 「保持当前连接」。协商画布在 SDK init 时定死、reAdvertise 只会拿旧 config 重播，
+        // 所以先重量一次屏幕，交给 renegotiateIfStale 定去向：画布变了就拆 SDK 完整重init，
+        // 没变仍旧走即时 reAdvertise，不增加连接耗时。carId 有 SharedPreferences 缓存，
+        // 重 init 不换身份、不需要重新配对。
+        remeasureScreenSize();
+        if (renegotiateIfStale("resumeLink 画布重谈")) return true;
         reAdvertise();
         scheduleAutoRefresh();
         return true;

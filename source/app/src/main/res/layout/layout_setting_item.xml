@@ -36,6 +36,22 @@
         app:layout_constraintEnd_toStartOf="@id/settingChevron"
         tools:text="Zustand oder Wert" />
 
+    <!-- 可选描述行（descriptionResId 为 null 时隐藏） -->
+    <TextView
+        android:id="@+id/settingDescription"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="8dp"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="15sp"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/settingValue"
+        app:layout_constraintEnd_toStartOf="@id/settingChevron"
+        tools:text="Beschreibung der Einstellung"
+        tools:visibility="visible" />
+
     <TextView
         android:id="@+id/settingChevron"
         android:layout_width="24dp"

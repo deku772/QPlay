@@ -82,11 +82,8 @@
     <string name="screen_orientation">画面の向き</string>
     <string name="change_screen_orientation">画面の向きを変更する</string>
     <string name="orientation_system_default">システム標準</string>
-    <string name="orientation_auto_sensor">自動（センサー）</string>
     <string name="orientation_landscape">横向き (0°)</string>
-    <string name="orientation_landscape_reverse">横向きの反転 (180°)</string>
     <string name="orientation_portrait">縦向き (90°)</string>
-    <string name="orientation_portrait_reverse">縦向きの反転 (270°)</string>
     <string name="enter_dpi_value">DPI値を入力してください (自動の場合は0)</string>
     <string name="custom_margin">カスタムマージン</string>
     <string name="custom_margin_description">カスタム表示マージンを設定する (自動の場合は0)</string>

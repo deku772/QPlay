@@ -257,13 +257,11 @@
     <string name="gles_view">GLES20</string>
     <string name="auto">Auto</string>
     <string name="screen_orientation">Screen orientation</string>
+    <string name="screen_orientation_summary">Applies to the projection canvas only — the app itself follows the system. Takes effect on the next connection.</string>
     <string name="change_screen_orientation">Change screen orientation</string>
     <string name="orientation_system_default">System Default</string>
-    <string name="orientation_auto_sensor">Auto (Sensor)</string>
     <string name="orientation_landscape">Landscape (0°)</string>
-    <string name="orientation_landscape_reverse">Landscape Reverse (180°)</string>
     <string name="orientation_portrait">Portrait (90°)</string>
-    <string name="orientation_portrait_reverse">Portrait Reverse (270°)</string>
     <string name="enter_dpi_value">Enter DPI value (0 for auto)</string>
     <string name="enter_pixel_aspect_ratio_value">Pixel aspect ratio x10000 (10000 = square pixels)</string>
     <string name="custom_margin">Custom Margin</string>
@@ -988,6 +986,11 @@
     <string name="setup_restart_needed_msg">The connection mode has been changed. Restart the app for it to take effect. Restart now?</string>
     <string name="setup_restart_needed_now">Restart now</string>
     <string name="setup_restart_needed_later">Later</string>
+    <string name="orient_reconnect_title">Projection direction changed</string>
+    <string name="orient_reconnect_msg">The screen orientation setting only affects the projection canvas. Reconnect for the new orientation to take effect. Disconnect now?</string>
+    <string name="orient_reconnect_now">Disconnect now</string>
+    <string name="orient_reconnect_later">Keep current connection</string>
+    <string name="orient_reconnect_done">Disconnected — reconnect to project in the new orientation</string>
     <string name="setup_configure_hotspot">2 · Set up the car hotspot</string>
     <string name="setup_hotspot_instructions">Turn on the hotspot in the car settings and select 5 GHz if available. Copy its name and password exactly. Leave the hotspot on when connecting. You do not need to join it manually on your phone; MiAuto sends the details over Bluetooth after you tap Connect phone. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>

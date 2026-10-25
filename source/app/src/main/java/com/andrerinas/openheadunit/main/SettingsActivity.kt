@@ -29,7 +29,6 @@ class SettingsActivity : BaseActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        requestedOrientation = Settings(this).screenOrientation.androidOrientation
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
@@ -41,7 +40,6 @@ class SettingsActivity : BaseActivity() {
         } else if (appSettings.useGradientBackground) {
             theme.applyStyle(R.style.ThemeOverlay_GradientBackground, true)
         }
-        requestedOrientation = appSettings.screenOrientation.androidOrientation
 
         theme.applyStyle(R.style.ThemeOverlay_DiAutoSettings, true)
         setContentView(R.layout.activity_settings)

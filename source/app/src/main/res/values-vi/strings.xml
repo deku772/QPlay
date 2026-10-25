@@ -83,11 +83,8 @@
     <string name="screen_orientation">Hướng màn hình</string>
     <string name="change_screen_orientation">Đổi hướng màn hình</string>
     <string name="orientation_system_default">Mặc định hệ thống</string>
-    <string name="orientation_auto_sensor">Tự động (cảm biến)</string>
     <string name="orientation_landscape">Ngang (0°)</string>
-    <string name="orientation_landscape_reverse">Ngang ngược (180°)</string>
     <string name="orientation_portrait">Dọc (90°)</string>
-    <string name="orientation_portrait_reverse">Dọc ngược (270°)</string>
     <string name="enter_dpi_value">Nhập DPI (0 = tự động)</string>
     <string name="custom_margin">Lề tuỳ chỉnh</string>
     <string name="custom_margin_description">Đặt lề hiển thị tuỳ chỉnh (0 = tự động)</string>

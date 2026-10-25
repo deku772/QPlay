@@ -87,11 +87,8 @@
     <string name="screen_orientation">ეკრანის ორიენტაცია</string>
     <string name="change_screen_orientation">ეკრანის ორიენტაციის შეცვლა</string>
     <string name="orientation_system_default">სისტემური ნაგულისხმევი</string>
-    <string name="orientation_auto_sensor">ავტო (სენსორი)</string>
     <string name="orientation_landscape">ალბომური (0°)</string>
-    <string name="orientation_landscape_reverse">შებრუნებული ალბომური (180°)</string>
     <string name="orientation_portrait">პორტრეტული (90°)</string>
-    <string name="orientation_portrait_reverse">შებრუნებული პორტრეტული (270°)</string>
     <string name="enter_dpi_value">შეიყვანეთ DPI მნიშვნელობა (0 ავტომატურისთვის)</string>
     <string name="custom_margin">საკუთარი ველები (Margin)</string>
     <string name="custom_margin_description">ეკრანის საკუთარი ველების დაყენება (0 ავტომატურისთვის)</string>

@@ -11,7 +11,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
-import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.main.settings.SettingItem
 import com.andrerinas.openheadunit.main.settings.SettingsAdapter
 import com.andrerinas.openheadunit.utils.Settings
@@ -126,7 +125,8 @@ class QuickSettingsFragment : DialogFragment() {
         items.add(SettingItem.SettingEntry(
             stableId = "screenOrientation",
             nameResId = R.string.screen_orientation,
-            value = resources.getStringArray(R.array.screen_orientation)[settings.screenOrientation.value],
+            descriptionResId = R.string.screen_orientation_summary,
+            value = settings.screenOrientation.uiLabel(requireContext()),
             onClick = { showOrientationDialog() }
         ))
 
@@ -248,17 +248,14 @@ class QuickSettingsFragment : DialogFragment() {
     )
 
     private fun showOrientationDialog() {
-        val options = resources.getStringArray(R.array.screen_orientation)
+        val choices = Settings.ScreenOrientation.UI_CHOICES
+        val currentIdx = choices.indexOf(settings.screenOrientation.normalizeForUi())
         MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
             .setTitle(R.string.change_screen_orientation)
-            .setSingleChoiceItems(options, settings.screenOrientation.value) { dialog, which ->
-                val newOrientation = Settings.ScreenOrientation.fromInt(which) ?: Settings.ScreenOrientation.SYSTEM
-                settings.screenOrientation = newOrientation
-                settings.commit()
-                // Applied live: the projection activity re-reads the orientation on this broadcast.
-                requireContext().sendBroadcast(Intent(AapService.ACTION_ORIENTATION_CHANGED).apply {
-                    setPackage(requireContext().packageName)
-                })
+            .setSingleChoiceItems(resources.getStringArray(R.array.screen_orientation_choices), currentIdx) { dialog, which ->
+                val newOrientation = choices[which]
+                // 写设置 + 按需弹「需重新连接生效」——只作用于投屏画布，不转 App 界面
+                applyOrientationChange(requireActivity(), newOrientation)
                 dialog.dismiss()
                 updateSettingsList()
             }

@@ -73,9 +73,7 @@
     <string name="change_screen_orientation">Cambiar orientación de pantalla</string>
     <string name="orientation_system_default">Predeterminado del sistema</string>
     <string name="orientation_landscape">Horizontal (0°)</string>
-    <string name="orientation_landscape_reverse">Horizontal invertido (180°)</string>
     <string name="orientation_portrait">Vertical (90°)</string>
-    <string name="orientation_portrait_reverse">Vertical invertido (270°)</string>
     <string name="enter_dpi_value">Introducir DPI (0 para auto)</string>
     <string name="custom_margin">Márgenes personalizados</string>
     <string name="custom_margin_description">Establecer márgenes de pantalla (0 para auto)</string>

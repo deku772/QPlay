@@ -39,6 +39,7 @@ import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.SystemUI
 import com.bumptech.glide.Glide
 import com.miauto.app.DeviceDisplay
+import com.miauto.app.ScreenSizePolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -51,7 +52,6 @@ class MainActivity : BaseActivity() {
     private var lastBackPressTime: Long = 0
     var keyListener: KeyListener? = null
 
-    private var isOrientationReceiverRegistered = false
     private var isFinishReceiverRegistered = false
     private var isRecreateReceiverRegistered = false
 
@@ -94,15 +94,6 @@ class MainActivity : BaseActivity() {
         fun onKeyEvent(event: KeyEvent?): Boolean
     }
 
-    private val orientationReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == AapService.ACTION_ORIENTATION_CHANGED) {
-                AppLog.i("MainActivity: Orientation change broadcast received. Updating.")
-                requestedOrientation = Settings(this@MainActivity).screenOrientation.androidOrientation
-            }
-        }
-    }
-
     override fun attachBaseContext(newBase: Context) {
         val settings  = Settings(newBase)
         val scale = settings.uiScaleHomePercent / 100.0f
@@ -118,7 +109,6 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        requestedOrientation = Settings(this).screenOrientation.androidOrientation
         super.onCreate(savedInstanceState)
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.onAppOpened(applicationContext)
 
@@ -138,7 +128,6 @@ class MainActivity : BaseActivity() {
         setContentView(R.layout.activity_main)
 
         val appSettings = Settings(this)
-        requestedOrientation = appSettings.screenOrientation.androidOrientation
 
         // Sync UsbAttachedActivity component state with the listen for USB devices setting.
         // This covers first install, app updates (manifest may reset component state),
@@ -258,8 +247,10 @@ class MainActivity : BaseActivity() {
      * Starts the ICCOA link and tells the SDK how big our display is.
      *
      * The screen size drives the stream resolution the phone negotiates, so it must be the real
-     * panel size rather than a hardcoded one. We normalise to long-side-first because a car head
-     * unit is landscape and the SDK expects a landscape canvas.
+     * panel size rather than a hardcoded one. The **order** follows the user's orientation
+     * setting — portrait reports the short side first, so the phone encodes the same canvas this
+     * head unit actually shows (a landscape canvas on a portrait panel stretches the picture and
+     * offsets every UIBC tap). SYSTEM/AUTO pass the current window through; see ScreenSizePolicy.
      */
     private fun startIcocaLink(attempt: Int = 0) {
         if (isFinishing || isDestroyed) return
@@ -276,11 +267,12 @@ class MainActivity : BaseActivity() {
             window.decorView.postDelayed({ startIcocaLink(attempt + 1) }, SCREEN_SIZE_RETRY_DELAY_MS)
             return
         }
-        val longSide = maxOf(size[0], size[1])
-        val shortSide = minOf(size[0], size[1])
+        val reported = ScreenSizePolicy.reported(
+            size[0], size[1], Settings(this).screenOrientation.value
+        )
         val bridge = App.provide(this).icocaBridge
-        bridge.setScreenSize(longSide, shortSide)
-        AppLog.i("ICCOA: display ${longSide}x$shortSide — starting link")
+        bridge.setScreenSize(reported[0], reported[1])
+        AppLog.i("ICCOA: display ${reported[0]}x${reported[1]} — starting link")
         bridge.start()
     }
 
@@ -929,18 +921,10 @@ class MainActivity : BaseActivity() {
         // The permission dialog launched by checkSetupFlow() is answered between onPause/onResume,
         // so this is where a deferred link start actually gets to run.
         ensureIcocaStarted()
-
-        requestedOrientation = Settings(this).screenOrientation.androidOrientation
-        ContextCompat.registerReceiver(this, orientationReceiver, android.content.IntentFilter(AapService.ACTION_ORIENTATION_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
-        isOrientationReceiverRegistered = true
     }
 
     override fun onPause() {
         super.onPause()
-        if (isOrientationReceiverRegistered) {
-            unregisterReceiver(orientationReceiver)
-            isOrientationReceiverRegistered = false
-        }
     }
 
     fun checkSetupFlow() {

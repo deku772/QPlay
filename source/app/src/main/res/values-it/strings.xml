@@ -82,11 +82,8 @@
     <string name="screen_orientation">Orientamento schermo</string>
     <string name="change_screen_orientation">Cambia orientamento schermo</string>
     <string name="orientation_system_default">Predefinito di sistema</string>
-    <string name="orientation_auto_sensor">Auto (Sensore)</string>
     <string name="orientation_landscape">Orizzontale (0°)</string>
-    <string name="orientation_landscape_reverse">Orizzontale invertito (180°)</string>
     <string name="orientation_portrait">Verticale (90°)</string>
-    <string name="orientation_portrait_reverse">Verticale invertito (270°)</string>
     <string name="enter_dpi_value">Inserisci valore DPI (0 per auto)</string>
     <string name="custom_margin">Margine personalizzato</string>
     <string name="custom_margin_description">Imposta margini di visualizzazione personalizzati (0 per auto)</string>

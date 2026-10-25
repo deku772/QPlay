@@ -83,11 +83,8 @@
     <string name="screen_orientation">Bildschirmausrichtung</string>
     <string name="change_screen_orientation">Bildschirmausrichtung ändern</string>
     <string name="orientation_system_default">Systemstandard</string>
-    <string name="orientation_auto_sensor">Auto (Sensor)</string>
     <string name="orientation_landscape">Querformat (0°)</string>
-    <string name="orientation_landscape_reverse">Querformat umgekehrt (180°)</string>
     <string name="orientation_portrait">Hochformat (90°)</string>
-    <string name="orientation_portrait_reverse">Hochformat umgekehrt (270°)</string>
     <string name="enter_dpi_value">DPI eingeben (0 für Auto)</string>
     <string name="enter_pixel_aspect_ratio_value">Pixelseitenverhältnis x10000 (10000 = quadratische Pixel)</string>
     <string name="custom_margin">Benutzerdefinierte Ränder</string>

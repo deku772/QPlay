@@ -83,11 +83,8 @@
     <string name="screen_orientation">Ekran yönü</string>
     <string name="change_screen_orientation">Ekran yönünü değiştir</string>
     <string name="orientation_system_default">Sistem Varsayılanı</string>
-    <string name="orientation_auto_sensor">Otomatik (Sensör)</string>
     <string name="orientation_landscape">Yatay (0°)</string>
-    <string name="orientation_landscape_reverse">Ters Yatay (180°)</string>
     <string name="orientation_portrait">Dikey (90°)</string>
-    <string name="orientation_portrait_reverse">Ters Dikey (270°)</string>
     <string name="enter_dpi_value">DPI değeri girin (otomatik için 0)</string>
     <string name="custom_margin">Özel Kenar Boşluğu</string>
     <string name="custom_margin_description">Özel ekran kenar boşluklarını ayarla (otomatik için 0)</string>

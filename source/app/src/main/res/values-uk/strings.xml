@@ -78,11 +78,8 @@
     <string name="screen_orientation">Орієнтація екрана</string>
     <string name="change_screen_orientation">Змінити орієнтацію екрана</string>
     <string name="orientation_system_default">Системно за замовчуванням</string>
-    <string name="orientation_auto_sensor">Автоматично (датчик)</string>
     <string name="orientation_landscape">Альбомна (0°)</string>
-    <string name="orientation_landscape_reverse">Альбомна перевернута (180°)</string>
     <string name="orientation_portrait">Портретна (90°)</string>
-    <string name="orientation_portrait_reverse">Портретна перевернута (270°)</string>
     <string name="enter_dpi_value">Введіть значення DPI (0 — автоматично)</string>
     <string name="custom_margin">Користувацькі поля</string>
     <string name="custom_margin_description">Задати користувацькі поля дисплея (введіть 0 для автоматичного налаштування)</string>

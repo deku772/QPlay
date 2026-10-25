@@ -77,11 +77,8 @@
     <string name="screen_orientation">Scherm orientatie</string>
     <string name="change_screen_orientation">Verander scherm orientatie</string>
     <string name="orientation_system_default">Systeem standaard</string>
-    <string name="orientation_auto_sensor">Auto (Sensor)</string>
     <string name="orientation_landscape">Landschap (0°)</string>
-    <string name="orientation_landscape_reverse">Landschap omgekeerd (180°)</string>
     <string name="orientation_portrait">Portret (90°)</string>
-    <string name="orientation_portrait_reverse">Portret omgekeerd (270°)</string>
     <string name="enter_dpi_value">Enter DPI waarde (0 voor automatisch)</string>
     <string name="custom_margin">Aangepaste marge</string>
     <string name="custom_margin_description">Stel aangepaste weergavemarges in (0 for automatisch)</string>
