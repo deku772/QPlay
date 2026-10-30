@@ -63,6 +63,17 @@ public class IccoaManager {
         default void onConnectFailed(int errorCode) { }
         /** 手机导航信息（POC-2 / BYD 仪表与 HUD 的数据源）。 */
         void onNavigation(UCarCommon.NavigationInfo info);
+
+        /**
+         * 广播准入检查 —— <b>每一次</b>拉起 BLE 广播之前都会调用。
+         *
+         * <p>「车载热点」模式下手机必须加入车机自己的热点才能投屏，热点没开时广播出去只会换来
+         * 10003/10008 这种静默失败；把判定放在这里而不是 UI 层，是因为广播不止由界面触发：
+         * 首次起链、手动连接、手动刷新配对码、30 秒空转重播、兜底广播都要过同一道闸。
+         *
+         * @return false = 本次不广播（调用方不报错、不改会话状态，等下一次广播机会）
+         */
+        default boolean canAdvertise() { return true; }
     }
 
     private final Context appCtx;
@@ -126,6 +137,15 @@ public class IccoaManager {
 
     private volatile boolean sdkInitialized = false;
     private volatile boolean sdkReady = false;
+
+    /**
+     * 广播是否**已被授权**（用户点过连接 / 启动即建链，且确实发出去过）。
+     *
+     * <p>看门狗（30 秒空转重播）只有在授权后才运行：热点模式下车机停在「热点已就绪、等用户点
+     * 连接」时，任何自动重播都会把 SDK 推去接管热点（不可复用时 `stopTethering` 把用户刚开的
+     * 热点关掉）。这个标志就是「用户没要求，就别自作主张广播」的唯一判据。
+     */
+    private volatile boolean advertisingArmed = false;
     /**
      * 「方向已改、SD 协商画布还挂着旧值」的挂起标记。
      *
@@ -788,6 +808,11 @@ public class IccoaManager {
      */
     private final Runnable autoRefreshRunnable = () -> {
         if (!sdkReady || adapter == null) return;
+        if (!advertisingArmed) {
+            // 从没广播过（或已被热点闸/停机收回）：热点模式下这代表用户还没点「连接」。
+            log("自动刷新：当前没有授权广播（等用户点「连接」）→ 跳过本轮");
+            return;
+        }
         if (paused) {
             // 停机也是长期状态：和下面「会话进行中」一样降噪，否则 30 秒一行的常态日志
             // 会把断连现场前后的上下文挤出 12000 行环形缓冲（实测报表里 710 行全是这种行）。
@@ -815,7 +840,10 @@ public class IccoaManager {
                     + " 秒未连接 → 重播以重新触发手机弹窗（空转重播第 " + idleReadvertiseCount
                     + " 轮，常态轮次每 10 分钟聚合一条）");
         }
-        reAdvertise();
+        if (!reAdvertise()) {
+            log("自动刷新：广播被热点闸拦下 → 停止自动刷新（等用户点「连接」）");
+            return;
+        }
         scheduleAutoRefresh();
     };
 
@@ -1698,8 +1726,8 @@ public class IccoaManager {
      * {@code startAdvertise()} 会被 SDK 直接忽略，广播帧内容不变，手机端因此不会重新发现
      * 车机、也就不会重新弹窗。只有「停-启」才是一次真正的重播。
      */
-    private void reAdvertise() {
-        if (adapter == null) return;
+    private boolean reAdvertise() {
+        if (adapter == null) return false;
         try {
             adapter.registerCarConnectListener(connectListener);
             adapter.registerPhoneDataListener(phoneDataListener);
@@ -1720,7 +1748,7 @@ public class IccoaManager {
         resetTouchStats();
         resetKeyStats();
         cancelRescue();
-        doAdvertise();
+        return doAdvertise();
     }
 
     /**
@@ -1734,12 +1762,39 @@ public class IccoaManager {
             log("刷新失败：SDK 尚未就绪");
             return;
         }
-        reAdvertise();
+        if (!reAdvertise()) {
+            log("刷新配对码：广播被热点闸拦下 → 不排自动刷新");
+            return;
+        }
         scheduleAutoRefresh();
+    }
+
+    /**
+     * 车载热点被关掉时把广播停下来（{@code canAdvertise()} 为假之后由上层调用）。
+     *
+     * <p><b>为什么不只是「下次别再播」</b>：热点关掉的那一刻，已经在跑的广播帧还在外发，手机
+     * 照样能扫到这台车、发起连接，然后死在 Wi-Fi 入网阶段 —— 用户看到的又是「连了半天失败」。
+     * 停掉广播，手机就扫不到，配合界面上的「等待开启车载热点」，用户才知道该去开热点。
+     *
+     * <p>只停广播：不拆会话（会话若还在，由连接层自己的失败/断开路径处理）、不改 {@code paused}
+     * （那不是用户主动停机）、不清 {@code sdkReady}（热点恢复后一次 {@link #start()} /
+     * {@link #resumeLink()} 就能重播）。
+     */
+    public void pauseAdvertisingForGate() {
+        advertisingArmed = false;
+        if (adapter != null) {
+            try { adapter.stopAdvertise(); } catch (Throwable t) { log("stopAdvertise(热点闸) 异常: " + t); }
+        }
+        main.removeCallbacks(fallbackStartRunnable);
+        main.removeCallbacks(earlyFallbackRunnable);
+        main.removeCallbacks(autoRefreshRunnable);
+        fallback.stop();
+        log("广播已暂停：车载热点未开启（热点恢复后重播）");
     }
 
     public void stop() {
         log("=== 停止 ===");
+        advertisingArmed = false;
         main.removeCallbacks(fallbackStartRunnable);
         main.removeCallbacks(earlyFallbackRunnable);
         fallback.stop();
@@ -1857,6 +1912,7 @@ public class IccoaManager {
      */
     private void pauseLink(String reason) {
         paused = true;
+        advertisingArmed = false;
         log("=== 停机：" + reason + " → 停止广播，不再自动重连 ===");
         main.removeCallbacks(fallbackStartRunnable);
         main.removeCallbacks(earlyFallbackRunnable);
@@ -1916,7 +1972,13 @@ public class IccoaManager {
         // 重 init 不换身份、不需要重新配对。
         remeasureScreenSize();
         if (renegotiateIfStale("resumeLink 画布重谈")) return true;
-        reAdvertise();
+        if (!reAdvertise()) {
+            // 广播被热点闸拦下：**不排看门狗**。排了就等于 30 秒后替用户自动起链 ——
+            // 用户在「热点已就绪」上还没点「连接」，车机却自己广播起来，又要走一遍
+            // SDK 接管热点（不可复用时 stopTethering 关热点）的老路。
+            log("广播被热点闸拦下 → 本轮不排自动刷新（等用户点「连接」）");
+            return true;
+        }
         scheduleAutoRefresh();
         return true;
     }
@@ -1949,8 +2011,34 @@ public class IccoaManager {
     // 广播 / 投屏
     // ==================================================================
 
-    private void doAdvertise() {
-        if (adapter == null) return;
+    /**
+     * 广播前的准入检查（语义见 {@link Listener#canAdvertise()}）。
+     *
+     * <p>检查本身抛异常一律**放行**：这道闸是为了少一次注定失败的广播，不是为了用异常把
+     * 整条链路掐死。被拦时不改任何会话状态 —— 下一次广播机会（用户返回应用、30 秒空转重播）
+     * 会自动再判一次。
+     */
+    private boolean advertiseAllowed(String why) {
+        if (listener == null) return true;
+        boolean allowed;
+        try {
+            allowed = listener.canAdvertise();
+        } catch (Throwable t) {
+            log("! 广播前检查异常（" + why + "）→ 按放行处理: " + t);
+            return true;
+        }
+        if (!allowed) {
+            // 常态（热点关着时的空转重播）会反复走到这里，只记一行不带堆栈。
+            log("广播前检查未通过（" + why + "）→ 本次不广播");
+        }
+        return allowed;
+    }
+
+    private boolean doAdvertise() {
+        if (adapter == null) return false;
+        // 广播闸（见 Listener#canAdvertise）。放在这里而不是 UI 层：界面、看门狗、兜底三轮
+        // 广播最终都汇到本方法，这里是「真正发出广播帧」的唯一出口。
+        if (!advertiseAllowed("doAdvertise")) return false;
         advertiseAttempted = true;                 // 自救计时器从此不再触发
         main.removeCallbacks(earlyFallbackRunnable);
         // ★ 「仅 5G」的建组前偏置：此刻还没 P2P 组，setWifiP2pChannels 才可能被平台接受。
@@ -1962,6 +2050,7 @@ public class IccoaManager {
                     new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhzUpperBand());
         }
         boolean ok = adapter.startAdvertise();
+        advertisingArmed = true;   // 真的发出去了 → 允许看门狗延续「保持可被发现」
         // 空转期每次重播都会走到这里，30 秒一条没有判读价值；首次与「刚连上又掉了」
         // （sessionCount<=1 之后的第一次）才立即记，其余并入空转重播的聚合行。
         if (startAdvertiseCount == 0 || sessionActive || sessionCount <= 1) {
@@ -1976,6 +2065,7 @@ public class IccoaManager {
         main.removeCallbacks(fallbackStartRunnable);
         main.postDelayed(fallbackStartRunnable, FALLBACK_START_DELAY_MS);
         tryStartCast();
+        return true;
     }
 
     /**
@@ -2046,6 +2136,8 @@ public class IccoaManager {
             log("会话已建立，兜底广播不再启动");
             return;
         }
+        // 兜底广播同样是一次真实的 BLE 广播，同一道闸：热点没开时它也不该发。
+        if (!advertiseAllowed("startFallback")) return;
         fallback.start(carIdBytes, sessionActive);
     }
 
@@ -2648,6 +2740,19 @@ public class IccoaManager {
             log("transport=both（历史遗留）→ AP/P2P 互斥，按 " + v + " 收敛");
         }
         return v;
+    }
+
+    /**
+     * 当前建链方式是否为「车载热点」（transport 收敛后 == ap）。
+     *
+     * <p>启动门禁要在 {@link #start()}（SDK init + 蓝牙广播）**之前**判定模式，所以单独开一个
+     * 只读入口 —— 门禁若自己去读偏好键，就会和 {@link #transportMode()} 形成两份收敛逻辑
+     * （`both` 的凭据判定），早晚漂移。这里直接复用同一个方法，口径永远一致。
+     *
+     * <p>不触发任何 SDK 调用，未初始化时也可安全调用。
+     */
+    public boolean isApTransport() {
+        return "ap".equals(transportMode());
     }
 
     private byte[] generateCarId() {

@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceView
 import com.andrerinas.openheadunit.utils.AppLog
+import com.miauto.app.HotspotState
 import com.miauto.app.IccoaManager
 import com.ucar.vehiclesdk.UCarCommon
 import kotlinx.coroutines.channels.BufferOverflow
@@ -48,6 +49,24 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
 
         /** BLE advertising; waiting for a phone to discover us. */
         Advertising,
+
+        /**
+         * 车载热点模式下热点未开启 —— 启动门禁把广播**停在原地**，等用户去系统设置打开热点。
+         *
+         * 与 [Idle] 的区别在语义：Idle 是「还没开始」，这里是「本该开始但被前置条件挡住」。
+         * 主屏据此显示「等待开启车载热点」而不是「就绪」—— 后者会让司机以为车机已经在广播，
+         * 反复在手机上找这台车却找不到。热点打开、门禁放行后立即转到 [Advertising]。
+         */
+        WaitingForHotspot,
+
+        /**
+         * 车载热点模式下热点已就绪，但**还没起链** —— 等用户点「连接」。
+         *
+         * 为什么不自动起链：一旦起链，SDK 就会去接管热点（`createSoftAp` 判定不可复用时走
+         * recreate，先 `stopTethering` 把用户刚打开的热点关掉）。热点开关的所有权交还用户，
+         * MiAuto 只在其上建链，绝不替用户开/关。
+         */
+        HotspotReady,
 
         /** Phone found us and is pairing / negotiating (PIN exchanged, Wi-Fi or USB negotiated). */
         Pairing,
@@ -115,11 +134,44 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     /** The underlying SDK facade. Public so projection / navigation code can reach raw APIs. */
     val manager = IccoaManager(context.applicationContext, this)
 
+    /** 热点探测要用的上下文（`IccoaManager` 自己留了一份，这条门禁也要用）。 */
+    private val appContext: Context = context.applicationContext
+
+    /**
+     * 热点闸的设备侧：探测 + 跳过决定 + 热点开关广播。判定规则在 [AdvertiseGate]，阶段与提示
+     * 留在本类与主屏 —— 谁负责什么都写在 `HotspotAdvertiseGate` 的类注释里。
+     */
+    private val hotspotGate = HotspotAdvertiseGate(
+        context = appContext,
+        apTransport = { manager.isApTransport },
+        onHotspotLost = { handleHotspotLost() },
+        onHotspotRestored = {
+            // **只刷新界面状态，绝不自动起链**：一起链 SDK 就会接管热点，不可复用时
+            // `stopTethering()` 把用户刚打开的热点直接关掉（实机日志：caller:com.miauto.app）。
+            // 热点开关归用户，MiAuto 只在他点「连接」之后才广播。
+            refreshHotspotReadiness()
+        },
+    )
+
+    /**
+     * 广播被热点闸拦下的时刻。
+     *
+     * 主屏据此弹「去开启热点」的引导 —— 闸在 SDK 侧（见 [IccoaManager.Listener.canAdvertise]），
+     * 拦下的位置不在任何 UI 调用栈上，只能靠事件把界面叫起来。
+     */
+    private val _hotspotBlocked = MutableSharedFlow<HotspotState>(
+        replay = 0,
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val hotspotBlocked: SharedFlow<HotspotState> = _hotspotBlocked.asSharedFlow()
+
     @Volatile
     private var started = false
 
     /** Starts (or restarts) the ICCOA link: SDK init once, then BLE advertising. */
     fun start() {
+        hotspotGate.startWatching()
         if (started) {
             AppLog.i("ICCOA: start() ignored — already started; restarting advertise")
             manager.start() // init-once inside; falls through to reAdvertise()
@@ -129,6 +181,105 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         AppLog.i("ICCOA: start()")
         updatePhase(Phase.Advertising)
         manager.start()
+    }
+
+    /**
+     * 热点打开后再起一次链（**只在用户点「连接」时调用**，不再由热点广播自动触发）。
+     *
+     * **不预置 [Phase.Advertising]**：阶段只由 [canAdvertise] 在真正放行的时刻改写。先置
+     * 「广播中」会造出一次假的 `Waiting → Advertising` 迁移 —— 主屏据此判定「闸已放行」，
+     * 既弹一句「已检测到车载热点」，又把刚排上的引导弹窗收掉，用户只能干等 30 秒看门狗重播。
+     */
+    fun advertiseAgain() {
+        AppLog.i("ICCOA: 起链（用户触发）")
+        if (!started) {
+            start()
+            return
+        }
+        manager.start() // 已初始化 → 只走 reAdvertise；闸会在 canAdvertise 里决定阶段
+    }
+
+    /**
+     * 按热点实况刷新「等待热点 / 热点就绪」两态。**只改界面阶段，不碰 SDK**。
+     *
+     * 这是「热点开关归用户」的核心实现：热点开了只把状态推进到 [Phase.HotspotReady]（主屏变成
+     * 「热点已开启 · 点连接继续」），广播等用户点连接；热点关了退回 [Phase.WaitingForHotspot]。
+     *
+     * @return true = 热点已就绪
+     */
+    fun refreshHotspotReadiness(): Boolean {
+        val blocked = hotspotGate.blockedReason()
+        val phase = _state.value.phase
+        if (blocked == null) {
+            if (phase == Phase.WaitingForHotspot) {
+                AppLog.i("ICCOA: 热点已开启 —— 等用户点「连接」（不自动起链）")
+                updatePhase(Phase.HotspotReady)
+            }
+            return true
+        }
+        if (phase == Phase.HotspotReady) {
+            AppLog.w("ICCOA: 热点又关掉了 → 回到等待热点")
+            updatePhase(Phase.WaitingForHotspot)
+        }
+        return false
+    }
+
+    /** 用户选择「仍然继续」：本进程内不再用热点闸拦广播。 */
+    fun bypassHotspotGate() = hotspotGate.bypass()
+
+    /**
+     * 车载热点被关掉（系统广播驱动，不是广播请求驱动）。
+     *
+     * 已经发出去的广播帧不会因为热点关掉而消失，手机照样能扫到、能发起连接，然后死在入网 ——
+     * 所以这里直接把广播停掉。会话进行中不抢：那条链路由连接层自己的断开/失败路径处理，
+     * 在这里再动手只会制造状态竞争。
+     */
+    private fun handleHotspotLost() {
+        if (!started) return
+        if (manager.isPaused || isSessionConnected) return
+        AppLog.w("ICCOA: 检测到车载热点被关闭 → 暂停广播，等待重新开启")
+        markWaitingForHotspot()
+        manager.pauseAdvertisingForGate()
+        _hotspotBlocked.tryEmit(HotspotState.DISABLED)
+    }
+
+    /**
+     * 广播准入（[IccoaManager.Listener.canAdvertise] 的实现）：**每次**广播前都会被问到。
+     *
+     * 车载热点模式下热点必须已开；Wi-Fi Direct 不读状态直接放行。拦下时做两件事：把界面阶段
+     * 置为 [Phase.WaitingForHotspot]（主屏显示「等待开启车载热点」而不是「就绪」），并抛出
+     * [hotspotBlocked] 让主屏弹引导。
+     *
+     * 放行时如果上一轮是等待态或就绪待连，顺手切回 [Phase.Advertising] —— 这次广播是用户点
+     * 「连接」触发的，界面要跟着走。
+     */
+    override fun canAdvertise(): Boolean {
+        val blocked = hotspotGate.blockedReason()
+        if (blocked == null) {
+            val phase = _state.value.phase
+            if (phase == Phase.WaitingForHotspot || phase == Phase.HotspotReady) {
+                AppLog.i("ICCOA: 热点已就绪 —— 开始广播")
+                updatePhase(Phase.Advertising)
+            }
+            return true
+        }
+        AppLog.w("ICCOA: 车载热点未开启（$blocked）—— 本次不广播")
+        markWaitingForHotspot()
+        _hotspotBlocked.tryEmit(blocked)
+        return false
+    }
+
+    /**
+     * 广播被闸拦下时的界面信号：车载热点模式但热点没开。
+     *
+     * 只改界面阶段，不碰 SDK —— 这次广播根本没发出去，没什么可停的。只有「已连接」不改：
+     * 那是会话层的事实，不该被本地一条广播判定覆盖。配对中要改 —— 热点没了配对注定失败，
+     * 让界面老实说「等待开启车载热点」比继续转圈诚实。
+     */
+    fun markWaitingForHotspot() {
+        val phase = _state.value.phase
+        if (phase == Phase.Connected || phase == Phase.WaitingForHotspot) return
+        updatePhase(Phase.WaitingForHotspot)
     }
 
     /** Stops advertising and tears the session down, keeping the SDK initialised for a restart. */
@@ -203,11 +354,17 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      */
     fun connect(): Boolean {
         AppLog.i("ICCOA: connect() — manual resume requested")
+        // 顺序是硬要求：**先**置「广播中」，闸在 resumeLink() 里同步跑，被拦时会把阶段改回
+        // WaitingForHotspot，最终值才是真相。反过来（先 resumeLink 再写 Advertising）会把闸刚
+        // 写好的等待态盖掉：主屏显示「等待手机连接」而实际一条广播都没发，弹窗还会被这次假的
+        // `Waiting → Advertising` 迁移当成「闸放行」收掉，用户要等 30 秒看门狗重播才看到提示。
+        _state.update { it.copy(phase = Phase.Advertising, pinCode = null) }
         if (!manager.resumeLink()) {
             AppLog.w("ICCOA: connect() refused — SDK not ready")
+            // 没恢复成：回到「已断开」，让主屏继续给「连接」按钮，别停在假的「广播中」。
+            _state.update { it.copy(phase = Phase.Disconnected, pinCode = null) }
             return false
         }
-        _state.update { it.copy(phase = Phase.Advertising, pinCode = null) }
         return true
     }
 
@@ -415,7 +572,13 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
             // 1/3/5 都是「会话不在了」。是否回到「广播中」取决于车机侧是不是被要求停机：
             // 用户手动断开 / 手机端主动断开 → Disconnected（等用户点「连接」）；
             // 异常断连 → Advertising（IccoaManager 已经开始重播，手机马上能连回来）。
-            1, 3, 5 -> if (manager.isPaused) Phase.Disconnected else Phase.Advertising
+            1, 3, 5 -> when {
+                manager.isPaused -> Phase.Disconnected
+                // 断连后要重播，但热点闸正拦着：界面必须继续是「等待开启车载热点」，
+                // 否则会显示「等待手机连接」而实际上一条广播都没发出去。
+                hotspotGate.blockedReason() != null -> Phase.WaitingForHotspot
+                else -> Phase.Advertising
+            }
             else -> return // 其它未识别的状态码：不改界面阶段
         }
         AppLog.i("ICCOA: connection state $stateCode -> $phase")

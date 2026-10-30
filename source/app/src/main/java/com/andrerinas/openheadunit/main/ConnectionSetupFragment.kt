@@ -1,7 +1,6 @@
 package com.andrerinas.openheadunit.main
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
 import android.text.InputType
@@ -14,8 +13,8 @@ import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
-import com.andrerinas.openheadunit.utils.AppPermissions
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.utils.SystemIntentLauncher
 import com.miauto.app.ApReusePrefs
 import com.miauto.app.CarHotspotStatus
 import com.miauto.app.HotspotState
@@ -99,19 +98,11 @@ class ConnectionSetupFragment : Fragment() {
                 button(box, getString(R.string.setup_open_car_hotspot_settings)) { openSystem(Intent("com.android.settings.WIFI_TETHER_SETTINGS")) }
                 button(box, if (pendingCarHotspotSetup) getString(R.string.setup_save_and_use_hotspot) else getString(R.string.setup_edit_hotspot, settings.hotspotSsid.ifEmpty { getString(R.string.setup_not_set) })) { editHotspot(pendingCarHotspotSetup) }
                 if (pendingCarHotspotSetup) text(box, getString(R.string.setup_hotspot_pending), 16)
-                val granted = AppPermissions.isWriteSettingsGranted(requireContext())
-                box.addView(androidx.appcompat.widget.SwitchCompat(requireContext()).apply {
-                    text = getString(R.string.setup_turn_hotspot_on_automatically)
-                    setTextColor(color(R.color.da_text))
-                    minHeight = dp(60)
-                    isChecked = settings.autoEnableHotspot
-                    setOnCheckedChangeListener { _, checked -> settings.autoEnableHotspot = checked; render() }
-                })
-                text(box, getString(R.string.setup_auto_hotspot_hint), 16)
-                if (!granted) button(box, getString(R.string.setup_allow_automatic_hotspot_control)) {
-                    openSystem(Intent(SystemSettings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${requireContext().packageName}")))
-                }
-                text(box, if (granted) getString(R.string.setup_system_settings_access_allowed) else getString(R.string.setup_automatic_control_needs_permission), 15)
+
+                // 「自动开启热点」开关已移除（2026-10-30）：热点开关的所有权交还用户。
+                // 该开关从来没有实现过（代码里没有任何 setWifiApEnabled/startTethering 调用），
+                // 摆在这里只会让人以为 MiAuto 会替自己开关热点；而一旦真的去接管，AP 复用判定
+                // 失败时 SDK 会先 stopTethering 把用户刚打开的热点关掉（实测 caller:com.miauto.app）。
 
                 // --- AP 通道复用不再单设任何入口（2026-10-24 用户决策）---
                 // 复用车机热点 = 「车载热点」连接方式本身：selectMode 写 transport=ap 并保证 flag 默认开；
@@ -261,16 +252,8 @@ class ConnectionSetupFragment : Fragment() {
         dialog.show()
     }
 
-    private fun openSystem(intent: Intent) {
-        if (requireContext().packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName == "com.byd.carsettings") {
-            runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
-        }
-        runCatching { startActivity(intent) }.onFailure {
-            runCatching { startActivity(Intent(SystemSettings.ACTION_SETTINGS)) }.onFailure {
-                Toast.makeText(requireContext(), getString(R.string.setup_open_settings_manually), Toast.LENGTH_LONG).show()
-            }
-        }
-    }
+    /** 跳系统设置页：BYD 车机的前台抢占与三级回退都由 [SystemIntentLauncher] 统一处理。 */
+    private fun openSystem(intent: Intent) = SystemIntentLauncher.open(requireContext(), intent)
 
     private fun card(parent: LinearLayout, title: String, body: (LinearLayout) -> Unit) {
         val box = LinearLayout(requireContext()).apply {

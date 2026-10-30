@@ -444,12 +444,6 @@
     <string name="vehicle_year_error_invalid">請輸入有效年份</string>
     <string name="vehicle_year_error_max">年份不能晚於 %1$d</string>
     <string name="vehicle_info_restart_note">每次連接時，這些資料都會傳送至 Android Auto。</string>
-    <string name="auto_enable_hotspot">自動啟用熱點</string>
-    <string name="auto_enable_hotspot_description">自動在此裝置上啟用 Wi-Fi 熱點。（不保證在所有裝置上都能運作）</string>
-    <string name="hotspot_warning_title">實驗性功能</string>
-    <string name="hotspot_warning_message">此功能使用反射機制，可能無法在所有裝置上正常運作。可能需要手動授予「修改系統設定」權限。</string>
-    <string name="hotspot_permission_title">需要權限</string>
-    <string name="hotspot_permission_message">熱點功能需要「修改系統設定」權限。請在下一個畫面中啟用。</string>
 
     <string name="not_supported_nativeaa">似乎不支援原生無線連接</string>
     <string name="not_supported_nativeaa_desc">您的裝置可能不支援原生無線所需的藍牙或 Wi-Fi 功能。您可以嘗試連線，但如果失敗，請改用「Wireless Helper」或「Auto (主機伺服器)」模式。</string>
@@ -943,9 +937,6 @@
     <string name="native_local_hotspot_wifi_settings_unavailable">請從車機的「設定」應用程式開啟 Wi-Fi。</string>
     <string name="no_files_found">找不到檔案</string>
     <string name="save_diagnostic_report">儲存診斷報告</string>
-    <string name="setup_allow_automatic_hotspot_control">允許自動控制熱點</string>
-    <string name="setup_auto_hotspot_hint">選用。需要「修改系統設定」權限與相容的車機韌體。若熱點持續關閉，請在車機設定中開啟。</string>
-    <string name="setup_automatic_control_needs_permission">自動控制需要權限</string>
     <string name="setup_built_in_car_hotspot">車機內建熱點</string>
     <string name="setup_car_hotspot_details">車機熱點詳細資料</string>
     <string name="setup_car_hotspot_hint">仍透過 Wi-Fi Direct（P2P）與手機連線：手機無法透過車機熱點存取網際網路，連線後手機端也不會顯示已連接 Wi-Fi 的提示。資料經區域網路傳輸、連線更穩定；需要您手動開啟車機熱點。</string>
@@ -963,6 +954,12 @@
     <string name="setup_hotspot_password">熱點密碼</string>
     <string name="setup_hotspot_pending">完成設定 · 儲存熱點資訊以使用此模式。</string>
     <string name="setup_hotspot_unknown">無法取得熱點狀態 · 請在車機設定中確認。</string>
+    <string name="hotspot_gate_title">車機熱點未開啟</string>
+    <string name="hotspot_gate_msg_off">目前連線方式是「車機熱點」，手機必須加入車機本身的熱點才能投屏。請在系統設定開啟熱點後回到 MiAuto 點「連接」；MiAuto 不會自行開關熱點。</string>
+    <string name="hotspot_gate_msg_unknown">無法讀取車機熱點狀態。若熱點確實未開啟，手機將無法加入車機網路、投屏會失敗。請到系統設定確認熱點已開啟，再返回 MiAuto。</string>
+    <string name="hotspot_gate_open_settings">前往開啟車機熱點</string>
+    <string name="hotspot_gate_continue">仍然繼續</string>
+    <string name="hotspot_gate_detected">已偵測到車機熱點，正在啟動互聯</string>
     <string name="setup_intro">設定一次，下次上路即可使用。</string>
     <string name="setup_invalid_hotspot_name">請輸入熱點名稱（1–32 位元組）</string>
     <string name="setup_invalid_hotspot_password">請輸入熱點密碼（8–63 個 ASCII 字元）</string>
@@ -980,8 +977,6 @@
     <string name="setup_saved_details_hint">你的資訊會被保留。變更將於下次連線時生效。</string>
     <string name="setup_select_mode">2 · 選擇上方設定</string>
     <string name="setup_show_password">顯示密碼</string>
-    <string name="setup_system_settings_access_allowed">已允許存取系統設定</string>
-    <string name="setup_turn_hotspot_on_automatically">自動開啟熱點</string>
     <string name="setup_usb_instructions">請使用 USB 傳輸線與車機的 USB 資料埠。解鎖手機，並在 MiAuto 主畫面點選「以 USB 連接」。不需要設定熱點。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">替代設定 · 需要開啟車機的 Wi-Fi 開關。2.4 GHz 連線可能出現卡頓。</string>

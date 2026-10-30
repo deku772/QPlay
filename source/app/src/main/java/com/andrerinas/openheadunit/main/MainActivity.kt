@@ -60,6 +60,15 @@ class MainActivity : BaseActivity() {
     private var autoConnectKenBurnsAnim: ObjectAnimator? = null
 
     /**
+     * 热点闸的界面部分（判定在 `IcocaBridge.canAdvertise`，每次广播前都会跑）。
+     * 这里只负责把「被拦下」翻译成一次引导，避免 MainActivity 继续膨胀。
+     */
+    private val hotspotPrompt by lazy {
+        // 「仍然继续」= 用户明确要求现在就连：跳过热点检查并**起链**（不是只改状态）。
+        HotspotAdvertisePrompt(this, App.provide(this).icocaBridge) { startLinkFromReady() }
+    }
+
+    /**
      * Visual mode for an in-progress auto-connect attempt. PILL is a small,
      * non-blocking status indicator at the top of the home screen used for
      * fully automatic background attempts so the home buttons stay tappable.
@@ -140,9 +149,23 @@ class MainActivity : BaseActivity() {
         val serviceIntent = Intent(this, AapService::class.java)
         ContextCompat.startForegroundService(this, serviceIntent)
 
-        // MiAuto: bring up the ICCOA CarLink (Xiaomi CarWith) link. Gated on the Bluetooth
-        // permissions — an SDK started without them advertises nothing at all, with no error to
-        // look at — and re-attempted from onResume once the dialog is answered.
+        // 热点闸把广播拦下来时把界面叫起来（引导弹窗只在这里弹，避免与判定逻辑两处维护）。
+        // **必须在起链之前订阅**：hotspotBlocked 是 replay=0 的 SharedFlow，SDK 初始化够快时
+        // 第一发拦截可能在 onCreate 里就发生，晚订阅一步就永远收不到，用户只看到状态不对、没弹窗。
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                App.provide(this@MainActivity).icocaBridge.hotspotBlocked.collect { state ->
+                    hotspotPrompt.show(state)
+                }
+            }
+        }
+
+        // MiAuto: bring up the ICCOA CarLink (Xiaomi CarWith) link.
+        //
+        // 广播前的两道闸：**连接方式 + 车载热点**在 SDK 侧统一判（`IccoaManager` 每次发声前都问
+        // `canAdvertise()`，所以首次启动、手动连接、手动刷新、30 秒空转重播、兜底广播一个都漏不
+        // 掉）；**蓝牙权限**在这里判 —— 缺权限时 SDK 的 startAdvertise() 静默什么也不做。
+        // 被任一道闸挡住后由 onResume 重试（用户从系统设置/权限弹窗回来）。
         ensureIcocaStarted()
 
         setFullscreen()
@@ -277,23 +300,67 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * Starts the ICCOA link once, and only once the Bluetooth permissions are in hand.
+     * 起链：权限满足后交给 SDK，广播前的热点判定由 `IcocaBridge.canAdvertise()` 负责。
      *
-     * Two reasons this is not just an inline `startIcocaLink()`:
-     *  - On API 31+ `BLUETOOTH_ADVERTISE`/`CONNECT` are runtime permissions, and the SDK's
-     *    `startAdvertise()` fails silently without them — the phone then never discovers the car.
-     *  - `IcocaBridge.start()` is cheap to guard but expensive to call twice (a second call
-     *    re-advertises and resets cast state), so the `isStarted` check keeps onResume idempotent.
+     * 分工是刻意的 —— 热点闸必须在**每一次**广播前跑（定时重播、兜底广播都在 SDK 侧），放到
+     * 这里只能覆盖「界面主动起链」那一次，正是「用户开完应用再手动关掉热点」漏掉的那一类。
+     *
+     * 蓝牙权限留在这一侧：API 31+ 缺 `BLUETOOTH_ADVERTISE`/`CONNECT` 时 SDK 的
+     * `startAdvertise()` 静默什么也不做，没有错误可看，只能由界面先把权限要到。
+     *
+     * @return true = 链路已起（本次或之前）；false = 被权限挡下（权限弹窗会接管）。
      */
-    private fun ensureIcocaStarted() {
-        if (App.provide(this).icocaBridge.isStarted) return
+    private fun ensureIcocaStarted(): Boolean {
+        val bridge = App.provide(this).icocaBridge
+        if (bridge.isStarted) {
+            // 只刷新「等待热点 / 热点就绪」这个界面状态：**不自动起链**（起链会让 SDK 接管热点）。
+            // 用户从系统设置回来时，主屏会从「等待开启热点」变成「点连接继续」。
+            bridge.refreshHotspotReadiness()
+            return true
+        }
         if (!AppPermissions.bluetoothReady(this)) {
             AppLog.i("ICCOA: Bluetooth permission not granted yet — deferring link start")
-            return
+            return false
         }
         startIcocaLink()
+        return true
     }
 
+    /**
+     * 主屏「前往打开车载热点」按钮（[IcocaBridge.Phase.WaitingForHotspot] 阶段）。
+     *
+     * 只负责把用户送到系统热点设置 —— **不替他起链**：热点一开就自动起链会让 SDK 立刻接管热点
+     * （不可复用时 `stopTethering` 把用户刚打开的热点关掉）。热点开好后主屏变「连接」，
+     * 什么时候连由用户决定。
+     */
+    fun retryLinkStart() {
+        val bridge = App.provide(this).icocaBridge
+        if (bridge.isStarted) bridge.refreshHotspotReadiness()
+        if (bridge.state.value.phase != IcocaBridge.Phase.WaitingForHotspot) return
+        hotspotPrompt.openSettingsFromUser()
+    }
+
+    /**
+     * 主屏「连接」按钮（[IcocaBridge.Phase.HotspotReady] 阶段）：热点已就绪，现在才起链。
+     *
+     * 这是热点模式下**唯一**会拉起 SDK 广播的用户动作 —— 在此之前 MiAuto 不碰热点、不广播。
+     */
+    fun startLinkFromReady() {
+        val bridge = App.provide(this).icocaBridge
+        if (!bridge.isStarted) {
+            ensureIcocaStarted()
+            return
+        }
+        // 权限不齐时起链是空转（SDK 的 startAdvertise 静默失败）—— 给一句反馈，别让按钮像没反应。
+        if (!AppPermissions.bluetoothReady(this)) {
+            AppLog.w("ICCOA: 点「连接」但蓝牙权限未授予 —— 先请求权限")
+            Toast.makeText(this, R.string.da_connect_failed, Toast.LENGTH_SHORT).show()
+            ensureIcocaStarted()
+            return
+        }
+        AppLog.i("MainActivity: 用户点「连接」（热点已就绪）—— 起链")
+        bridge.advertiseAgain()
+    }
 
     /**
      * Last ICCOA phase this screen saw, used to tell a **real** transition into `Connected` from a
@@ -325,6 +392,19 @@ class MainActivity : BaseActivity() {
                         // First emission of this subscription: a baseline, not an event.
                         AppLog.i("ICCOA: state baseline = $phase (no auto-open on subscribe)")
                         return@collect
+                    }
+                    // 离开「等待热点」就说明闸放行了（或热点已开）：复位「已提示」标记，
+                    // 用户之后再把热点关掉时还要能再提醒一次。
+                    // 只有真正进入「广播中」才 Toast —— 「热点已就绪、等你点连接」不该说「正在启动互联」。
+                    if (previous == IcocaBridge.Phase.WaitingForHotspot &&
+                        (phase == IcocaBridge.Phase.Advertising || phase == IcocaBridge.Phase.HotspotReady)
+                    ) {
+                        hotspotPrompt.onGatePassed()
+                        if (phase == IcocaBridge.Phase.Advertising) {
+                            Toast.makeText(
+                                this@MainActivity, R.string.hotspot_gate_detected, Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                     if (phase != IcocaBridge.Phase.Connected) return@collect
                     if (previous == IcocaBridge.Phase.Connected) return@collect
@@ -957,6 +1037,8 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        // 弹窗由本 Activity 持有；不主动收掉会在销毁后留一个泄漏的 Window。
+        hotspotPrompt.dismiss()
         super.onDestroy()
         if (isFinishReceiverRegistered) {
             unregisterReceiver(finishReceiver)

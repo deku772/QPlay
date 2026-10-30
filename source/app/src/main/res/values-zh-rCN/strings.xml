@@ -445,12 +445,6 @@
     <string name="vehicle_year_error_invalid">请输入有效年份</string>
     <string name="vehicle_year_error_max">年份不能晚于 %1$d</string>
     <string name="vehicle_info_restart_note">每次连接时，这些数据都会发送至 Android Auto。</string>
-    <string name="auto_enable_hotspot">自动激活热点</string>
-    <string name="auto_enable_hotspot_description">自动在此设备上激活 Wi-Fi 热点。（不保证在所有设备上都能运作）</string>
-    <string name="hotspot_warning_title">实验性功能</string>
-    <string name="hotspot_warning_message">此功能使用反射机制，可能无法在所有设备上正常运作。可能需要手动授予「修改系统设置」权限。</string>
-    <string name="hotspot_permission_title">需要权限</string>
-    <string name="hotspot_permission_message">热点功能需要「修改系统设置」权限。请在下一个画面中激活。</string>
 
     <string name="not_supported_nativeaa">似乎不支持原生无线连接</string>
     <string name="not_supported_nativeaa_desc">您的设备可能不支持原生无线所需的蓝牙或 Wi-Fi 功能。您可以尝试连接，但如果失败，请改用「Wireless Helper」或「Auto (主机服务器)」模式。</string>
@@ -909,14 +903,15 @@
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>
     <string name="setup_hotspot_off">车载热点已关闭 · 请在连接前开启。</string>
     <string name="setup_hotspot_unknown">无法获取热点状态 · 请在车辆设置中检查。</string>
+    <string name="hotspot_gate_title">车载热点未开启</string>
+    <string name="hotspot_gate_msg_off">当前连接方式是「车载热点」，手机需要加入车机自己的热点才能投屏。请在系统设置中打开热点后回到 MiAuto 点「连接」；MiAuto 不会自行开关热点。</string>
+    <string name="hotspot_gate_msg_unknown">无法读取车机热点状态。若热点确实未开启，手机将无法加入车机网络、投屏会失败。请到系统设置中确认热点已打开，再返回 MiAuto。</string>
+    <string name="hotspot_gate_open_settings">前往打开车载热点</string>
+    <string name="hotspot_gate_continue">仍然继续</string>
+    <string name="hotspot_gate_detected">已检测到车载热点，正在启动互联</string>
     <string name="setup_open_car_hotspot_settings">打开车载热点设置</string>
     <string name="setup_save_and_use_hotspot">保存热点信息并使用此模式</string>
     <string name="setup_hotspot_pending">完成设置 · 保存热点信息以使用此模式。</string>
-    <string name="setup_turn_hotspot_on_automatically">自动开启热点</string>
-    <string name="setup_auto_hotspot_hint">可选。需要修改系统设置权限和兼容的车机固件。如果热点仍未开启，请在车辆设置中手动开启。</string>
-    <string name="setup_allow_automatic_hotspot_control">允许自动控制热点</string>
-    <string name="setup_system_settings_access_allowed">已允许访问系统设置</string>
-    <string name="setup_automatic_control_needs_permission">自动控制需要权限</string>
     <string name="setup_select_mode">2 · 选择上方的连接方式</string>
     <string name="setup_existing_connection_hint">现有连接设置已保存。选择上方的一种无线方式以使用此设置向导。</string>
     <string name="setup_prepare_car">2 · 准备车辆</string>

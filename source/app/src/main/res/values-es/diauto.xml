@@ -24,6 +24,10 @@
     <string name="da_connect_failed">El servicio de enlace aún no está listo; inténtalo de nuevo en un momento.</string>
     <string name="da_stopped">Desconectado</string>
     <string name="da_stopped_hint">Has finalizado la sesión. Pulsa Conectar cuando quieras emparejar el teléfono de nuevo.</string>
+    <string name="da_waiting_hotspot">Esperando el punto de acceso del coche</string>
+    <string name="da_waiting_hotspot_hint">El coche aún no emite: el modo de conexión es Punto de acceso del coche y está apagado. Actívalo en los ajustes del sistema y vuelve.</string>
+    <string name="da_hotspot_ready">Punto de acceso listo</string>
+    <string name="da_hotspot_ready_hint">El punto de acceso está activo. Pulsa Conectar para empezar a emitir; MiAuto no lo enciende ni lo apaga.</string>
     <string name="da_pair">Emparejar un teléfono</string>
     <string name="da_no_paired">Primero empareja tu teléfono con el coche. Vuelve aquí cuando termine el emparejamiento.</string>
     <string name="da_bluetooth_off">Activa Bluetooth en los ajustes del coche para conectar el teléfono.</string>

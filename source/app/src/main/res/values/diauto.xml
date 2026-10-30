@@ -51,6 +51,10 @@
     <string name="da_connect_failed">The link service is not ready yet — try again in a moment.</string>
     <string name="da_stopped">Disconnected</string>
     <string name="da_stopped_hint">You ended the session. Tap Connect when you want to pair again.</string>
+    <string name="da_waiting_hotspot">Waiting for the car hotspot</string>
+    <string name="da_waiting_hotspot_hint">The car is not advertising yet: this car uses the Car hotspot connection mode, and its hotspot is off. Turn the hotspot on in system settings, then come back.</string>
+    <string name="da_hotspot_ready">Car hotspot ready</string>
+    <string name="da_hotspot_ready_hint">The car hotspot is on. Tap Connect to start advertising — MiAuto never switches the hotspot on or off.</string>
     <string name="da_pair">Pair a phone</string>
     <string name="da_no_paired">Pair your phone with the car first. Return here when pairing is complete.</string>
     <string name="da_bluetooth_off">Turn on Bluetooth in the car’s settings to connect your phone.</string>

@@ -99,9 +99,17 @@ class ApReuseMaintenance(
                 CarHotspotStatus.STICKY_ACTION -> {
                     val raw = intent.getIntExtra(CarHotspotStatus.STICKY_EXTRA, -1)
                     when (raw) {
-                        CarHotspotStatus.RAW_ENABLED ->
-                            // 防抖 800ms：开热点瞬间 SDK 接收器也在跑，让它先清场我们再写入。
-                            main.postDelayed({ prime("热点已开启(state=13) 重注入") }, REINJECT_DEBOUNCE_MS)
+                        CarHotspotStatus.RAW_ENABLED -> {
+                            // 立即注入，**不再等 800ms**：SDK 在热点开启后约 1 s 就跑
+                            // `createSoftAp` 做复用判定，等 800ms 才写字段会让它读到旧值 →
+                            // 判「不可复用」→ recreate 分支先 `stopTethering` 把用户刚开的热点
+                            // 关掉（实测 caller:com.miauto.app）。立即写 + 200ms 补一次即可。
+                            prime("热点已开启(state=13) 立即注入")
+                            main.postDelayed(
+                                { prime("热点已开启(state=13) 补注入") },
+                                REINJECT_RETRY_MS,
+                            )
+                        }
                         CarHotspotStatus.RAW_DISABLED -> {
                             executor.execute {
                                 generation++
@@ -434,7 +442,13 @@ class ApReuseMaintenance(
     private fun mask(ssid: String): String = injector?.mask(ssid) ?: "****"
 
     private companion object {
-        const val REINJECT_DEBOUNCE_MS = 800L
+        /**
+         * 热点开启后补注入的延迟。
+         *
+         * 首轮已改为**立即**执行（见 `RAW_ENABLED` 分支）：SDK 在我们之后的几百毫秒内就会做
+         * 复用判定，晚一步写入等于没写。这一轮只是补一次（bind/解析可能失败），不再承担防抖。
+         */
+        const val REINJECT_RETRY_MS = 200L
         val COMPENSATION_DELAYS_MS = listOf(1000L, 2500L, 5000L)
 
         // 接入看门狗补偿轮询窗口：SDK 看门狗 20s 到点（:539 postDelayed 20000），

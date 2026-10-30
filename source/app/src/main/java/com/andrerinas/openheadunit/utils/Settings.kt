@@ -1602,9 +1602,8 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("kill-on-disconnect", false)
         set(value) { prefs.edit().putBoolean("kill-on-disconnect", value).apply() }
 
-    var autoEnableHotspot: Boolean
-        get() = prefs.getBoolean("auto-enable-hotspot", false)
-        set(value) { prefs.edit().putBoolean("auto-enable-hotspot", value).apply() }
+    // 「自动开启热点」（auto-enable-hotspot）已随开关一起移除（2026-10-30）：该功能从未实现，
+    // 且热点开关的所有权交还用户 —— 见 ConnectionSetupFragment 里的说明。
 
     var waitForWifiBeforeWifiDirect: Boolean
         get() = prefs.getBoolean("wait-for-wifi-before-wifi-direct", false)

@@ -119,7 +119,6 @@ class SettingsFragment : Fragment() {
 
     private var pendingWifiConnectionMode: Int? = null
     private var pendingHelperConnectionStrategy: Int? = null
-    private var pendingAutoEnableHotspot: Boolean? = null
     private var pendingWaitForWifi: Boolean? = null
     private var pendingWaitForWifiTimeout: Int? = null
 
@@ -235,7 +234,6 @@ class SettingsFragment : Fragment() {
         pendingUseMeasuredTouchSurface = settings.useMeasuredTouchSurface
 
         pendingKillOnDisconnect = settings.killOnDisconnect
-        pendingAutoEnableHotspot = settings.autoEnableHotspot
         pendingFakeSpeed = settings.fakeSpeed
 
         pendingWifiConnectionMode = settings.wifiConnectionMode
@@ -338,7 +336,6 @@ class SettingsFragment : Fragment() {
         pendingHudMirroring = settings.hudMirroring
         pendingUseMeasuredTouchSurface = settings.useMeasuredTouchSurface
         pendingKillOnDisconnect = settings.killOnDisconnect
-        pendingAutoEnableHotspot = settings.autoEnableHotspot
         pendingFakeSpeed = settings.fakeSpeed
         pendingWifiConnectionMode = settings.wifiConnectionMode
         pendingHelperConnectionStrategy = settings.helperConnectionStrategy
@@ -477,7 +474,6 @@ class SettingsFragment : Fragment() {
         pendingUseMeasuredTouchSurface?.let { settings.useMeasuredTouchSurface = it }
 
         pendingKillOnDisconnect?.let { settings.killOnDisconnect = it }
-        pendingAutoEnableHotspot?.let { settings.autoEnableHotspot = it }
         pendingFakeSpeed?.let { settings.fakeSpeed = it }
 
         val oldWifiMode = settings.wifiConnectionMode
@@ -588,7 +584,6 @@ class SettingsFragment : Fragment() {
                         pendingAssistantVolumeOffset != settings.assistantVolumeOffset ||
                         pendingNavigationVolumeOffset != settings.navigationVolumeOffset ||
                         pendingKillOnDisconnect != settings.killOnDisconnect ||
-                        pendingAutoEnableHotspot != settings.autoEnableHotspot ||
                         pendingFakeSpeed != settings.fakeSpeed ||
                         pendingWifiConnectionMode != settings.wifiConnectionMode ||
                         pendingHelperConnectionStrategy != settings.helperConnectionStrategy ||
@@ -792,11 +787,6 @@ class SettingsFragment : Fragment() {
                     updateSettingsList()
                 }
             ))
-
-            // Mode 1 (Auto Server) can also use the auto-hotspot feature
-            if (pendingWifiConnectionMode == 1) {
-                addHotspotToggle(items)
-            }
         }
 
         // Sub-setting for Wireless Helper Strategy
@@ -818,11 +808,6 @@ class SettingsFragment : Fragment() {
                         .show()
                 }
             ))
-
-            // Mode 2 only shows Hotspot toggle for Strategy 4 (Headunit Hotspot)
-            if (pendingHelperConnectionStrategy == 4) {
-                addHotspotToggle(items)
-            }
 
             if (pendingHelperConnectionStrategy == 1) { // WiFi Direct (P2P)
                 items.add(SettingItem.ToggleSettingEntry(
@@ -2838,55 +2823,6 @@ class SettingsFragment : Fragment() {
             .show()
     }
 
-    private fun showPermissionDialog() {
-        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-            .setTitle(R.string.hotspot_permission_title)
-            .setMessage(R.string.hotspot_permission_message)
-            .setPositiveButton(R.string.open_settings) { dialog, _ ->
-                try {
-                    val intent = Intent(SystemSettings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                        data = Uri.parse("package:${requireContext().packageName}")
-                    }
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    try {
-                        startActivity(Intent(SystemSettings.ACTION_MANAGE_WRITE_SETTINGS))
-                    } catch (e2: Exception) {
-                        try {
-                            startActivity(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                data = Uri.parse("package:${requireContext().packageName}")
-                            })
-                        } catch (_: Exception) {}
-                    }
-                }
-                dialog.dismiss()
-            }
-            .setNegativeButton(R.string.cancel) { _, _ ->
-                pendingAutoEnableHotspot = false
-                checkChanges()
-                updateSettingsList()
-            }
-            .show()
-    }
-
-    private fun showExperimentalWarning() {
-        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-            .setTitle(R.string.hotspot_warning_title)
-            .setMessage(R.string.hotspot_warning_message)
-            .setPositiveButton(android.R.string.ok) { dialog, _ ->
-                pendingAutoEnableHotspot = true
-                checkChanges()
-                updateSettingsList()
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel) { _, _ ->
-                pendingAutoEnableHotspot = false
-                checkChanges()
-                updateSettingsList()
-            }
-            .show()
-    }
-
     private fun showCustomInsetsDialog() {
         val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_custom_insets, null)
 
@@ -3200,77 +3136,6 @@ class SettingsFragment : Fragment() {
         // Initial connection settings are kept so they work when the car starts.
         settings.reopenOnReconnection = false
     }
-
-    private fun showHotspotPermissionDialog() {
-        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-            .setTitle(R.string.hotspot_permission_title)
-            .setMessage(R.string.hotspot_permission_message)
-            .setPositiveButton(R.string.open_settings) { dialog, _ ->
-                try {
-                    val intent = Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                        data = Uri.parse("package:${requireContext().packageName}")
-                    }
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    try {
-                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS))
-                    } catch (e2: Exception) {
-                        try {
-                            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                data = Uri.parse("package:${requireContext().packageName}")
-                            })
-                        } catch (_: Exception) {}
-                    }
-                }
-                dialog.dismiss()
-            }
-            .setNegativeButton(R.string.cancel) { _, _ ->
-                pendingAutoEnableHotspot = false
-                checkChanges()
-                updateSettingsList()
-            }
-            .show()
-    }
-
-    private fun showHotspotExperimentalWarning() {
-        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-            .setTitle(R.string.hotspot_warning_title)
-            .setMessage(R.string.hotspot_warning_message)
-            .setPositiveButton(android.R.string.ok) { dialog, _ ->
-                pendingAutoEnableHotspot = true
-                checkChanges()
-                updateSettingsList()
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel) { _, _ ->
-                pendingAutoEnableHotspot = false
-                checkChanges()
-                updateSettingsList()
-            }
-            .show()
-    }
-    private fun addHotspotToggle(items: MutableList<SettingItem>) {
-        items.add(SettingItem.ToggleSettingEntry(
-            stableId = "autoEnableHotspot",
-            nameResId = R.string.auto_enable_hotspot,
-            descriptionResId = R.string.auto_enable_hotspot_description,
-            isChecked = pendingAutoEnableHotspot ?: false,
-            onCheckedChanged = { isChecked ->
-                if (isChecked) {
-                    if (!AppPermissions.isWriteSettingsGranted(requireContext())) {
-                        showPermissionDialog()
-                    } else {
-                        showExperimentalWarning()
-                    }
-                } else {
-                    pendingAutoEnableHotspot = false
-                    checkChanges()
-                    updateSettingsList()
-                }
-            }
-        ))
-    }
-
 
     private fun getAutoConnectSummary(): String {
         val order = settings.autoConnectPriorityOrder

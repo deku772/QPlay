@@ -450,12 +450,6 @@
     <string name="vehicle_year_error_invalid">Введите корректный год</string>
     <string name="vehicle_year_error_max">Год не может быть позднее %1$d</string>
     <string name="vehicle_info_restart_note">Эти данные отправляются в Android Auto при каждом подключении.</string>
-    <string name="auto_enable_hotspot">Автоматически включать точку доступа</string>
-    <string name="auto_enable_hotspot_description">Автоматически включает Wi-Fi точку доступа на этом устройстве. (Будет работать не на всех устройствах)</string>
-    <string name="hotspot_warning_title">Экспериментальная функция</string>
-    <string name="hotspot_warning_message">Эта функция использует рефлексию и может не работать на всех устройствах. Возможно, потребуется вручную предоставить разрешение \"Изменение системных настроек\".</string>
-    <string name="hotspot_permission_title">Требуется разрешение</string>
-    <string name="hotspot_permission_message">Функция точки доступа требует разрешения \"Изменение системных настроек\". Пожалуйста, включите его на следующем экране.</string>
 
     <string name="not_supported_nativeaa">Нативный беспроводной режим, похоже, не поддерживается</string>
     <string name="not_supported_nativeaa_desc">Ваше устройство может не поддерживать необходимые функции Bluetooth или Wi-Fi для нативного беспроводного режима. Вы можете попробовать в любом случае, но если не получится, используйте режим «Wireless Helper» или «Auto (Headunit Server)».</string>
@@ -896,14 +890,15 @@
     <string name="setup_hotspot_on">Точка доступа включена · Проверьте, что выбрано 5 ГГц.</string>
     <string name="setup_hotspot_off">Точка доступа выключена · Включите её перед подключением.</string>
     <string name="setup_hotspot_unknown">Состояние точки доступа недоступно · Проверьте настройки автомобиля.</string>
+    <string name="hotspot_gate_title">Точка доступа автомобиля выключена</string>
+    <string name="hotspot_gate_msg_off">Выбран режим «Точка доступа автомобиля»: телефон должен подключиться к точке доступа самого автомобиля. Включите её в настройках системы, вернитесь и нажмите «Подключить» — MiAuto никогда не включает и не выключает её сам.</string>
+    <string name="hotspot_gate_msg_unknown">Не удаётся прочитать состояние точки доступа на этом автомобиле. Если она выключена, телефон не сможет подключиться к сети автомобиля и проекция не запустится. Проверьте это в настройках системы и вернитесь в MiAuto.</string>
+    <string name="hotspot_gate_open_settings">Открыть настройки точки доступа</string>
+    <string name="hotspot_gate_continue">Всё равно продолжить</string>
+    <string name="hotspot_gate_detected">Точка доступа обнаружена — запускаем соединение</string>
     <string name="setup_open_car_hotspot_settings">Открыть настройки точки доступа</string>
     <string name="setup_save_and_use_hotspot">Сохранить данные и использовать этот режим</string>
     <string name="setup_hotspot_pending">Завершите настройку · Сохраните данные точки доступа для этого режима.</string>
-    <string name="setup_turn_hotspot_on_automatically">Включать точку доступа автоматически</string>
-    <string name="setup_auto_hotspot_hint">Необязательно. Нужны разрешение изменять системные настройки и совместимая прошивка. Если точка доступа не включается, включите её в настройках автомобиля.</string>
-    <string name="setup_allow_automatic_hotspot_control">Разрешить автоматическое управление точкой доступа</string>
-    <string name="setup_system_settings_access_allowed">Доступ к системным настройкам разрешён</string>
-    <string name="setup_automatic_control_needs_permission">Для автоматического управления нужно разрешение</string>
     <string name="setup_select_mode">2 · Выберите вариант выше</string>
     <string name="setup_existing_connection_hint">Текущие настройки подключения сохранены. Выберите беспроводной вариант выше, чтобы продолжить настройку.</string>
     <string name="setup_prepare_car">2 · Подготовьте автомобиль</string>

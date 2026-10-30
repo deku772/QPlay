@@ -1,3 +1,31 @@
+# MiAuto 0.1.15 — 2026-10-30
+
+- **New: car-hotspot gate.** In Car hotspot mode, **every** BLE advertising attempt first checks that
+  the device hotspot is on. When it is off the car advertises nothing, the standby screen holds at
+  "Waiting for the car hotspot" and a dialog sends the user to the system hotspot settings — instead
+  of letting the phone discover the car and then fail silently during Wi-Fi admission (10003/10008).
+  Wi-Fi Direct mode probes nothing. The rule is a pure policy, `com.miauto.app.AdvertiseGate`, with
+  unit tests; the check sits where the SDK actually emits (inside `doAdvertise()` and the fallback
+  advertiser), so first start, manual connect, refresh pairing and the 30-second re-advertise are all
+  covered.
+- **New: the hotspot switch belongs to the user again.** MiAuto no longer starts the link on a hotspot
+  event: once the hotspot is up the screen shows "Car hotspot ready" and advertising waits for a
+  manual tap on Connect. No code path switches the hotspot on or off, and the never-implemented
+  "Turn hotspot on automatically" toggle is gone from both settings screens (all six languages).
+- **Fixed: ~30 s delay before the "hotspot is off" prompt.** `connect()` used to write "advertising"
+  back *after* `resumeLink()`, overwriting the waiting state the gate had just set and producing a
+  false "gate passed" transition that dismissed the queued dialog; the phase is now set first and the
+  gate has the last word, so the prompt shows within ~200 ms.
+- **Fixed: hotspot credential injection ran too late.** After the hotspot comes up the fields are now
+  injected immediately (plus one retry at 200 ms) instead of after an 800 ms debounce, so the SDK no
+  longer decides "the current soft AP can't be used" and runs `stopTethering` on the user's hotspot.
+- **Fixed: the watchdog re-advertised without permission.** A new "advertising is armed" flag gates
+  the 30-second idle re-advertise on having actually advertised, and a gate-blocked attempt no
+  longer schedules the timer at all.
+- **Known limitation.** After the user taps Connect, if the SDK still judges the hotspot unusable it
+  turns it off and tries to recreate it (a third-party app cannot, so the attempt ends in 10003).
+  That is SDK-internal; this release lowers the odds by injecting earlier but cannot remove it.
+
 # MiAuto 0.1.14 — 2026-10-25
 
 - **New: portrait screen orientation.** Settings → Basic → "Screen orientation" now offers three options (System default / Landscape / Portrait). The setting only affects the **canvas order reported to the ICCOA SDK** — portrait reports short-side-first, landscape keeps long-side-first, System default passes the current window through — and never rotates the app's own UI. The rule lives in a pure policy, `com.miauto.app.ScreenSizePolicy`, shared by every reporting path and covered by unit tests.

@@ -773,12 +773,6 @@
     <string name="vehicle_year_error_max">Year cannot be later than %1$d</string>
     <string name="vehicle_info_restart_note">This data is sent to Android Auto every time you connect.</string>
 
-    <string name="auto_enable_hotspot">Auto-Enable Hotspot</string>
-    <string name="auto_enable_hotspot_description">Automatically starts a Wi-Fi hotspot on this device. (Won\'t work on every device)</string>
-    <string name="hotspot_warning_title">Experimental Feature</string>
-    <string name="hotspot_warning_message">This feature uses reflection and might not work on all devices. It may also require the "Modify system settings" permission to be granted manually.</string>
-    <string name="hotspot_permission_title">Permission Required</string>
-    <string name="hotspot_permission_message">The hotspot feature requires the \"Modify system settings\" permission. Please enable it in the next screen.</string>
 
     <string name="supported_nativeaa">Enhanced Wireless Support</string>
     <string name="supported_nativeaa_desc">Great news! Your device supports \"Native Wireless\" mode, which provides a more seamless Android Auto experience. \n\nTo enable this, we need to refresh your Bluetooth cache. Please: \n1. Remove the existing pairing on your phone \n2. Click OK to restart Bluetooth \n3. Re-pair your phone \n\nWould you like to switch to Native AA mode now?</string>
@@ -996,14 +990,15 @@
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>
     <string name="setup_hotspot_off">Car hotspot is off · Turn it on before connecting.</string>
     <string name="setup_hotspot_unknown">Hotspot status unavailable · Check it in car settings.</string>
+    <string name="hotspot_gate_title">Car hotspot is off</string>
+    <string name="hotspot_gate_msg_off">The connection mode is Car hotspot: your phone has to join the car’s own hotspot before it can project. Turn the hotspot on in system settings, come back and tap Connect — MiAuto never switches the hotspot on or off.</string>
+    <string name="hotspot_gate_msg_unknown">The hotspot state can’t be read on this car. If the hotspot is really off, your phone won’t be able to join the car’s network and projection will fail. Check it in system settings, then come back to MiAuto.</string>
+    <string name="hotspot_gate_open_settings">Open hotspot settings</string>
+    <string name="hotspot_gate_continue">Continue anyway</string>
+    <string name="hotspot_gate_detected">Car hotspot detected — starting the link</string>
     <string name="setup_open_car_hotspot_settings">Open car hotspot settings</string>
     <string name="setup_save_and_use_hotspot">Save hotspot details and use this mode</string>
     <string name="setup_hotspot_pending">Finish setup · Save your hotspot details to use this mode.</string>
-    <string name="setup_turn_hotspot_on_automatically">Turn hotspot on automatically</string>
-    <string name="setup_auto_hotspot_hint">Optional. Requires Modify system settings access and compatible car firmware. If the hotspot stays off, turn it on in car settings.</string>
-    <string name="setup_allow_automatic_hotspot_control">Allow automatic hotspot control</string>
-    <string name="setup_system_settings_access_allowed">System settings access allowed</string>
-    <string name="setup_automatic_control_needs_permission">Automatic control needs permission</string>
     <string name="setup_select_mode">2 · Select a setup above</string>
     <string name="setup_existing_connection_hint">Your existing connection settings are saved. Choose one of the wireless options above to use this guided setup.</string>
     <string name="setup_prepare_car">2 · Prepare the car</string>

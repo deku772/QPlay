@@ -24,6 +24,10 @@
     <string name="da_connect_failed">车机连接服务尚未就绪，请稍后重试。</string>
     <string name="da_stopped">已断开</string>
     <string name="da_stopped_hint">你已主动断开。需要时点上方「连接」重新配对手机。</string>
+    <string name="da_waiting_hotspot">等待开启车载热点</string>
+    <string name="da_waiting_hotspot_hint">车机还没有开始广播：当前连接方式为「车载热点」，但热点尚未开启。请到系统设置里打开热点，返回后会自动继续。</string>
+    <string name="da_hotspot_ready">车载热点已就绪</string>
+    <string name="da_hotspot_ready_hint">热点已开启，点「连接」开始广播。MiAuto 不会自行开关热点。</string>
     <string name="da_pair">配对手机</string>
     <string name="da_no_paired">请先将手机与车辆配对，完成后返回此处。</string>
     <string name="da_bluetooth_off">请在车辆设置中开启蓝牙以连接手机。</string>

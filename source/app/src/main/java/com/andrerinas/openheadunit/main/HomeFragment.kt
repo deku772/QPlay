@@ -63,9 +63,17 @@ class HomeFragment : Fragment() {
         // Manual "Connect": the link is deliberately stopped after a user-initiated disconnect
         // (no advertising at all, so the phone cannot come back by itself). This is the only way
         // to bring it back — hence a first-class button rather than a settings item.
+        //
+        // 三种「没在广播」的态共用这颗按钮，语义各不相同：
+        //   已断开 → 恢复广播（`connect()`）；等待热点 → 去系统设置开热点；
+        //   热点已就绪 → **现在才起链**（热点开关归用户，MiAuto 不自动接管）。
         view.findViewById<View>(R.id.connect_button)?.setOnClickListener {
-            if (!app.icocaBridge.connect()) {
-                Toast.makeText(requireContext(), R.string.da_connect_failed, Toast.LENGTH_SHORT).show()
+            when (app.icocaBridge.state.value.phase) {
+                IcocaBridge.Phase.WaitingForHotspot -> (activity as? MainActivity)?.retryLinkStart()
+                IcocaBridge.Phase.HotspotReady -> (activity as? MainActivity)?.startLinkFromReady()
+                else -> if (!app.icocaBridge.connect()) {
+                    Toast.makeText(requireContext(), R.string.da_connect_failed, Toast.LENGTH_SHORT).show()
+                }
             }
         }
         // Manual "refresh pairing code". The link already re-broadcasts itself every 30 seconds,
@@ -102,6 +110,10 @@ class HomeFragment : Fragment() {
             IcocaBridge.Phase.Idle,
             IcocaBridge.Phase.Advertising -> getString(R.string.da_ready)
 
+            // 车载热点模式但热点没开：车机**没有**在广播，说「就绪」会让司机拿着手机白等。
+            IcocaBridge.Phase.WaitingForHotspot -> getString(R.string.da_waiting_hotspot)
+            // 热点已开但还没起链（等用户点连接）—— 同样不是在广播，不能显示「等待手机连接」。
+            IcocaBridge.Phase.HotspotReady -> getString(R.string.da_hotspot_ready)
             IcocaBridge.Phase.Disconnected -> getString(R.string.da_stopped)
             IcocaBridge.Phase.Pairing -> getString(R.string.da_connecting)
             IcocaBridge.Phase.Connected -> getString(R.string.da_connected)
@@ -130,19 +142,32 @@ class HomeFragment : Fragment() {
             if (connected) View.VISIBLE else View.GONE
 
         // Stopped by the user: the car is no longer advertising, so "Connect" is the only way back.
+        // 「等待开启车载热点」「热点已就绪」同属「没在广播」—— 复用这颗按钮，文案与动作按阶段区分。
         val stopped = state.phase == IcocaBridge.Phase.Disconnected
-        view.findViewById<View>(R.id.connect_button)?.visibility =
-            if (stopped) View.VISIBLE else View.GONE
+        val waitingHotspot = state.phase == IcocaBridge.Phase.WaitingForHotspot
+        val hotspotReady = state.phase == IcocaBridge.Phase.HotspotReady
+        view.findViewById<View>(R.id.connect_button)?.let { button ->
+            button.visibility = if (stopped || waitingHotspot || hotspotReady) View.VISIBLE else View.GONE
+            (button as? TextView)?.setText(
+                if (waitingHotspot) R.string.hotspot_gate_open_settings else R.string.da_reconnect
+            )
+        }
 
         // Refresh is pointless once a session is up, so it is the mirror image of "Open projection".
-        // While stopped there is nothing to refresh either — advertising is off entirely.
+        // While stopped, waiting for the hotspot or holding a ready one, there is nothing to
+        // refresh either — advertising is off entirely.
         view.findViewById<View>(R.id.refresh_pin_button)?.visibility =
-            if (connected || stopped) View.GONE else View.VISIBLE
+            if (connected || stopped || waitingHotspot || hotspotReady) View.GONE else View.VISIBLE
 
         // The instructions under the card change with the state: while stopped, telling the driver
         // to "open CarWith and tap this car" would be actively wrong — the car is not advertising.
         view.findViewById<TextView>(R.id.hint_text)?.setText(
-            if (stopped) R.string.da_stopped_hint else R.string.da_hint
+            when {
+                stopped -> R.string.da_stopped_hint
+                waitingHotspot -> R.string.da_waiting_hotspot_hint
+                hotspotReady -> R.string.da_hotspot_ready_hint
+                else -> R.string.da_hint
+            }
         )
     }
 
