@@ -25,7 +25,7 @@
     <string name="da_stopped">Отключено</string>
     <string name="da_stopped_hint">Вы завершили сеанс. Нажмите «Подключить», когда понадобится снова сопрячь телефон.</string>
     <string name="da_waiting_hotspot">Ожидание точки доступа автомобиля</string>
-    <string name="da_waiting_hotspot_hint">Автомобиль ещё не вещает: выбран режим точки доступа автомобиля, но она выключена. Включите её в настройках системы и вернитесь.</string>
+    <string name="da_waiting_hotspot_hint">Автомобиль ещё не вещает: выбран режим точки доступа автомобиля, но она выключена. Включите её в настройках системы, вернитесь и нажмите «Подключить».</string>
     <string name="da_hotspot_ready">Точка доступа готова</string>
     <string name="da_hotspot_ready_hint">Точка доступа включена. Нажмите «Подключить», чтобы начать вещание — MiAuto не включает и не выключает её сам.</string>
     <string name="da_pair">Сопрячь телефон</string>

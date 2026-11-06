@@ -52,7 +52,7 @@
     <string name="da_stopped">Disconnected</string>
     <string name="da_stopped_hint">You ended the session. Tap Connect when you want to pair again.</string>
     <string name="da_waiting_hotspot">Waiting for the car hotspot</string>
-    <string name="da_waiting_hotspot_hint">The car is not advertising yet: this car uses the Car hotspot connection mode, and its hotspot is off. Turn the hotspot on in system settings, then come back.</string>
+    <string name="da_waiting_hotspot_hint">The car is not advertising yet: this car uses the Car hotspot connection mode, and its hotspot is off. Turn the hotspot on in system settings, come back and tap Connect.</string>
     <string name="da_hotspot_ready">Car hotspot ready</string>
     <string name="da_hotspot_ready_hint">The car hotspot is on. Tap Connect to start advertising — MiAuto never switches the hotspot on or off.</string>
     <string name="da_pair">Pair a phone</string>

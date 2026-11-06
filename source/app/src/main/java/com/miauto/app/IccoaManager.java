@@ -74,6 +74,18 @@ public class IccoaManager {
          * @return false = 本次不广播（调用方不报错、不改会话状态，等下一次广播机会）
          */
         default boolean canAdvertise() { return true; }
+
+        /**
+         * 兜底广播的准入检查 —— 判定口径与 {@link #canAdvertise()} 完全一致，但<b>不把界面
+         * 推进到「广播中」</b>（被拦时仍允许退回等待态，不弹引导窗）。
+         *
+         * <p>为什么要分开：兜底广播只是并行补一条传统 31 字节广播帧，SDK 的 GATT 服务与连接
+         * 状态机仍由 {@code doAdvertise()} / {@code startAdvertise()} 负责。让一条兜底广播去
+         * 把界面阶段从「热点已就绪·点连接继续」写成「广播中」，等于告诉用户「已经在连了」，
+         * 同时把首页唯一的「连接」按钮收起来 —— 2026-11-06 18:43 的六轮连接失败就是这么
+         * 卡死的。默认实现回落到 {@link #canAdvertise()}，保持旧 Listener 的行为不变。
+         */
+        default boolean canAdvertiseForFallback() { return canAdvertise(); }
     }
 
     private final Context appCtx;
@@ -129,6 +141,10 @@ public class IccoaManager {
      *
      * <p>此时 SDK 没广播过，不存在「两条广播序列号不一致」的问题，镜像到的旧序列号反而是
      * 手机端记得的那一个会话号，安全。
+     *
+     * <p><b>2026-11-06 修订</b>：计时器到点不等于「SDK 故障」—— 启动瞬间热点没开、
+     * {@code doAdvertise()} 被门禁主动拦下时，SDK 恰恰是好的。是否真要救由
+     * {@link FallbackRescuePolicy} 判定（口径与单测都在那个纯策略类里），别在这里再加条件。
      */
     private static final long EARLY_FALLBACK_MS = 5_000L;
 
@@ -1596,8 +1612,8 @@ public class IccoaManager {
      * 调用方必须先 {@link #setScreenSize} / {@link #remeasureScreenSize()} 把新画布灌好。
      */
     private void beginFreshLink() {
-        // ★ 兜底广播与 SDK 解耦：不管 SDK 初始化成不成功，5 秒后只要没走到 startAdvertise()
-        //   就把兜底广播独立拉起来（见 EARLY_FALLBACK_MS 的说明）。
+        // ★ 5 秒后检查一次兜底自救：只有 SDK 真的没就绪才发传统广播。启动瞬间热点没开、
+        //   准入闸主动拦下 doAdvertise() 属设计意图，不算故障（判定见 FallbackRescuePolicy）。
         advertiseAttempted = false;
         main.removeCallbacks(earlyFallbackRunnable);
         main.postDelayed(earlyFallbackRunnable, EARLY_FALLBACK_MS);
@@ -1690,22 +1706,35 @@ public class IccoaManager {
         }
     }
 
-    /** 5 秒兜底：SDK 没走到 startAdvertise() 就独立拉起传统广播。 */
+    /** 5 秒兜底：只在 SDK 确实没就绪时才独立拉起传统广播（判定见 FallbackRescuePolicy）。 */
     private final Runnable earlyFallbackRunnable =
             () -> startFallbackRescue("SDK 5 秒内未走到 startAdvertise()");
 
     /**
      * 独立拉起兜底广播（不依赖 SDK 状态）。
      *
-     * <p>三种触发：SDK 初始化失败 / init 抛异常 / 5 秒内没广播。都意味着「SDK 这条路发不出
-     * 广播」，此时车机唯一被手机发现的机会就是这条传统广播。
+     * <p>三种触发：SDK 初始化失败 / init 抛异常 / 5 秒内没走到 {@code startAdvertise()}。
+     * 前两种确实是「SDK 这条路发不出广播」；<b>第三种未必</b> —— 启动瞬间热点没开时，
+     * 准入闸把 {@link #doAdvertise()} 拦下是设计意图，SDK 好得很。判定交给
+     * {@link FallbackRescuePolicy}：只在 SDK 真的没就绪时才发这条传统广播。
      */
     private void startFallbackRescue(String reason) {
-        if (fallback.isRunning()) {
+        FallbackRescueDecision decision = FallbackRescuePolicy.INSTANCE.decide(
+                sdkReady, advertiseAttempted, fallback.isRunning());
+        if (decision == FallbackRescueDecision.SKIP_GATE_BLOCKED) {
+            // 这一行是以后排查「手机反复连上又断开」的关键：它明确区分了「没广播是因为
+            // 用户还没点连接」和「SDK 挂了」。发一条没有 GATT 服务承接的传统广播只会让手机
+            // 每 5~6 秒连一次 ACL 再断开，还会把首页「连接」按钮顶掉。
+            log("※ 跳过兜底广播自救：SDK 已就绪、广播被准入闸主动拦下 → 等用户点「连接」（"
+                    + reason + "）；此时发传统广播没有 GATT 承接，只会让手机反复连上又断开");
+            return;
+        }
+        if (decision == FallbackRescueDecision.SKIP_ALREADY_RUNNING) {
             log("兜底广播已在运行，忽略自救（" + reason + "）");
             return;
         }
-        if (advertiseAttempted) {
+        if (decision != FallbackRescueDecision.RESCUE) {
+            // SKIP_SDK_ADVERTISING：SDK 已广播，兜底交给 startAdvertise() 后的 800ms 并行任务。
             log("SDK 已走到 startAdvertise()，无需自救（" + reason + "）");
             return;
         }
@@ -1987,6 +2016,17 @@ public class IccoaManager {
     public boolean isPaused() { return paused; }
 
     /**
+     * SDK 起链流程是否已授权广播（{@code doAdvertise()} 走到过 {@code adapter.startAdvertise()}）。
+     *
+     * <p>这是「车机有没有被点过连接」的事实源，界面阶段不是 —— 一次兜底广播、一次状态迁移
+     * 都可能把 `Advertising` 写在「SDK 一条广播都没发」的状态上；它同时是 30 秒看门狗的
+     * 准入条件。注意它表示<b>流程已走通</b>，不是物理广播帧一定发出：
+     * {@code startAdvertise()} 返回 false 时仍置位，避免看门狗彻底放弃重播。
+     * {@code IcocaBridge.refreshHotspotReadiness()} 据此把界面收敛回可点「连接」的那一态。
+     */
+    public boolean isAdvertisingArmed() { return advertisingArmed; }
+
+    /**
      * SDK 是否已在本进程内初始化（init-once 守门的现状值）。
      *
      * <p>建链方式（transport）只在 {@link #start()} 首次初始化时被 {@code buildConfig()} 读取，
@@ -2034,6 +2074,26 @@ public class IccoaManager {
         return allowed;
     }
 
+    /**
+     * 兜底广播的准入检查：判定与 {@link #advertiseAllowed(String)} 同源，但不触发
+     * 「放行 → 广播中」的界面迁移，也不弹引导窗。
+     *
+     * <p>检查抛异常同样按放行处理 —— 这道闸是为了少发一次注定失败的广播，不是为了把
+     * 老车机上唯一能被发现的通道掐死。
+     */
+    private boolean fallbackAdvertiseAllowed() {
+        if (listener == null) return true;
+        boolean allowed;
+        try {
+            allowed = listener.canAdvertiseForFallback();
+        } catch (Throwable t) {
+            log("! 兜底广播准入检查异常 → 按放行处理: " + t);
+            return true;
+        }
+        if (!allowed) log("兜底广播准入未通过 → 本次不发");
+        return allowed;
+    }
+
     private boolean doAdvertise() {
         if (adapter == null) return false;
         // 广播闸（见 Listener#canAdvertise）。放在这里而不是 UI 层：界面、看门狗、兜底三轮
@@ -2050,7 +2110,8 @@ public class IccoaManager {
                     new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhzUpperBand());
         }
         boolean ok = adapter.startAdvertise();
-        advertisingArmed = true;   // 真的发出去了 → 允许看门狗延续「保持可被发现」
+        advertisingArmed = true;   // 起链流程已授权 → 允许看门狗延续「保持可被发现」；
+                                   // 不看 ok：广播失败时也不能让看门狗彻底放弃重播
         // 空转期每次重播都会走到这里，30 秒一条没有判读价值；首次与「刚连上又掉了」
         // （sessionCount<=1 之后的第一次）才立即记，其余并入空转重播的聚合行。
         if (startAdvertiseCount == 0 || sessionActive || sessionCount <= 1) {
@@ -2137,7 +2198,9 @@ public class IccoaManager {
             return;
         }
         // 兜底广播同样是一次真实的 BLE 广播，同一道闸：热点没开时它也不该发。
-        if (!advertiseAllowed("startFallback")) return;
+        // 但必须走「静默」版本 —— 一条辅助广播不能改写界面阶段、收掉首页「连接」按钮，
+        // 否则用户看到「等待手机连接」却没有任何办法起链（见 canAdvertiseForFallback）。
+        if (!fallbackAdvertiseAllowed()) return;
         fallback.start(carIdBytes, sessionActive);
     }
 

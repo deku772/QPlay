@@ -25,7 +25,7 @@
     <string name="da_stopped">تم قطع الاتصال</string>
     <string name="da_stopped_hint">لقد أنهيت الجلسة. اضغط «اتصال» عندما تريد إقران الهاتف مرة أخرى.</string>
     <string name="da_waiting_hotspot">في انتظار تفعيل نقطة اتصال السيارة</string>
-    <string name="da_waiting_hotspot_hint">السيارة لا تبثّ بعد: وضع الاتصال هو نقطة اتصال السيارة وهي متوقفة. شغّلها من إعدادات النظام ثم عُد إلى MiAuto.</string>
+    <string name="da_waiting_hotspot_hint">السيارة لا تبثّ بعد: وضع الاتصال هو نقطة اتصال السيارة وهي متوقفة. شغّلها من إعدادات النظام، عُد إلى MiAuto ثم اضغط «اتصال».</string>
     <string name="da_hotspot_ready">نقطة الاتصال جاهزة</string>
     <string name="da_hotspot_ready_hint">نقطة الاتصال مفعّلة. اضغط «اتصال» لبدء البث — لا يقوم MiAuto بتشغيلها أو إطفائها بنفسه.</string>
     <string name="da_pair">إقران هاتف</string>

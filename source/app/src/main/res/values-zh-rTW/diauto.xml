@@ -25,7 +25,7 @@
     <string name="da_stopped">已中斷</string>
     <string name="da_stopped_hint">你已主動中斷。需要時點上方「連接」重新配對手機。</string>
     <string name="da_waiting_hotspot">等待開啟車機熱點</string>
-    <string name="da_waiting_hotspot_hint">車機尚未開始廣播：目前連線方式為「車機熱點」，但熱點尚未開啟。請到系統設定開啟熱點，返回後會自動繼續。</string>
+    <string name="da_waiting_hotspot_hint">車機尚未開始廣播：目前連線方式為「車機熱點」，但熱點尚未開啟。請到系統設定開啟熱點，返回後點「連接」繼續。</string>
     <string name="da_hotspot_ready">車機熱點已就緒</string>
     <string name="da_hotspot_ready_hint">熱點已開啟，點「連接」開始廣播。MiAuto 不會自行開關熱點。</string>
     <string name="da_pair">配對手機</string>

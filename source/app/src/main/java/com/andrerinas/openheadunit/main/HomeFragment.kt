@@ -143,6 +143,9 @@ class HomeFragment : Fragment() {
 
         // Stopped by the user: the car is no longer advertising, so "Connect" is the only way back.
         // 「等待开启车载热点」「热点已就绪」同属「没在广播」—— 复用这颗按钮，文案与动作按阶段区分。
+        // 阶段与「SDK 是否真的起链」的一致性由 IcocaBridge.refreshHotspotReadiness() 统一收敛：
+        // 热点恢复时它以 isAdvertisingArmed 为准把界面拉回 HotspotReady。这里只读 state，
+        // 不再额外读实时字段兜底 —— 冷启动 / 刚点连接的窗口会把正常起链误判成「还没连接」。
         val stopped = state.phase == IcocaBridge.Phase.Disconnected
         val waitingHotspot = state.phase == IcocaBridge.Phase.WaitingForHotspot
         val hotspotReady = state.phase == IcocaBridge.Phase.HotspotReady

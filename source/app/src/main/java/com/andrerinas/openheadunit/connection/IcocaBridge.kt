@@ -149,6 +149,8 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
             // **只刷新界面状态，绝不自动起链**：一起链 SDK 就会接管热点，不可复用时
             // `stopTethering()` 把用户刚打开的热点直接关掉（实机日志：caller:com.miauto.app）。
             // 热点开关归用户，MiAuto 只在他点「连接」之后才广播。
+            // 刷新必须以「SDK 是否真的广播过」为准（见 refreshHotspotReadiness）：否则一条
+            // 兜底广播就能把界面写成「广播中」并收掉「连接」按钮，用户从设置回来无按钮可点。
             refreshHotspotReadiness()
         },
     )
@@ -205,21 +207,30 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      * 这是「热点开关归用户」的核心实现：热点开了只把状态推进到 [Phase.HotspotReady]（主屏变成
      * 「热点已开启 · 点连接继续」），广播等用户点连接；热点关了退回 [Phase.WaitingForHotspot]。
      *
+     * <p><b>2026-11-06 修订：判据不再用界面阶段</b>。旧实现只在 `phase == WaitingForHotspot`
+     * 时才推进，可兜底广播一旦把阶段写成 `Advertising`，用户从系统设置回来就再也看不到
+     * 「连接」按钮；30 秒看门狗又因 `advertisingArmed=false` 直接 return，状态自锁，
+     * 只能杀进程重开。现在改用 `isAdvertisingArmed`（SDK 是否走过起链流程）这个事实判定：
+     * 只要没起链、也没停机/会话，就把界面拉回可点的那一态。仍然**不自动起链**。
+     *
      * @return true = 热点已就绪
      */
     fun refreshHotspotReadiness(): Boolean {
         val blocked = hotspotGate.blockedReason()
         val phase = _state.value.phase
+        // 会话中 / 配对中 / 用户主动停机：界面阶段由各自的生命周期负责，这里不抢。
+        val awaitingUser = !manager.isAdvertisingArmed && !manager.isPaused &&
+            phase != Phase.Connected && phase != Phase.Pairing
         if (blocked == null) {
-            if (phase == Phase.WaitingForHotspot) {
-                AppLog.i("ICCOA: 热点已开启 —— 等用户点「连接」（不自动起链）")
+            if (awaitingUser && phase != Phase.HotspotReady) {
+                AppLog.i("ICCOA: 热点已开启 —— SDK 尚未广播，等用户点「连接」（不自动起链）")
                 updatePhase(Phase.HotspotReady)
             }
             return true
         }
-        if (phase == Phase.HotspotReady) {
+        if (awaitingUser && phase != Phase.WaitingForHotspot) {
             AppLog.w("ICCOA: 热点又关掉了 → 回到等待热点")
-            updatePhase(Phase.WaitingForHotspot)
+            markWaitingForHotspot()
         }
         return false
     }
@@ -266,6 +277,27 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         AppLog.w("ICCOA: 车载热点未开启（$blocked）—— 本次不广播")
         markWaitingForHotspot()
         _hotspotBlocked.tryEmit(blocked)
+        return false
+    }
+
+    /**
+     * 兜底广播的准入：**只判热点，不把界面写成「广播中」、也不弹引导窗**。
+     *
+     * 兜底广播是 SDK 广播的并行副本，不是一次起链；它没有 GATT 服务与连接状态机。
+     * 让它复用 [canAdvertise] 的界面副作用，会把 `WaitingForHotspot` / `HotspotReady`
+     * 写成 `Advertising`（日志「热点已就绪 —— 开始广播」），首页随即收起「连接」按钮、
+     * 弹窗被收掉并 Toast「正在启动互联」—— 用户被明确告知已经在连，实际 SDK 一条广播
+     * 都没发。2026-11-06 18:43 的六轮失败就是这个假迁移造成的自锁。
+     *
+     * 被拦时仍调 [markWaitingForHotspot] 把界面退回等待态（幂等）：SDK init 失败 + 热点没开
+     * 时主路径不会跑，不退回就会停在假的「就绪」。但不等同于主路径 —— 不 emit
+     * [hotspotBlocked]，引导窗由 [canAdvertise] 负责，避免一条辅助广播反复打断用户。
+     */
+    override fun canAdvertiseForFallback(): Boolean {
+        val blocked = hotspotGate.blockedReason()
+        if (blocked == null) return true
+        AppLog.w("ICCOA: 车载热点未开启（$blocked）—— 兜底广播也不发")
+        markWaitingForHotspot()
         return false
     }
 

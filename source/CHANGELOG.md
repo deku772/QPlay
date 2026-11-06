@@ -1,3 +1,38 @@
+# MiAuto 0.2.0 — 2026-11-06
+
+- **Fixed: the hotspot gate locked itself up — connections kept failing until the app was killed and reopened.**
+  In 0.1.15 the gate was evaluated once, inside `onInitSuccess()`. If the hotspot was off at that
+  instant, `doAdvertise()` returned early and that process never reached `startAdvertise()` again;
+  `advertisingArmed` stayed false, so the 30-second watchdog also returned immediately. Turning the
+  hotspot on afterwards only refreshed the UI (deliberately, never auto-starting the link), so the
+  SDK emitted no advertisement at all. Reproduced on a real device on 2026-11-06 at 18:43: the phone
+  connected over BLE and dropped roughly every 5.6 s with a "connection failed" prompt; killing and
+  reopening the app connected on the first attempt.
+- **Fixed: the 5-second fallback rescue mistook "waiting for the user to tap Connect" for an SDK failure.**
+  New pure policy `com.miauto.app.FallbackRescuePolicy` (5 unit tests): when the SDK is ready but the
+  gate deliberately blocked advertising it returns `SKIP_GATE_BLOCKED` and does not emit the legacy BLE
+  advertisement that has no GATT services behind it. SDK init failure or an exception still returns
+  `RESCUE`, preserving the safety net that lets a phone discover the car at all.
+- **Fixed: the fallback advertiser faked an "advertising" UI.** It used to reuse `canAdvertise()`'s
+  side effects, rewriting `WaitingForHotspot` / `HotspotReady` into `Advertising`; the home screen
+  then hid the Connect button, dismissed the guidance dialog and toasted "starting the link".
+  It now goes through `canAdvertiseForFallback()`: hotspot check only, no phase change, no dialog;
+  when blocked it merely returns the UI to the waiting state.
+- **Fixed: Connect button missing once the hotspot was ready.** `IcocaBridge.refreshHotspotReadiness()`
+  now uses `isAdvertisingArmed` (whether the SDK ever started the link) as the source of truth: while
+  no link has started and there is no stopped/live session, the UI is pulled back to "Car hotspot
+  ready" with the Connect button visible. It still **never starts the link automatically** and never
+  touches the user's hotspot switch.
+- **Wording.** The "Waiting for the car hotspot" hint no longer promises an automatic resume; it now
+  says "come back and tap Connect", synchronised across all six locales (zh-CN / zh-TW / en / es / ru / ar).
+- **Unchanged behaviour.** The hotspot switch still belongs to the user; MiAuto neither starts the link
+  on a hotspot event nor switches the hotspot on or off.
+- **Validation.** All 701 unit tests pass (including 5 new ones); the release APK has the ICCOA SDK dex
+  injected and is re-signed with the release key.
+- **Known limitations (carried over from 0.1.15).** After tapping Connect the SDK may still call
+  `stopTethering` and fail to recreate the hotspot (10003); MIUI's own "turn hotspot off automatically"
+  is unrelated; car-hotspot mode still requires one manual tap on Connect.
+
 # MiAuto 0.1.15 — 2026-10-30
 
 - **New: car-hotspot gate.** In Car hotspot mode, **every** BLE advertising attempt first checks that
