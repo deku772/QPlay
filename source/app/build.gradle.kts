@@ -386,10 +386,13 @@ val iccoaSdkHome = listOfNotNull(
 ).firstOrNull { it.exists() } ?: iccoaSdkFallback
 val iccoaBuildToolsDir = iccoaSdkHome.resolve("build-tools").listFiles()
     ?.filter { it.isDirectory }
-    ?.filter { it.resolve("zipalign").exists() && it.resolve("lib/apksigner.jar").exists() }
+    // Windows 侧可执行文件带 .exe 后缀，跨平台两种名字都探测（原版只认 Linux 名，
+    // 在 Windows 上会全部漏检回落到不存在的 34.0.0，注入任务的 zipalign 随即失败）。
+    ?.filter { (it.resolve("zipalign").exists() || it.resolve("zipalign.exe").exists()) && it.resolve("lib/apksigner.jar").exists() }
     ?.maxByOrNull { it.name }
     ?: iccoaSdkHome.resolve("build-tools/34.0.0")
-val iccoaZipalign = iccoaBuildToolsDir.resolve("zipalign")
+val iccoaZipalignName = if (System.getProperty("os.name").lowercase().contains("win")) "zipalign.exe" else "zipalign"
+val iccoaZipalign = iccoaBuildToolsDir.resolve(iccoaZipalignName)
 val iccoaApksignerJar = iccoaBuildToolsDir.resolve("lib/apksigner.jar")
 val iccoaDebugKeystore = file(System.getProperty("user.home")).resolve(".android/debug.keystore")
 

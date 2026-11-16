@@ -127,7 +127,15 @@
         android:largeHeap="true"
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
+        android:resizeableActivity="false"
         tools:ignore="GoogleAppIndexingWarning">
+        <!--
+            iCAR03 修复（2026-11-15）：WeCar ROM 对可缩放（resizable）的第三方应用默认塞进
+            右半屏停靠窗口；声明 resizeableActivity=false 的应用（亿联 7.3、Carlink 2.0.0001
+            实测）会拿到全屏容器。此处 application 级置 false 让所有页面全屏，
+            IcocaProjectionActivity 同步改 false（activity 级会覆盖 application 级），
+            ClusterHostActivity 保留 true（BYD 仪表盘副屏场景，与主屏窗口策略无关）。
+        -->
 
         <!--
             Carries the instrument-cluster mirror on the cluster display. Never started from the
@@ -161,7 +169,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboardHidden"
             android:exported="false"
             android:launchMode="singleTask"
-            android:resizeableActivity="true"
+            android:resizeableActivity="false"
             android:taskAffinity="com.miauto.app.projection"
             android:theme="@style/AppTheme" />
 
