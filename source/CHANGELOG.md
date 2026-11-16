@@ -1,3 +1,32 @@
+# MiAuto 0.2.7 (iCAR03 fork) — 2026-11-17
+
+- **New: USB wired projection (fallback channel, plug & play).** Enables the ICCOA
+  SDK's built-in AOA wired link (`enableUsbDeviceDetection`, never turned on before):
+  plugging the phone into the car's data port connects automatically — no pairing code,
+  no 2.4/5 GHz radio time, and no 2–3.5 Mbps phone-side encoder cap, so 1080p60 runs
+  smooth (verified on the car). USB detection stays always-on and parallel to the
+  wireless broadcast — wireless (Wi-Fi Direct / hotspot) remains the primary channel,
+  wired the backup. The home card gains a **Wireless / USB cable** tab that remembers
+  the choice and only swaps the guidance text; switching tabs never toggles a link.
+- **Fix: mirror page hung on "Connecting to your phone" after unplugging the cable.**
+  A USB session drop used to take the wireless "abnormal disconnect → re-advertise"
+  path, pinning the phase at Advertising so the projection page never saw the
+  disconnect and the screen froze. A USB-channel disconnect now ends the session:
+  advertising stops, the projection page falls back to the standby screen, and USB
+  detection is re-armed so plugging the cable back reconnects on its own.
+- **Fix: car launcher status bar vanished while projecting** (introduced in 0.2.3).
+  The CAN key bridge kept `setting_global_fullscreen_tencentiot = 1` for the whole
+  session — that bit is WeCar's "Tencent IoT fullscreen" switch, which hides the
+  system status bar globally. It is now set only while the projection page is visible
+  and restored on leave; cold start also clears any leftover bit from a killed process.
+- **New: one-tap hotspot name & password read from the car.** Reflection first; when
+  the ROM's signature permission blocks it, the accessibility helper reads the system
+  hotspot page and fills the fields automatically.
+- **Dead settings removed:** BYD channel diagnostics and "audio queue capacity" (no
+  consumer in ICCOA-only builds). The projection surface now advertises a fixed frame
+  rate hint matching the cast fps setting.
+- **Two APK flavors from CI:** fullscreen (default, `resizeableActivity=false`) and
+  floating (`-Pfloating=true`, ROM docked window, keeps the bottom bar).
 # MiAuto 0.2.2 (iCAR03 fork) — 2026-11-16
 
 - **UI refresh (head-unit feel).** Settings list goes card-based: every row is now a

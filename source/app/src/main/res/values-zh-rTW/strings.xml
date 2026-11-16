@@ -76,7 +76,7 @@
     <string name="auto">自動</string>
     <string name="screen_orientation">螢幕方向</string>
     <string name="screen_orientation_summary">僅作用於互連投屏畫布，應用程式介面跟隨系統；重新建立連線後生效</string>
-    <string name="change_screen_orientation">變更螢幕方向</string>
+<string name="change_screen_orientation">變更螢幕方向</string>
     <string name="orientation_system_default">系統預設</string>
     <string name="orientation_landscape">橫向 (0°)</string>
     <string name="orientation_portrait">直向 (90°)</string>
@@ -974,6 +974,14 @@
     <string name="setup_not_set">未設定</string>
     <string name="setup_open_bluetooth_settings">開啟藍牙設定</string>
     <string name="setup_open_car_hotspot_settings">開啟車機熱點設定</string>
+    <!-- iCAR03 熱點讀寫（反射優先，鎖權限 ROM 降級無障礙） -->
+    <string name="setup_read_car_hotspot">從車機讀取熱點名稱與密碼</string>
+    <string name="setup_read_working">正在從車機熱點頁讀取…</string>
+    <string name="setup_read_ok_a11y">已從車機讀取：%1$s（已自動填入）</string>
+    <string name="setup_read_fail_a11y">未能讀到熱點名稱（頁面結構與預期不同，詳見日誌）</string>
+    <string name="setup_read_need_a11y">系統 API 被拒。請啟用 MiAuto 熱點讀寫助手（已開啟系統設定）以自動讀取。</string>
+    <string name="hotspot_a11y_label">MiAuto 熱點讀寫助手</string>
+    <string name="hotspot_a11y_description">在系統熱點設定頁上自動讀取和填寫熱點名稱與密碼，讓這些資訊可以在 MiAuto 內直接管理。</string>
     <string name="setup_open_settings_manually">請從車機主畫面開啟設定。</string>
     <string name="setup_pair_and_connect">3 · 配對並連線</string>
     <string name="setup_pair_instructions">請保持 Android 手機的藍牙與 Wi-Fi 開啟。與車機藍牙配對。返回 MiAuto，點選「連接手機」並選擇你的手機。在手機上接受 CarWith 提示。不需要車機網路方案；行動數據取決於手機的網路設定。</string>
@@ -988,6 +996,9 @@
     <string name="setup_usb_instructions">請使用 USB 傳輸線與車機的 USB 資料埠。解鎖手機，並在 MiAuto 主畫面點選「以 USB 連接」。不需要設定熱點。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">替代設定 · 需要開啟車機的 Wi-Fi 開關。2.4 GHz 連線可能出現卡頓。</string>
+    <string name="setup_usb_link">USB 有線（備用）</string>
+    <string name="setup_usb_link_hint">備用通道 · 插上傳輸線即自動連線，最穩定流暢。日常仍以無線為主。</string>
+    <string name="setup_usb_link_wireless_also">USB 偵測始終開啟：插上線就走有線，無線廣播同時在跑、互不干擾。上方的 Wi-Fi Direct / 熱點選擇會一直保留，隨時切回。</string>
     <string name="setup_restart_needed_title">需要重新啟動應用</string>
     <string name="setup_restart_needed_msg">連線方式已修改，需重新啟動應用才能生效。是否立即重新啟動？</string>
     <string name="setup_restart_needed_now">立即重新啟動</string>

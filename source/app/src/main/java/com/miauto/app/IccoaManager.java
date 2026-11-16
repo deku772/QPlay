@@ -2462,6 +2462,16 @@ public class IccoaManager {
                     lastFrame.invalidate("会话断开");
                     // ★ AP 复用（G4）：断连即作废补偿代次，防止旧凭据推给下一台手机。
                     apReuse.onSessionDown("state=" + state);
+                    // iCAR03（2026-11-17）USB 断开处置：数据线拔出即结束会话，不进「异常断连→立即重播」。
+                    // 无线那套重播对 USB 没有意义：BLE 广播等不来有线回连，只会把界面阶段钉在
+                    // Advertising，投屏页收不到 Disconnected，就永远卡在「正在连接手机」（实测整屏假死）。
+                    // 停机后立刻重开 USB 检测：此刻线已拔出，不会连回任何东西；用户把线插回时
+                    // AOA attach 自己接上（不经广播），与无线「点『连接』」两条恢复路径互不干扰。
+                    if (!paused && sessionWasUsb()) {
+                        pauseLink("USB 有线会话断开（数据线已拔出）");
+                        enableUsbTransport();
+                        break;
+                    }
                     // state=5 的 param 恒为 -1（SDK 只在此报「投屏停止」），真实断开原因挂在随后
                     // 到达的 DISCONNECTED(1) 上。此处先完成统一收尾，但把「重连 / 停机」的判定让给
                     // 那条带真因的回调，避免对手机端主动断开抢跑一次多余的「异常断连 → 立即重播」。
@@ -2714,11 +2724,15 @@ public class IccoaManager {
                 .setSupportHevc(castHevc())          // iCAR03: 默认 H.265/HEVC，更省带宽
                 // iCAR03: 放开 5GHz 信道白名单（对齐 Carlink 默认集），P2P 建链不再被锁在 2.4G。
                 // 手机端会在列表内选最优信道；车机 Wi-Fi 不支持某信道时自动回退。
-                .setAllowed5gChannels(new int[]{36, 40, 44, 48, 149, 153, 157, 161, 165})
+                // 顺序即优先级：设置里开了「优先 149 信道」（askFiveGhzUpperBand）时 UNII-3 置前，
+                // 手机按表内顺序挑第一个可用的 —— 否则它总挑 36（实测落在 5180MHz），149 形同虚设。
+                .setAllowed5gChannels(preferUpper5g()
+                        ? new int[]{149, 153, 157, 161, 165, 36, 40, 44, 48}
+                        : new int[]{36, 40, 44, 48, 149, 153, 157, 161, 165})
                 .setSupportMic(true)
                 .setUseCustomAudioRecord(false)
                 .setSupportStereoRecord(false)
-                .setSupportLowLatencyDecodingMode(false)
+                .setSupportLowLatencyDecodingMode(true)   // iCAR03(SA8155P): 声明支持低延迟解码，手机端编码通路不再按"低能车机"限码率
                 .setSupportPOINav(false)
                 .setCcdFilePath("ccd.data")
                 .setSupportedWorkModes(workMode);
@@ -2775,6 +2789,19 @@ public class IccoaManager {
         // 低端车机如遇音频饥饿/带宽拥塞，降回 30 可释放解码与带宽余量。
         log("投屏帧率 = " + fps + "fps（iCAR03 默认 60，设置可调；低端车机建议 30）");
         return fps;
+    }
+
+    /**
+     * 设置里的「优先 149 信道」（askFiveGhzUpperBand）：只对"有信道选择权"的请求生效。
+     * 复用同一份偏好，这里决定 ICCOA white-list 的排列顺序（149 系置前）。
+     */
+    private boolean preferUpper5g() {
+        try {
+            return appCtx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                    .getBoolean("ask-five-ghz-upper", false);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /**
@@ -3239,6 +3266,29 @@ public class IccoaManager {
             case 2: return "USB(2)";
             case 3: return "SoftAP(3)";
             default: return "未知(" + type + ")";
+        }
+    }
+
+    /**
+     * 刚结束的会话是否走的是 USB 有线（{@code UCarConnectState.ConnectType == 2}）。
+     *
+     * <p>SDK 在断开回调后仍能报出上一会话的通道（实测 {@code CAST_DISCONNECTED} 时
+     * {@code getConnectType} 仍返回 USB(2)），这是「这次断开该按有线还是无线收尾」的唯一判据。
+     * 判不出来（异常 / adapter 没了）按无线走，保持旧行为。
+     */
+    private boolean sessionWasUsb() {
+        if (adapter == null) {
+            log("断开通道判定：adapter 不在 → 按无线断连处置");
+            return false;
+        }
+        try {
+            String dev = lastDeviceId == null ? "" : lastDeviceId;
+            int type = adapter.getConnectType(dev);
+            log("断开通道判定：" + connectTypeName(type) + (type == 2 ? " → 按 USB 收尾（停机不重播）" : " → 按无线断连处置"));
+            return type == 2;
+        } catch (Throwable t) {
+            log("断开通道判定异常（按无线断连处置）: " + t);
+            return false;
         }
     }
 }

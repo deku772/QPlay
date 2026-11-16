@@ -13,6 +13,10 @@
     <string name="da_pin_label">配对码</string>
     <string name="da_refresh_pin">刷新配对码</string>
     <string name="da_hint">请保持蓝牙与 Wi-Fi 开启。在手机上打开小米 CarWith、OPPO Car+ 车联或 vivo Jovi InCar，选择本车机后核对此处显示的配对码。</string>
+    <!-- 无线/有线 Tab（iCAR03，2026-11-17）：无线为主，USB 为备用通道。 -->
+    <string name="link_mode_wireless">无线</string>
+    <string name="link_mode_usb">USB 有线</string>
+    <string name="link_mode_usb_hint">USB 备用通道已开启：用数据线连接手机与车机数据口，有线链路自动建立，无需配对码。无线广播仍在并行运行。</string>
     <string name="da_wireless">MIAUTO CARLINK · CARWITH / CAR+ / JOVI</string>
     <string name="da_usb">通过蓝牙配对</string>
     <string name="da_usb_hint">请先在手机的蓝牙设置中与本车机配对。</string>

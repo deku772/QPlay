@@ -111,6 +111,39 @@
                         android:textColor="@color/da_accent"
                         android:textSize="12sp" />
 
+                    <!-- 无线/有线 Tab（iCAR03，2026-11-17）：只改「这一屏怎么连」的指引与高亮；
+                         SDK 的 USB 检测始终常开、与无线广播并存，切 Tab 不动任何链路。 -->
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/link_mode_tabs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        app:checkedButton="@id/link_mode_wireless"
+                        app:cornerRadius="16dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/link_mode_wireless"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_weight="1"
+                            android:text="@string/link_mode_wireless"
+                            android:textAllCaps="false"
+                            android:textSize="16sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/link_mode_usb"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_weight="1"
+                            android:text="@string/link_mode_usb"
+                            android:textAllCaps="false"
+                            android:textSize="16sp" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
                     <TextView
                         android:id="@+id/connection_status"
                         android:layout_width="match_parent"

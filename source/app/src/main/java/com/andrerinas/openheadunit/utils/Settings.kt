@@ -1677,6 +1677,17 @@ class Settings(private val context: Context) {
         }
         set(value) = prefs.edit().putInt("native-ap-transport", if (value == 2) 1 else value).apply()
 
+    /**
+     * 用户在连接设置页选的「连接方式」偏好是否为 **USB 有线**（iCAR03，2026-11-17）。
+     *
+     * 只影响展示：USB 通道由 `IccoaManager.enableUsbTransport()` 无条件开启（插线即连、
+     * 与无线广播并存），这个开关记住的仅是用户想在页面上看到的引导（插线提示 vs 热点指引），
+     * 以及主页的状态提示方向。默认 false = 无线。
+     */
+    var usbLinkPreferred: Boolean
+        get() = prefs.getBoolean("usb-link-preferred", false)
+        set(value) = prefs.edit().putBoolean("usb-link-preferred", value).apply()
+
     // Whether the Native AA handshake opens with a WifiVersionRequest (Type 4), as real head units
     // and the OEM ZLink app do, instead of going straight to WifiStartRequest.
     //

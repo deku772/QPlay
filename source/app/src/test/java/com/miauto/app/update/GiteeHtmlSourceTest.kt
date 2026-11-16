@@ -34,12 +34,15 @@ class GiteeHtmlSourceTest {
     fun `gold sample page picks the newest exact match`() {
         val release = source(logs()).parsePage(fixture())
         assertEquals("0.1.10.1", release?.versionName)
+        // 金样本存档自上游 guo-zhc 仓库的真实页面（见 fixture 头注释）；0.2.1 起 fork 迁到
+        // deku772，生产端把相对链接统一重写到当前基址（UpdateSource.REPO_BASE_URL）——
+        // 断言按迁移后的基址写，顺带钉住「旧仓库页面也能归一到新基址」这一行为。
         assertEquals(
-            "https://gitee.com/guo-zhc/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk",
+            "https://gitee.com/deku772/MiAuto/releases/download/v0.1.10.1/MiAuto-0.1.10.1.apk",
             release?.apkUrl
         )
         assertEquals(
-            "https://gitee.com/guo-zhc/MiAuto/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
+            "https://gitee.com/deku772/MiAuto/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
             release?.sha256Url
         )
     }

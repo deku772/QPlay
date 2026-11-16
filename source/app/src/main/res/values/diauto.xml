@@ -43,6 +43,10 @@
     <string name="da_pin_label">PAIRING CODE</string>
     <string name="da_refresh_pin">Refresh pairing code</string>
     <string name="da_hint">Keep Bluetooth and Wi-Fi on. Open Xiaomi CarWith, OPPO Car+ or vivo Jovi InCar on your phone, tap this car, then check the pairing code shown here.</string>
+    <!-- 无线/有线 Tab（iCAR03，2026-11-17）：无线为主，USB 为备用通道。 -->
+    <string name="link_mode_wireless">Wireless</string>
+    <string name="link_mode_usb">USB cable</string>
+    <string name="link_mode_usb_hint">USB fallback is on: connect a data cable between the phone and the car’s data port and the wired link starts by itself — no pairing code. Wireless keeps running in parallel.</string>
     <string name="da_wireless">MIAUTO CARLINK · CARWITH / CAR+ / JOVI</string>
     <string name="da_usb">Pair via Bluetooth</string>
     <string name="da_usb_hint">Pair this car in your phone’s Bluetooth settings first.</string>

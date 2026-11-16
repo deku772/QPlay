@@ -38,6 +38,14 @@ val bydHudAllowedPackages = setOf(
     "com.miauto.app",
 )
 
+// ---- 双版本构建（iCAR03，2026-11-17）----
+// 浮窗版 / 全屏版只差清单里的一个静态属性 `resizeableActivity`，运行时切不了，所以按构建开关出两个包：
+//   • 默认（不带参数）      → 全屏版：resizeableActivity=false，ROM 给全屏容器，开发以它为主；
+//   • `-Pfloating=true`    → 浮窗版：resizeableActivity=true，ROM 把它停靠成窗口（原仓库行为，可保留底部栏）。
+// 产物名自动带 _floating 后缀，避免两个包互相覆盖。
+val floatingWindow = (findProperty("floating") as String?)?.toBoolean() ?: false
+val windowResizeable = if (floatingWindow) "true" else "false"
+
 android {
     compileSdk = 36
     namespace = "com.andrerinas.openheadunit"
@@ -100,9 +108,14 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 38
-        versionName = "0.2.2"
-        setProperty("archivesBaseName", "${applicationId}_${versionName}")
+        versionCode = 43
+        versionName = "0.2.7"
+        setProperty(
+            "archivesBaseName",
+            if (floatingWindow) "${applicationId}_${versionName}_floating" else "${applicationId}_${versionName}"
+        )
+        // 清单里 application / 投屏页的 resizeableActivity 都取这个占位符（见文件头部说明）。
+        manifestPlaceholders["windowResizeable"] = windowResizeable
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
@@ -252,7 +265,10 @@ android {
                 var outputFileName = "${variant.applicationId}_${variant.versionName}_debug.apk"
                 if(variant.buildType.name == "release") {
                     outputFileName = "${variant.applicationId}_${variant.versionName}.apk"
-                    output.outputFileName = outputFileName
+                }
+                // 浮窗版与全屏版同版本号，靠后缀区分，避免互相覆盖。
+                if (floatingWindow) {
+                    outputFileName = outputFileName.removeSuffix(".apk") + "_floating.apk"
                 }
                 output.outputFileName = outputFileName
             }

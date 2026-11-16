@@ -137,6 +137,23 @@ class IcocaProjectionActivity : AppCompatActivity() {
         )
     }
 
+    /**
+     * 把投屏 Surface 标记成「固定帧率的视频源」（API 30+）。
+     *
+     * iCAR03 实测：手机推来的帧合成到屏上时约 20% 的帧整整晚一个 vsync
+     * （16.7ms 与 33.3ms 交替出现），观感就是有规律地「顿一下」。不给提示时
+     * SurfaceFlinger 只把这块层当普通应用层，合成时机跟它自己的调度走；标成固定帧率
+     * 视频源后，合成器按内容节奏挑 vsync，这种成串的抖动会收敛。
+     */
+    private fun advertiseFrameRate(surface: android.view.Surface) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
+        // 与请求给手机的 cast_fps 保持一致：设 30 时别让合成器按 60 空转。
+        val targetFps = App.provide(this).settings.castFps.coerceIn(15, 60).toFloat()
+        runCatching {
+            surface.setFrameRate(targetFps, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+        }.onFailure { AppLog.v("ICCOA projection: setFrameRate($targetFps) 失败: $it") }
+    }
+
     /** 统一的绑定入口：只在这里打日志和置位，避免三条路径各写一遍。 */
     private fun bindSurface(surface: android.view.Surface, w: Int, h: Int, reason: String) {
         if (w <= 0 || h <= 0) {
@@ -145,6 +162,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
         }
         AppLog.i("ICCOA projection: 绑定 ${w}x$h（$reason）")
         surfaceBound.set(true)
+        advertiseFrameRate(surface)
         bridge.setSurface(surface, w, h)
         // 尺寸与缓存帧不一致时 setSurface 已作废缓存，占位图必须立刻撤掉，否则是对着错位画面操作。
         if (placeholderShown && bridge.lastFrame() == null) hideLastFramePlaceholder(fade = false)
@@ -504,6 +522,9 @@ class IcocaProjectionActivity : AppCompatActivity() {
         //   [resumeRebindRunnable] 的注释，这是「回来画面冻结」的根因）。
         pageResumed = false
         ui.removeCallbacks(resumeRebindRunnable)
+        // ★ 方控放行位跟着页面生命周期走：离开投屏页立即还原，车载桌面的状态栏必须回来。
+        //   （位是 ROM 的全局全屏开关，会隐藏系统状态栏，不能跟着会话走——见 CheryCanKeyBridge。）
+        App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(false)
         // ★ 先抓帧，再暂停：pauseCasting() 之后输出面已换成 dummy 面，拷到的未必是用户最后看到
         //   的那帧；也不能挪到 surfaceDestroyed —— 那时 Surface 已经没了，PixelCopy 必然失败。
         //   PixelCopy 不占渲染管线、只在切出时跑一次，对推流帧率与延迟没有影响。
@@ -528,6 +549,9 @@ class IcocaProjectionActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         pageResumed = true
+        // ★ 方控放行位置位只在本页可见期间：页面本身沉浸全屏，状态栏被位隐藏也看不见；
+        //   离开时（onPause）立即还原，桌面状态栏不受影响。
+        App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(true)
         ui.removeCallbacks(resumeRebindRunnable)
         ui.postDelayed(resumeRebindRunnable, RESUME_REBIND_DELAY_MS)
     }
@@ -546,6 +570,8 @@ class IcocaProjectionActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         AppLog.i("ICCOA projection: onDestroy ${Integer.toHexString(System.identityHashCode(this))}")
+        // 兑底：极少数路径可能跳过 onPause（进程被杀前），这里再还原一次放行位（幂等）。
+        runCatching { App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(false) }
         // 断掉占位图对缓存位图的引用：位图归 LastFrameCache 所有，会被 recycle()，
         // ImageView 若仍持有就会去画一张已回收的位图。
         hideLastFramePlaceholder(fade = false)

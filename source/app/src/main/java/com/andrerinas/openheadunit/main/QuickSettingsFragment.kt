@@ -103,12 +103,8 @@ class QuickSettingsFragment : DialogFragment() {
             onClick = { showAudioLatencyDialog() }
         ))
 
-        items.add(SettingItem.SettingEntry(
-            stableId = "audioQueueCapacity",
-            nameResId = R.string.audio_queue_capacity,
-            value = if (settings.audioQueueCapacity == 0) "Unbounded (Legacy)" else "${settings.audioQueueCapacity} chunks",
-            onClick = { showAudioQueueCapacityDialog() }
-        ))
+        // 音频队列容量条目已移除（与设置页同步，2026-11-16）：唯一消费方是 AA 管线的
+        // AudioTrackWrapper，ICCOA-only 构建里改它没有任何效果。
 
         // --- Display Section ---
         items.add(SettingItem.CategoryHeader("graphic", R.string.category_graphic))
@@ -342,23 +338,7 @@ class QuickSettingsFragment : DialogFragment() {
             .show()
     }
 
-    private fun showAudioQueueCapacityDialog() {
-        val options = arrayOf("10 chunks (Low Latency)", "20 chunks (Balanced)", "50 chunks (High Latency)", "Unbounded (Max)")
-        val values = intArrayOf(10, 20, 50, 0)
-        val currentIdx = values.indexOf(settings.audioQueueCapacity).coerceAtLeast(0)
-
-        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-            .setTitle(R.string.audio_queue_capacity)
-            .setSingleChoiceItems(options, currentIdx) { dialog, which ->
-                settings.audioQueueCapacity = values[which]
-                settings.commit()
-                notifyChange(needsAudioRestart = true)
-                dialog.dismiss()
-                updateSettingsList()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
+    // showAudioQueueCapacityDialog 已随条目移除（2026-11-16，ICCOA-only 死配置）。
 
     private fun showNightModeDialog() {
         val nightModeTitles = resources.getStringArray(R.array.night_mode)

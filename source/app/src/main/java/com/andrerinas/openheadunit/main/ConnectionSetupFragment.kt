@@ -28,6 +28,9 @@ class ConnectionSetupFragment : Fragment() {
     private var content: LinearLayout? = null
     private var pendingCarHotspotSetup = false
 
+    /** 最近一次热点开关操作的结论（静默成功/失败/已拉起设置页），重新进入页面时显示。 */
+    private var hotspotActionResult: String? = null;
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         pendingCarHotspotSetup = state?.getBoolean("pending_car_hotspot") ?: false
@@ -65,6 +68,8 @@ class ConnectionSetupFragment : Fragment() {
         text(root, getString(R.string.setup_intro), 28)
         text(root, getString(R.string.setup_saved_details_hint), 16)
         card(root, getString(R.string.setup_choose_connection)) { box ->
+            // 启动页的 Tab（在主页"已断开连接"卡片上，2026-11-17 用户决策）才是"无线/有线"的选择处；
+            // 这里只保留无线两档：Wi-Fi Direct / 车载热点。
             val options = listOf(
                 Triple(1, getString(R.string.setup_built_in_car_hotspot), getString(R.string.setup_car_hotspot_hint)),
                 Triple(0, getString(R.string.setup_wi_fi_direct), getString(R.string.setup_wifi_direct_hint))
@@ -96,6 +101,10 @@ class ConnectionSetupFragment : Fragment() {
                     else -> getString(R.string.setup_hotspot_unknown)
                 }, 16)
                 button(box, getString(R.string.setup_open_car_hotspot_settings)) { openSystem(Intent("com.android.settings.WIFI_TETHER_SETTINGS")) }
+                // 热点读写已收敛为“从车机读取”一个按钮（2026-11-16 用户决策）：反射通就填，
+                // 不通就无障碍自动抓，都不行提示一句，不再单设“写入”入口。
+                addHotspotReadButton(box)
+                if (hotspotActionResult != null) text(box, hotspotActionResult!!, 16)
                 button(box, if (pendingCarHotspotSetup) getString(R.string.setup_save_and_use_hotspot) else getString(R.string.setup_edit_hotspot, settings.hotspotSsid.ifEmpty { getString(R.string.setup_not_set) })) { editHotspot(pendingCarHotspotSetup) }
                 if (pendingCarHotspotSetup) text(box, getString(R.string.setup_hotspot_pending), 16)
 
@@ -135,9 +144,6 @@ class ConnectionSetupFragment : Fragment() {
             button(box, getString(R.string.setup_open_bluetooth_settings)) { openSystem(Intent(SystemSettings.ACTION_BLUETOOTH_SETTINGS)) }
             button(box, getString(R.string.setup_review_app_permissions)) { findNavController().navigate(R.id.permissionsFragment) }
             button(box, getString(R.string.setup_done_return_to_diauto)) { requireActivity().finish() }.isEnabled = !pendingCarHotspotSetup
-        }
-        card(root, getString(R.string.setup_prefer_a_cable)) { box ->
-            text(box, getString(R.string.setup_usb_instructions), 16)
         }
         scroll?.post { scroll.scrollTo(0, previousScroll) }
     }
@@ -254,6 +260,50 @@ class ConnectionSetupFragment : Fragment() {
 
     /** 跳系统设置页：BYD 车机的前台抢占与三级回退都由 [SystemIntentLauncher] 统一处理。 */
     private fun openSystem(intent: Intent) = SystemIntentLauncher.open(requireContext(), intent)
+
+    /**
+     * 单一入口「从车机读取热点信息」（简化版，2026-11-16）：反射读 → 不通走无障碍自动抓，
+     * 覆盖读、填、返回一件事。结果以内联文本回显，无障碍未启用时提醒并代开系统页。
+     */
+    private fun addHotspotReadButton(box: LinearLayout) {
+        val ctx = requireContext()
+        button(box, getString(R.string.setup_read_car_hotspot)) {
+            val viaReflection = com.miauto.app.CarHotspotConfig.readConfigOrNull(ctx)
+            val readDone = fun(ssid: String?, pass: String?): Unit {
+                if (!isAdded) return
+                if (ssid.isNullOrBlank()) {
+                    hotspotActionResult = getString(R.string.setup_read_fail_a11y)
+                } else {
+                    applyReadCredentials(ssid, pass ?: "")
+                    hotspotActionResult = getString(R.string.setup_read_ok_a11y, ssid)
+                }
+                render()
+            }
+            if (viaReflection != null) {
+                readDone(viaReflection.first, viaReflection.second)
+                return@button
+            }
+            if (!com.miauto.app.HotspotA11yService.isEnabled(ctx)) {
+                hotspotActionResult = getString(R.string.setup_read_need_a11y)
+                render()
+                openSystem(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                return@button
+            }
+            hotspotActionResult = getString(R.string.setup_read_working)
+            render()
+            com.miauto.app.HotspotA11yService.requestRead(ctx, readDone)
+        }
+    }
+
+    /** 读取到的凭据写进本地（MiAuto 的连接凭据 + ICCOA AP 复用注入共用这一份）。 */
+    private fun applyReadCredentials(ssid: String, pass: String) {
+        settings.hotspotSsid = ssid
+        settings.hotspotPassword = pass
+        ApReusePrefs.setCredentials(requireContext(), ssid, pass)
+    }
+
+    // 「写入车机热点」按钮已移除（2026-11-16）：本车上热点模式本身拿不到握手，
+    // 写通道没有实际使用场景，读通道足够。
 
     private fun card(parent: LinearLayout, title: String, body: (LinearLayout) -> Unit) {
         val box = LinearLayout(requireContext()).apply {

@@ -49,8 +49,9 @@ class GiteeApiSourceTest {
         val max = VersionComparator.max(releases)
         assertEquals("0.1.10.1", max?.versionName)
         assertEquals("https://gitee.com/attachments/MiAuto-0.1.10.1.apk", max?.apkUrl)
+        // sha256 一律按 fork 基址拼（GiteeApiSource.RAW_BASE_URL，0.2.1 起为 deku772）。
         assertEquals(
-            "https://gitee.com/guo-zhc/MiAuto/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
+            "https://gitee.com/deku772/MiAuto/raw/master/releases/MiAuto-0.1.10.1.apk.sha256",
             max?.sha256Url
         )
     }

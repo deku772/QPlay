@@ -61,6 +61,12 @@
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
+    <!-- USB wired link (AOA). enableUsbDeviceDetection(true) is always on (iCAR03, 2026-11-17):
+         the receiver registers at runtime, this feature only declares the capability and stays
+         non-required so devices without a data port can still install. -->
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
 
     <permission
         android:name="com.andrerinas.openheadunit.permission.NAVIGATION_UPDATE"
@@ -93,6 +99,13 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- iCAR03 方控：让微车流不再拦截方向盘媒体键的全局位 setting_global_fullscreen_tencentiot。
+         该位是 ROM 的「腾讯 IoT 全屏」开关，副作用是隐藏系统状态栏（实测 bit=1 时 StatusBar
+         窗口直接不可见），因此只在**投屏页可见期间**置位、离开即还原（CheryCanKeyBridge），
+         绝不能跟着会话走。签名级权限，普通安装需一次性 adb 授权：
+         adb shell pm grant com.miauto.app android.permission.WRITE_SECURE_SETTINGS
+         未授权时只降级为"车机与手机各切一次"，不影响 CAN 按键转发本身。 -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -127,7 +140,7 @@
         android:largeHeap="true"
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
-        android:resizeableActivity="false"
+        android:resizeableActivity="${windowResizeable}"
         tools:ignore="GoogleAppIndexingWarning">
         <!--
             iCAR03 修复（2026-11-15）：WeCar ROM 对可缩放（resizable）的第三方应用默认塞进
@@ -153,6 +166,24 @@
             android:theme="@style/AppTheme.Translucent" />
 
         <!--
+            iCAR03 热点读写助手（WeCar 兜底通道）：系统把 get/setWifiApConfiguration 挡在
+            签名权限之后，反射不通的 ROM 上由它自动打开热点设置页抓取/填写名称密码再返回。
+            用户在连接设置页点按钮时动态启用；不在系统无障碍列表里时相关按钮只走反射通道。
+        -->
+        <service
+            android:name="com.miauto.app.HotspotA11yService"
+            android:exported="true"
+            android:label="@string/hotspot_a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/hotspot_a11y_config" />
+        </service>
+
+        <!--
             Hosts the ICCOA CarLink (Xiaomi CarWith) phone stream. Not launched from the launcher:
             MainActivity opens it once the ICCOA link reports Connected, or the user taps
             "Open projection" on the standby screen. It owns the Surface the SDK casts into.
@@ -169,7 +200,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboardHidden"
             android:exported="false"
             android:launchMode="singleTask"
-            android:resizeableActivity="false"
+            android:resizeableActivity="${windowResizeable}"
             android:taskAffinity="com.miauto.app.projection"
             android:theme="@style/AppTheme" />
 

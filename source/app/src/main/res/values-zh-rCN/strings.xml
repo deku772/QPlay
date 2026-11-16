@@ -897,6 +897,9 @@
     <string name="setup_car_hotspot_hint">仍通过 Wi-Fi Direct（P2P）与手机连接：手机无法通过车机热点访问互联网，连接后手机端也不会显示已连接 Wi-Fi 的提示。数据经局域网传输、连接更稳定；需要您手动开启车载热点。</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">备选方式 · 需要打开车辆 Wi-Fi 开关。2.4 GHz 连接可能卡顿。</string>
+    <string name="setup_usb_link">USB 有线（备用）</string>
+    <string name="setup_usb_link_hint">备用通道 · 插上数据线即自动连接，最稳定流畅。日常仍以无线为主。</string>
+    <string name="setup_usb_link_wireless_also">USB 检测始终开启：插上线就走有线，无线广播同时在跑、互不干扰。上方的 Wi-Fi Direct / 热点选择会一直保留，随时切回。</string>
     <string name="setup_restart_needed_title">需要重启应用</string>
     <string name="setup_restart_needed_msg">建链方式已修改，需重启应用才能生效。是否立即重启？</string>
     <string name="setup_restart_needed_now">立即重启</string>
@@ -918,6 +921,14 @@
     <string name="hotspot_gate_continue">仍然继续</string>
     <string name="hotspot_gate_detected">已检测到车载热点，正在启动互联</string>
     <string name="setup_open_car_hotspot_settings">打开车载热点设置</string>
+    <!-- iCAR03 热点读写（反射优先，锁权限 ROM 降级无障碍） -->
+    <string name="setup_read_car_hotspot">从车机读取热点名称与密码</string>
+    <string name="setup_read_working">正在从车机热点页读取…</string>
+    <string name="setup_read_ok_a11y">已从车机读取：%1$s（已自动填入）</string>
+    <string name="setup_read_fail_a11y">未能读到热点名称（页面结构不同于预期，详见日志）</string>
+    <string name="setup_read_need_a11y">系统 API 被拒。请启用 MiAuto 热点读写助手（已打开系统设置）以自动读取。</string>
+    <string name="hotspot_a11y_label">MiAuto 热点读写助手</string>
+    <string name="hotspot_a11y_description">在系统热点设置页上自动读取和填写热点名称与密码，让这些信息可以在 MiAuto 内直接管理。</string>
     <string name="setup_save_and_use_hotspot">保存热点信息并使用此模式</string>
     <string name="setup_hotspot_pending">完成设置 · 保存热点信息以使用此模式。</string>
     <string name="setup_select_mode">2 · 选择上方的连接方式</string>

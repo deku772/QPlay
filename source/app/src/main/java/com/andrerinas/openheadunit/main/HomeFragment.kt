@@ -45,6 +45,21 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
+        // 无线/有线 Tab（iCAR03，2026-11-17）：记忆用户偏好的连接方式。
+        // 只影响指引文案与高亮 —— SDK 的 USB 检测由 IccoaManager 常开（插线即连、与无线
+        // 广播并存），切 Tab 不启停任何链路；用户的无线细节（热点/Direct）保留在连接设置页。
+        view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.link_mode_tabs)?.let { tabs ->
+            tabs.check(if (app.settings.usbLinkPreferred) R.id.link_mode_usb else R.id.link_mode_wireless)
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val wantUsb = checkedId == R.id.link_mode_usb
+                if (app.settings.usbLinkPreferred != wantUsb) {
+                    app.settings.usbLinkPreferred = wantUsb
+                    AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线（备用）" else "无线（默认）"}（已记忆，仅改指引；USB 检测始终在跑）")
+                    render(app.icocaBridge.state.value)
+                }
+            }
+        }
         // Going back to the car does not tear down a connection or disable reconnect. It must
         // actually reach the car's own launcher though — moveTaskToBack() only revealed whatever
         // happened to be behind us (often this very app, when a service started it at boot).
@@ -169,6 +184,8 @@ class HomeFragment : Fragment() {
                 stopped -> R.string.da_stopped_hint
                 waitingHotspot -> R.string.da_waiting_hotspot_hint
                 hotspotReady -> R.string.da_hotspot_ready_hint
+                // USB 偏好时给插线指引（链路其实还在并行跑无线，这里是给司机的主指引）。
+                app.settings.usbLinkPreferred -> R.string.link_mode_usb_hint
                 else -> R.string.da_hint
             }
         )

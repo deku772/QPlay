@@ -85,7 +85,6 @@ class SettingsFragment : Fragment() {
 
     // Local state to hold changes before saving
     private var pendingUseGps: Boolean? = null
-    private var pendingBydNavigationEnabled: Boolean? = null
     private var pendingClusterMapEnabled: Boolean? = null
     private var pendingClusterMapTrigger: Settings.ClusterTrigger? = null
     private var pendingShowNavigationNotifications: Boolean? = null
@@ -116,7 +115,6 @@ class SettingsFragment : Fragment() {
     private var pendingCastFps: Int? = null
     private var pendingCastHevc: Boolean? = null
     private var pendingAudioLatencyMultiplier: Int? = null
-    private var pendingAudioQueueCapacity: Int? = null
     private var pendingShowFpsCounter: Boolean? = null
     private var pendingShowToastMessages: Boolean? = null
     private var pendingScreenOrientation: Settings.ScreenOrientation? = null
@@ -201,7 +199,6 @@ class SettingsFragment : Fragment() {
 
         // Initialize local state with current values
         pendingUseGps = settings.useGpsForNavigation
-        pendingBydNavigationEnabled = settings.bydNavigationEnabled
         pendingClusterMapEnabled = settings.clusterMapEnabled
         pendingClusterMapTrigger = settings.clusterMapTrigger
         pendingShowNavigationNotifications = settings.showNavigationNotifications
@@ -230,7 +227,6 @@ class SettingsFragment : Fragment() {
         pendingEnableRotary = settings.enableRotary
         pendingMediaKeyRouting = settings.mediaKeyRouting
         pendingAudioLatencyMultiplier = settings.audioLatencyMultiplier
-        pendingAudioQueueCapacity = settings.audioQueueCapacity
         pendingShowFpsCounter = settings.showFpsCounter
         pendingShowToastMessages = settings.showToastMessages
         pendingScreenOrientation = settings.screenOrientation
@@ -311,7 +307,6 @@ class SettingsFragment : Fragment() {
 
     private fun reloadPendingStateFromSettings() {
         pendingUseGps = settings.useGpsForNavigation
-        pendingBydNavigationEnabled = settings.bydNavigationEnabled
         pendingClusterMapEnabled = settings.clusterMapEnabled
         pendingClusterMapTrigger = settings.clusterMapTrigger
         pendingShowNavigationNotifications = settings.showNavigationNotifications
@@ -338,7 +333,6 @@ class SettingsFragment : Fragment() {
         pendingEnableRotary = settings.enableRotary
         pendingMediaKeyRouting = settings.mediaKeyRouting
         pendingAudioLatencyMultiplier = settings.audioLatencyMultiplier
-        pendingAudioQueueCapacity = settings.audioQueueCapacity
         pendingShowFpsCounter = settings.showFpsCounter
         pendingShowToastMessages = settings.showToastMessages
         pendingScreenOrientation = settings.screenOrientation
@@ -428,7 +422,6 @@ class SettingsFragment : Fragment() {
         val languageChanged = pendingAppLanguage != settings.appLanguage
 
         pendingUseGps?.let { settings.useGpsForNavigation = it }
-        pendingBydNavigationEnabled?.let { settings.bydNavigationEnabled = it }
         pendingClusterMapEnabled?.let {
             settings.clusterMapEnabled = it
             // The mirror is already running by this point, so it has to be told rather than waiting
@@ -470,7 +463,6 @@ class SettingsFragment : Fragment() {
         pendingCastFps?.let { settings.castFps = it }
         pendingCastHevc?.let { settings.castHevc = it }
         pendingAudioLatencyMultiplier?.let { settings.audioLatencyMultiplier = it }
-        pendingAudioQueueCapacity?.let { settings.audioQueueCapacity = it }
         pendingShowFpsCounter?.let { settings.showFpsCounter = it }
         pendingShowToastMessages?.let { settings.showToastMessages = it }
         pendingScreenOrientation?.let { settings.screenOrientation = it }
@@ -511,6 +503,8 @@ class SettingsFragment : Fragment() {
 
         // iCAR03 方控开关即时生效：MediaSession 的接管/释放重算一次，不必等下次重连。
         App.provide(requireContext()).steeringWheelKeyForwarder.refresh()
+        // CAN 通道同理：开关关掉要立刻解绑并还原放行位，不能等下次断连。
+        App.provide(requireContext()).cheryCanKeyBridge.refresh()
 
         // View mode is only the local rendering backend, so apply it to a running projection
         // live instead of requiring a restart, the same path Quick Settings and the stall
@@ -561,7 +555,6 @@ class SettingsFragment : Fragment() {
     private fun checkChanges() {
         // Check for any changes
         val anyChange = pendingUseGps != settings.useGpsForNavigation ||
-                        pendingBydNavigationEnabled != settings.bydNavigationEnabled ||
                         pendingClusterMapEnabled != settings.clusterMapEnabled ||
                         pendingClusterMapTrigger != settings.clusterMapTrigger ||
                         pendingShowNavigationNotifications != settings.showNavigationNotifications ||
@@ -590,7 +583,6 @@ class SettingsFragment : Fragment() {
                         pendingCastFps != settings.castFps ||
                         pendingCastHevc != settings.castHevc ||
                         pendingAudioLatencyMultiplier != settings.audioLatencyMultiplier ||
-                        pendingAudioQueueCapacity != settings.audioQueueCapacity ||
                         pendingShowFpsCounter != settings.showFpsCounter ||
                         pendingShowToastMessages != settings.showToastMessages ||
                         pendingScreenOrientation != settings.screenOrientation ||
@@ -635,7 +627,6 @@ class SettingsFragment : Fragment() {
                           pendingUseAacAudio != settings.useAacAudio ||
                           pendingAttachHwDspEqualizer != settings.attachHwDspEqualizer ||
                           pendingAudioLatencyMultiplier != settings.audioLatencyMultiplier ||
-                          pendingAudioQueueCapacity != settings.audioQueueCapacity ||
                           pendingInsetLeft != settings.insetLeft ||
                           pendingInsetTop != settings.insetTop ||
                           pendingInsetRight != settings.insetRight ||
@@ -1005,27 +996,9 @@ class SettingsFragment : Fragment() {
             ))
         }
 
-        if (com.andrerinas.openheadunit.hud.BydNavigationOutputs.available(requireContext())) {
-            items.add(SettingItem.ToggleSettingEntry(
-                stableId = "bydNavigation",
-                nameResId = R.string.byd_navigation_title,
-                descriptionResId = R.string.byd_navigation_description,
-                isChecked = pendingBydNavigationEnabled ?: false,
-                onCheckedChanged = { enabled ->
-                    pendingBydNavigationEnabled = enabled
-                    checkChanges()
-                    updateSettingsList()
-                }
-            ))
-        }
-
-        // Listed unconditionally, unlike the switch above: its whole purpose is to explain why that
-        // switch can be missing, so it cannot itself be gated on the same condition.
-        items.add(SettingItem.ActionButton(
-            stableId = "bydDiagnostics",
-            textResId = R.string.byd_diag_entry,
-            onClick = { showBydChannelDiagnostics() }
-        ))
+        // iCAR03（2026-11-16 用户决策）：比亚迪 HUD/仪表盘相关内容整体下线 —— 本车与 BYD
+        // 通道无关，bydNavigation 开关、bydDiagnostics 诊断入口不再出现在设置页。
+        // hud 包代码保留（cluster 复用其基建），仅 UI 无入口、设置值不再可变。
 
         items.add(SettingItem.ToggleSettingEntry(
             stableId = "clusterMap",
@@ -1624,25 +1597,8 @@ class SettingsFragment : Fragment() {
             }
         ))
 
-        items.add(SettingItem.SettingEntry(
-            stableId = "audioQueueCapacity",
-            nameResId = R.string.audio_queue_capacity,
-            value = if (pendingAudioQueueCapacity == 0) getString(R.string.audio_queue_unbounded) else getString(R.string.audio_queue_chunks, pendingAudioQueueCapacity ?: 0),
-            onClick = { _ ->
-                val options = arrayOf(getString(R.string.audio_queue_low), getString(R.string.audio_queue_balanced), getString(R.string.audio_queue_high), getString(R.string.audio_queue_backlog))
-                val values = intArrayOf(10, 20, 50, 0)
-                val currentIndex = values.indexOf(pendingAudioQueueCapacity ?: 0).coerceAtLeast(0)
-                AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.audio_queue_capacity)
-                    .setSingleChoiceItems(options, currentIndex) { dialog, which ->
-                        pendingAudioQueueCapacity = values[which]
-                        checkChanges()
-                        dialog.dismiss()
-                        updateSettingsList()
-                    }
-                .show()
-            }
-        ))
+        // 音频队列容量条目已移除（2026-11-16 iCAR03 实测定案）：它的消费方只有 AA 管线的
+        // AudioTrackWrapper（ICCOA-only 构建不经过），与 FPS 计数器同属死配置。
 
         // --- Backup Settings ---
         items.add(SettingItem.CategoryHeader("backup", R.string.category_backup))
@@ -2154,36 +2110,7 @@ class SettingsFragment : Fragment() {
         return result
     }
 
-    /**
-     * Renders the BYD output gates, with a copy action so the dump can be pasted into a report.
-     *
-     * The point of this screen is that it reads the very same probes the gate enforces, so it cannot
-     * report a rule other than the one actually applied.
-     */
-    private fun showBydChannelDiagnostics() {
-        val report = runCatching {
-            com.andrerinas.openheadunit.hud.BydChannelDiagnostics.render(requireContext())
-        }.getOrElse { error ->
-            AppLog.e("Cannot build BYD channel diagnostics", error)
-            error.toString()
-        }
-        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-            .setTitle(R.string.byd_diag_title)
-            .setMessage(report)
-            .setPositiveButton(android.R.string.ok) { _, _ -> }
-            .setNeutralButton(R.string.byd_diag_copy) { _, _ -> copyBydChannelDiagnostics(report) }
-            .show()
-    }
-
-    private fun copyBydChannelDiagnostics(report: String) {
-        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        if (clipboard == null) {
-            AppLog.w("No clipboard service, BYD diagnostics left uncopied")
-            return
-        }
-        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.byd_diag_title), report))
-        Toast.makeText(requireContext(), R.string.byd_diag_copied, Toast.LENGTH_SHORT).show()
-    }
+    // BYD 通道诊断/复制对话框已随 bydDiagnostics 入口一并移除（iCAR03 用户决策 2026-11-16）。
 
     private fun shouldShowItem(
         item: SettingItem,

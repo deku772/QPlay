@@ -984,6 +984,9 @@
     <string name="setup_car_hotspot_hint">Still connects to the phone over Wi-Fi Direct (P2P): the phone cannot access the internet through the car hotspot, and no connected-Wi-Fi notice appears on the phone. Data travels over a local network for a more stable link; you must turn on the car hotspot manually.</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">Alternative setup · Requires the car’s Wi-Fi switch on. A 2.4 GHz link may stutter.</string>
+    <string name="setup_usb_link">USB cable (fallback)</string>
+    <string name="setup_usb_link_hint">Fallback channel · Plug in a data cable and it connects by itself. Day-to-day use stays wireless; wired is the backup.</string>
+    <string name="setup_usb_link_wireless_also">The USB detection is always on: plugging the cable starts the wired link, and the wireless broadcast keeps running in parallel. Your Wi-Fi Direct / hotspot choice above is kept for when you switch back.</string>
     <string name="setup_restart_needed_title">Restart required</string>
     <string name="setup_restart_needed_msg">The connection mode has been changed. Restart the app for it to take effect. Restart now?</string>
     <string name="setup_restart_needed_now">Restart now</string>
@@ -1005,6 +1008,14 @@
     <string name="hotspot_gate_continue">Continue anyway</string>
     <string name="hotspot_gate_detected">Car hotspot detected — starting the link</string>
     <string name="setup_open_car_hotspot_settings">Open car hotspot settings</string>
+    <!-- iCAR03 hotspot read/write (reflection-first, a11y fallback on locked ROMs) -->
+    <string name="setup_read_car_hotspot">Read hotspot name &amp; password from the car</string>
+    <string name="setup_read_working">Reading from the car hotspot page…</string>
+    <string name="setup_read_ok_a11y">Read from the car: %1$s (fields auto-filled)</string>
+    <string name="setup_read_fail_a11y">Could not read the hotspot name (page layout differs — see log)</string>
+    <string name="setup_read_need_a11y">System API blocked. Enable the MiAuto accessibility helper (settings opened) to auto-read the page.</string>
+    <string name="hotspot_a11y_label">MiAuto hotspot helper</string>
+    <string name="hotspot_a11y_description">Automates reading and editing the car hotspot name and password on the system settings page, so they can be managed from inside MiAuto.</string>
     <string name="setup_save_and_use_hotspot">Save hotspot details and use this mode</string>
     <string name="setup_hotspot_pending">Finish setup · Save your hotspot details to use this mode.</string>
     <string name="setup_select_mode">2 · Select a setup above</string>

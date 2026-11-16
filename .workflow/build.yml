@@ -17,7 +17,9 @@ stages:
           commands:
             - cd source
             - chmod +x gradlew
+            # 全屏版（默认，开发主线）+ 浮窗版（-Pfloating=true，ROM 停靠窗口、可保留底部栏）
             - ./gradlew assembleGithubRelease --no-daemon
+            - ./gradlew assembleGithubRelease -Pfloating=true --no-daemon -x lint
         artifacts:
           - name: release-apk
             path:
