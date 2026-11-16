@@ -16,13 +16,16 @@
         da_muted       次要文字/说明
       按钮上的文字用 da_background：深色下是浅色字压在浅蓝 accent 上，
       浅色下是浅底字压在深蓝 accent 上，两种模式都成立。
+
+      iCAR03 fork 视觉升级（0.2.2）：主色向现代饱和蓝收敛（#2563EB），
+      背景更纯净（#F3F5F9），边框弱化一档 —— 与夜间板同构。
     -->
-    <color name="da_background">#EEF2F9</color>
+    <color name="da_background">#F3F5F9</color>
     <color name="da_surface">#FFFFFF</color>
-    <color name="da_border">#D7DFEB</color>
-    <color name="da_accent">#1D5FD6</color>
+    <color name="da_border">#E3E8F0</color>
+    <color name="da_accent">#2563EB</color>
     <color name="da_text">#0F1723</color>
-    <color name="da_muted">#54637A</color>
+    <color name="da_muted">#5B6B84</color>
     <!-- 状态色：授权成功勾选的绿色（浅色下需压深，否则白底上看不清） -->
     <color name="da_ok">#1E8E5A</color>
     <!-- 状态色：设置页「检查更新」红点（发现新版本） -->

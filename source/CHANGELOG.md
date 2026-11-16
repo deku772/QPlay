@@ -1,3 +1,14 @@
+# MiAuto 0.2.2 (iCAR03 fork) — 2026-11-16
+
+- **UI refresh (head-unit feel).** Settings list goes card-based: every row is now a
+  rounded card (20dp, hairline stroke, unified padding rhythm), category headers tighter
+  (accent color, 0.12 letter spacing), list margins aligned with cards; the accent moves
+  to a modern saturated blue (light #1D5FD6→#2563EB, night #A6C8FF→#8FB3FF), background
+  cleaner (#EEF2F9→#F3F5F9), borders one step softer; home card and dialogs share 24dp
+  corners; home right column drops the redundant big icon and demotes hint text
+  (15sp→14sp). All colors still flow through the da_* theming tokens, day/night updated
+  in lockstep.
+- 0.2.1 steering-wheel forwarding / 60fps / HEVC / 5GHz unchanged, pending in-car check.
 # MiAuto 0.2.1 (iCAR03 fork) — 2026-11-16
 
 - **Added: iCAR03 steering wheel media keys forwarding.** The WeCar ROM dispatches steering
