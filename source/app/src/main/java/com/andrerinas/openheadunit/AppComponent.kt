@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.wifi.WifiManager
 import com.andrerinas.openheadunit.connection.CommManager
 import com.andrerinas.openheadunit.connection.IcocaBridge
+import com.andrerinas.openheadunit.connection.SteeringWheelKeyForwarder
 import com.andrerinas.openheadunit.utils.SUExecutor
 import com.andrerinas.openheadunit.utils.Settings
 
@@ -25,10 +26,17 @@ class AppComponent(private val app: App) {
 
     /**
      * MiAuto's ICCOA CarLink (Xiaomi CarWith) link. Process-scoped: the SDK must be initialised
-     * once per process, so this bridge outlives any single activity and is the single owner of
-     * the [com.miauto.app.IccoaManager] instance.
+     * once per process, so this bridge outlives any single activity and is the single owner of the
+     * [com.miauto.app.IccoaManager] instance.
      */
     val icocaBridge = IcocaBridge(app)
+
+    /**
+     * iCAR03 方控：投屏期间接管方向盘媒体键并转发到手机（MediaSession 通道）。
+     * 进程级单例——跟随 [icocaBridge] 的连接状态自动起停，设置保存后由 SettingsFragment
+     * 调 refresh() 即时生效。
+     */
+    val steeringWheelKeyForwarder = SteeringWheelKeyForwarder(app, icocaBridge, commManager, settings)
 
     val suExecutor = SUExecutor()
 }

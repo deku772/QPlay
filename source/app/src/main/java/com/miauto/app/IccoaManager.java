@@ -2711,7 +2711,10 @@ public class IccoaManager {
                 .setSupportP2P(supportP2p)
                 .setSupportSoftAP(supportSoftAp)
                 .setSupportCamera(false)
-                .setSupportHevc(false)
+                .setSupportHevc(castHevc())          // iCAR03: 默认 H.265/HEVC，更省带宽
+                // iCAR03: 放开 5GHz 信道白名单（对齐 Carlink 默认集），P2P 建链不再被锁在 2.4G。
+                // 手机端会在列表内选最优信道；车机 Wi-Fi 不支持某信道时自动回退。
+                .setAllowed5gChannels(new int[]{36, 40, 44, 48, 149, 153, 157, 161, 165})
                 .setSupportMic(true)
                 .setUseCustomAudioRecord(false)
                 .setSupportStereoRecord(false)
@@ -2740,6 +2743,9 @@ public class IccoaManager {
     /** 投屏帧率偏好（键 {@code cast_fps}，取值 15..60）。 */
     private static final String PREF_CAST_FPS = "cast_fps";
 
+    /** 投屏视频编码偏好（键 {@code cast_hevc}，true=HEVC / false=H.264）。 */
+    private static final String PREF_CAST_HEVC = "cast_hevc";
+
     /**
      * 投屏帧率：默认 **30**，可写偏好覆盖（15..60）。
      *
@@ -2758,16 +2764,32 @@ public class IccoaManager {
      * </pre>
      */
     private int castFps() {
-        int fps = 30;
+        int fps = 60;
         try {
-            fps = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_FPS, 30);
+            fps = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_FPS, 60);
         } catch (Throwable t) {
-            log("! 读 cast_fps 失败，按 30 处理: " + t);
+            log("! 读 cast_fps 失败，按 60 处理: " + t);
         }
         fps = clamp(fps, 15, 60);
-        // 30 是刻意选择，不是默认值漏改 —— 日志里写清楚，排查时不会被误当成 bug。
-        log("投屏帧率 = " + fps + "fps" + (fps == 30 ? "（低端车机默认值，减少音频线程饥饿与带宽拥塞）" : "（偏好覆盖）"));
+        // iCAR03（2026-11-16）：默认改为 60（设置 -> 视频里的「投屏帧率」可回 30）。
+        // 低端车机如遇音频饥饿/带宽拥塞，降回 30 可释放解码与带宽余量。
+        log("投屏帧率 = " + fps + "fps（iCAR03 默认 60，设置可调；低端车机建议 30）");
         return fps;
+    }
+
+    /**
+     * 投屏视频编码偏好：true = H.265/HEVC（同画质更省带宽），false = H.264。
+     * 默认 **开**——iCAR03 实测可用（用户验证）；车机解码吃力可关（仅重启后生效）。
+     */
+    private boolean castHevc() {
+        boolean hevc = true;
+        try {
+            hevc = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getBoolean(PREF_CAST_HEVC, true);
+        } catch (Throwable t) {
+            log("! 读 cast_hevc 失败，按 true 处理: " + t);
+        }
+        log("投屏视频编码 = " + (hevc ? "H.265/HEVC" : "H.264"));
+        return hevc;
     }
 
     /**

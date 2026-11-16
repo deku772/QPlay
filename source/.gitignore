@@ -99,3 +99,7 @@ secrets.properties
 
 # Scratch space used by local research/verification runs
 .work/
+
+# iCAR03 fork: CI 签名材料有意入库（配合根 .gitignore 的同款例外）
+!key.properties
+!headunit-release-key.jks

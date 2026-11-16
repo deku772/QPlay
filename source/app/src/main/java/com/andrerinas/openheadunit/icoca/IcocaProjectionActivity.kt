@@ -319,6 +319,14 @@ class IcocaProjectionActivity : AppCompatActivity() {
      * Volume is absent too — the head unit owns it.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // iCAR03 方控排查：按下即记录原始键码（含未在转发白名单内的），上车用
+        // `adb logcat -s MiAuto` 一眼看出 WeCar ROM 到底发了什么键码。
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            AppLog.i(
+                "Projection raw key: code=${event.keyCode} repeat=${event.repeatCount} " +
+                        "inWhitelist=${event.keyCode in FORWARDED_KEY_CODES}"
+            )
+        }
         // 只翻译真正的按下/抬起：ACTION_MULTIPLE 之类的残留动作若被当成「抬起」，会去清掉
         // MediaKeyMap 里为本次按下保存的键值缓存，给手机多发一个相反的 UP。
         val isDown = event.action == KeyEvent.ACTION_DOWN

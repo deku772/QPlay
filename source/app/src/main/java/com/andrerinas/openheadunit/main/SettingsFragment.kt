@@ -79,6 +79,7 @@ class SettingsFragment : Fragment() {
     private val basicSettingIds = setOf(
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "screenOrientation", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
+        "steeringWheelKeys",
         "keymap", "version", "checkUpdate", "about"
     )
 
@@ -109,6 +110,11 @@ class SettingsFragment : Fragment() {
     private var pendingMicInputSource: Int? = null
     private var pendingEnableRotary: Boolean? = null
     private var pendingMediaKeyRouting: MediaKeyRoutingPolicy.Mode? = null
+
+    // iCAR03 定制项的待存值（保存前先挂在 pending 上，与其他设置同一套改动检测）
+    private var pendingSteeringWheelKeys: Boolean? = null
+    private var pendingCastFps: Int? = null
+    private var pendingCastHevc: Boolean? = null
     private var pendingAudioLatencyMultiplier: Int? = null
     private var pendingAudioQueueCapacity: Int? = null
     private var pendingShowFpsCounter: Boolean? = null
@@ -200,6 +206,9 @@ class SettingsFragment : Fragment() {
         pendingClusterMapTrigger = settings.clusterMapTrigger
         pendingShowNavigationNotifications = settings.showNavigationNotifications
         pendingSyncMediaSessionAaMetadata = settings.syncMediaSessionWithAaMetadata
+        pendingSteeringWheelKeys = settings.steeringWheelMediaKeys
+        pendingCastFps = settings.castFps
+        pendingCastHevc = settings.castHevc
         pendingResolution = settings.resolutionId
         pendingDpi = settings.dpiPixelDensity
         pendingPixelAspectRatioE4 = settings.pixelAspectRatioE4
@@ -307,6 +316,9 @@ class SettingsFragment : Fragment() {
         pendingClusterMapTrigger = settings.clusterMapTrigger
         pendingShowNavigationNotifications = settings.showNavigationNotifications
         pendingSyncMediaSessionAaMetadata = settings.syncMediaSessionWithAaMetadata
+        pendingSteeringWheelKeys = settings.steeringWheelMediaKeys
+        pendingCastFps = settings.castFps
+        pendingCastHevc = settings.castHevc
         pendingResolution = settings.resolutionId
         pendingDpi = settings.dpiPixelDensity
         pendingPixelAspectRatioE4 = settings.pixelAspectRatioE4
@@ -452,6 +464,11 @@ class SettingsFragment : Fragment() {
         pendingMicInputSource?.let { settings.micInputSource = it }
         pendingEnableRotary?.let { settings.enableRotary = it }
         pendingMediaKeyRouting?.let { settings.mediaKeyRouting = it }
+
+        // iCAR03 定制项（castFps/castHevc 由 IccoaManager 在 SDK 初始化时读取）
+        pendingSteeringWheelKeys?.let { settings.steeringWheelMediaKeys = it }
+        pendingCastFps?.let { settings.castFps = it }
+        pendingCastHevc?.let { settings.castHevc = it }
         pendingAudioLatencyMultiplier?.let { settings.audioLatencyMultiplier = it }
         pendingAudioQueueCapacity?.let { settings.audioQueueCapacity = it }
         pendingShowFpsCounter?.let { settings.showFpsCounter = it }
@@ -491,6 +508,9 @@ class SettingsFragment : Fragment() {
 
         settings.commit()
         AppLog.init(settings, requireContext().applicationContext)
+
+        // iCAR03 方控开关即时生效：MediaSession 的接管/释放重算一次，不必等下次重连。
+        App.provide(requireContext()).steeringWheelKeyForwarder.refresh()
 
         // View mode is only the local rendering backend, so apply it to a running projection
         // live instead of requiring a restart, the same path Quick Settings and the stall
@@ -566,6 +586,9 @@ class SettingsFragment : Fragment() {
                         pendingMicInputSource != settings.micInputSource ||
                         pendingEnableRotary != settings.enableRotary ||
                         pendingMediaKeyRouting != settings.mediaKeyRouting ||
+                        pendingSteeringWheelKeys != settings.steeringWheelMediaKeys ||
+                        pendingCastFps != settings.castFps ||
+                        pendingCastHevc != settings.castHevc ||
                         pendingAudioLatencyMultiplier != settings.audioLatencyMultiplier ||
                         pendingAudioQueueCapacity != settings.audioQueueCapacity ||
                         pendingShowFpsCounter != settings.showFpsCounter ||
@@ -602,6 +625,9 @@ class SettingsFragment : Fragment() {
                           pendingForceSoftware != settings.forceSoftwareDecoding ||
                           pendingEnableRotary != settings.enableRotary ||
                           pendingMusicViaBluetooth != settings.musicViaBluetooth ||
+                          // iCAR03：帧率/HEVC 在 SDK 初始化时进 buildConfig，进程重启后才生效
+                          pendingCastFps != settings.castFps ||
+                          pendingCastHevc != settings.castHevc ||
                         pendingEnableAudioSink != settings.enableAudioSink ||
                           pendingStaticAudioFocus != settings.staticAudioFocus ||
                           pendingPlaybackFocusMode != settings.playbackFocusMode ||
@@ -727,6 +753,20 @@ class SettingsFragment : Fragment() {
             isChecked = pendingShowToastMessages ?: true,
             onCheckedChanged = { isChecked ->
                 pendingShowToastMessages = isChecked
+                checkChanges()
+                updateSettingsList()
+            }
+        ))
+
+        // iCAR03 方控：投屏期间接管方向盘媒体键并转发到手机（MediaSession 通道）。
+        // 放在 General + Basic：没有它，WeCar ROM 的方控媒体键在投屏中无人接收。
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "steeringWheelKeys",
+            nameResId = R.string.steering_wheel_keys,
+            descriptionResId = R.string.steering_wheel_keys_description,
+            isChecked = pendingSteeringWheelKeys ?: true,
+            onCheckedChanged = { isChecked ->
+                pendingSteeringWheelKeys = isChecked
                 checkChanges()
                 updateSettingsList()
             }
@@ -1305,6 +1345,39 @@ class SettingsFragment : Fragment() {
                         updateSettingsList()
                     }
                     .show()
+            }
+        ))
+
+        // ---- iCAR03：ICCOA 投屏参数（SDK 初始化时读取，重启应用后生效）----
+        items.add(SettingItem.SettingEntry(
+            stableId = "castFps",
+            nameResId = R.string.cast_fps,
+            value = "${pendingCastFps ?: 60} FPS",
+            searchKeywords = kw(R.string.cast_fps),
+            onClick = { _ ->
+                val options = arrayOf("15", "30", "60")
+                val current = options.indexOf((pendingCastFps ?: 60).toString()).coerceAtLeast(0)
+                MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+                    .setTitle(R.string.cast_fps)
+                    .setSingleChoiceItems(options, current) { dialog, which ->
+                        pendingCastFps = options[which].toInt()
+                        checkChanges()
+                        dialog.dismiss()
+                        updateSettingsList()
+                    }
+                    .show()
+            }
+        ))
+
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "castHevc",
+            nameResId = R.string.cast_hevc,
+            descriptionResId = R.string.cast_hevc_description,
+            isChecked = pendingCastHevc ?: true,
+            onCheckedChanged = { isChecked ->
+                pendingCastHevc = isChecked
+                checkChanges()
+                updateSettingsList()
             }
         ))
 

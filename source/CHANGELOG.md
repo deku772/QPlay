@@ -1,3 +1,27 @@
+# MiAuto 0.2.1 (iCAR03 fork) — 2026-11-16
+
+- **Added: iCAR03 steering wheel media keys forwarding.** The WeCar ROM dispatches steering
+  wheel media keys to the most recently active system MediaSession — and MiAuto, after its
+  ICCOA-only cleanup, holds none, so during casting the keys reached nobody (no track skips,
+  no lyric changes). New `SteeringWheelKeyForwarder` owns a foreground MediaSession declaring
+  `STATE_PLAYING` while the ICCOA session is up, and forwards each press through the existing
+  `CommManager.sendKey` pipeline (remapping, Bluetooth-side routing and de-duplication all
+  still apply); released on disconnect so keys return to the system. Long-press repeats are
+  swallowed. Settings → General → "Steering wheel keys" toggle, default on, effective on save.
+  The projection screen now logs every raw key press (`adb logcat -s MiAuto`) to help map
+  non-standard head-unit codes.
+- **Added: cast frame rate setting (default 60).** cast_fps was adb-only; now visible and
+  editable in Settings → Video → "Cast frame rate" (15/30/60). Drop to 30 on low-end units
+  suffering audio starvation or bandwidth congestion.
+- **Added: H.265/HEVC cast video (default on) + 5GHz channel allowlist.** UCarConfig now
+  declares `setSupportHevc(cast_hevc)` and `setAllowed5gChannels(36..48, 149..165)` (matching
+  Carlink defaults): HEVC lowers bitrate at equal quality; the 5GHz allowlist keeps P2P from
+  being locked to 2.4GHz. Both take effect after an app restart.
+- **Repo move:** in-app update source, release-page links and the About screen source link
+  now point at the iCAR03 fork `gitee.com/deku772/MiAuto` (forked from guo-zhc/MiAuto;
+  upstream credits kept on the About screen).
+- **Inherited from this fork:** WeCar ROM fullscreen (`resizeableActivity=false`); UCAR SDK
+  audio buffering fix (constant 1.0x speed, 500ms waterline, full-buffer underrun recovery).
 # MiAuto 0.2.0 — 2026-11-06
 
 - **Fixed: the hotspot gate locked itself up — connections kept failing until the app was killed and reopened.**

@@ -1,3 +1,22 @@
+# MiAuto 0.2.1（iCAR03 fork）— 2026-11-16
+
+- **新增：iCAR03 方控（方向盘媒体键）转发**。WeCar ROM 把方向盘媒体键派给系统里最近活跃的
+  MediaSession，而 MiAuto 在 ICCOA-only 清理后不再持有任何 MediaSession——方控在投屏中
+  无人接收，切歌/控制歌词全部失效。新增 `SteeringWheelKeyForwarder`：投屏期间创建并激活一个
+  声明 `STATE_PLAYING` 的前台 MediaSession 接管媒体键，经既有 `CommManager.sendKey` 管道
+  转发到手机（重映射、蓝牙侧路由、去重照常生效）；断连即释放，按键还给系统。长按连发不转发。
+  设置 → 通用 →「方向盘按键转发」可关（默认开，保存即时生效）。投屏页同时记录每个原始按键
+  的日志（`adb logcat -s MiAuto` 可直接读键码，用于映射非标准键）。
+- **新增：投屏帧率设置（默认 60）**。此前 cast_fps 只能 adb 写偏好；现在设置 → 视频 →
+  「投屏帧率」（15/30/60）可见可改。低端车机音频饥饿/带宽拥塞时可回 30。
+- **新增：H.265（HEVC）投屏视频（默认开）+ 5GHz 信道白名单**。UCarConfig 声明
+  `setSupportHevc(cast_hevc)` 与 `setAllowed5gChannels(36..48, 149..165)`（对齐 Carlink
+  默认集）：HEVC 同画质更省带宽；5G 白名单让 P2P 建链不再被锁在 2.4G。两者均重启后生效。
+- **仓库迁移**：应用内更新源、Release 页链接、关于页源码链接全部指向 iCAR03 fork
+  `gitee.com/deku772/MiAuto`（fork 自 guo-zhc/MiAuto，上游致谢保留在关于页）。
+- **沿用本 fork 既有修复**：WeCar ROM 全屏（`resizeableActivity=false`）；UCAR SDK 音频
+  缓冲修复（恒速 1.0x、500ms 水位、欠载恢复满水位、丢弃阈值放宽）。
+- **验证**：release 包已注入 ICCOA SDK dex 并用发布密钥重签；装车实测全屏/音频/更新链路。
 # MiAuto 0.2.0 — 2026-11-06
 
 - **修复：热点闸自锁 —— 开热点后一直连不上，只能杀掉应用重开**。0.1.15 的门禁只在

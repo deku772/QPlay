@@ -779,6 +779,38 @@ class Settings(private val context: Context) {
         )
         set(value) { prefs.edit().putInt("media-key-routing", value.value).apply() }
 
+    // =====================================================================
+    // iCAR03 定制项（本 fork 新增）
+    // =====================================================================
+
+    /**
+     * iCAR03 方控：投屏期间用前台 MediaSession 接管方向盘媒体键并转发到手机
+     * （SteeringWheelKeyForwarder）。默认开——WeCar ROM 把方控媒体键派给系统里
+     * 最近活跃的 MediaSession，而 MiAuto 在 ICCOA-only 清理后已不再持有任何
+     * MediaSession，不接管就等于没有方控。
+     */
+    var steeringWheelMediaKeys: Boolean
+        get() = prefs.getBoolean("steering-wheel-media-keys", true)
+        set(value) { prefs.edit().putBoolean("steering-wheel-media-keys", value).apply() }
+
+    /**
+     * IccoaManager 的低端车机偏好文件（`mi_auto_lowend`）。投屏帧率/HEVC 由 SDK 初始化
+     * （buildConfig）读取，故意与主 settings 分家：SDK 在 Application 早期初始化，
+     * 届时可能还没有任何 UI 去触碰主 prefs。
+     */
+    private val lowendPrefs: SharedPreferences
+        get() = context.getSharedPreferences(LOWEND_PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** 投屏帧率（15..60）。默认 60（iCAR03 实测可跑；低端车机可回 30 换音频余量）。 */
+    var castFps: Int
+        get() = lowendPrefs.getInt("cast_fps", 60)
+        set(value) { lowendPrefs.edit().putInt("cast_fps", value.coerceIn(15, 60)).apply() }
+
+    /** 投屏视频编码：true=H.265/HEVC（更省带宽），false=H.264。默认开，车机解码吃力可关。 */
+    var castHevc: Boolean
+        get() = lowendPrefs.getBoolean("cast_hevc", true)
+        set(value) { lowendPrefs.edit().putBoolean("cast_hevc", value).apply() }
+
     var separateAudioStreams: Boolean
         get() = prefs.getBoolean("separate-audio-streams", false)
         set(value) { prefs.edit().putBoolean("separate-audio-streams", value).apply() }
@@ -1139,6 +1171,9 @@ class Settings(private val context: Context) {
 
     companion object {
         const val PREFS_NAME = "settings"
+
+        /** IccoaManager 使用的低端车机偏好文件名（cast_fps / cast_hevc / transport / ap_reuse）。 */
+        const val LOWEND_PREFS_NAME = "mi_auto_lowend"
 
         const val CONNECTION_TYPE_WIFI = "wifi"
         const val CONNECTION_TYPE_USB = "usb"

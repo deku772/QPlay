@@ -72,3 +72,8 @@ source/app/stubs/*.jar.before-*
 /*.png
 !/release-test.png
 /logs-smoke-*.txt
+
+# iCAR03 fork: CI 签名材料有意入库（Gitee Go 构建需要；保证 OTA 更新签名一致）。
+# 具体权衡见 CHANGELOG 0.2.1 与 docs/。
+!source/key.properties
+!source/headunit-release-key.jks

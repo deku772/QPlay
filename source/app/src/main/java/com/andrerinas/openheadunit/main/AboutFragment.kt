@@ -17,8 +17,8 @@ import java.util.Calendar
 class AboutFragment : Fragment() {
 
     companion object {
-        /** MiAuto's public repository; the source link on this screen points here. */
-        private const val REPO_URL = "https://github.com/PiggyBackBayonet/MiAuto"
+        /** iCAR03 fork 的仓库；本页源码链接指向这里（fork 自 guo-zhc/MiAuto，致谢见正文）。 */
+        private const val REPO_URL = "https://gitee.com/deku772/MiAuto"
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {

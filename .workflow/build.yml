@@ -1,0 +1,24 @@
+version: '1.0'
+name: build-release-apk
+displayName: 构建发布 APK
+triggers:
+  push:
+    branches:
+      include:
+        - master
+stages:
+  - name: build
+    displayName: Gradle 构建（含 ICCOA SDK dex 注入与重签）
+    steps:
+      - step: build@java
+        name: gradle_assemble
+        inputs:
+          jdkVersion: '17'
+          commands:
+            - cd source
+            - chmod +x gradlew
+            - ./gradlew assembleGithubRelease --no-daemon
+        artifacts:
+          - name: release-apk
+            path:
+              - source/app/build/outputs/apk/github/release/*.apk

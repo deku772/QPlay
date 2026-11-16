@@ -184,7 +184,7 @@ class GiteeHtmlSource(
     }
 
     private companion object {
-        const val REPO_BASE_URL = "https://gitee.com/guo-zhc/MiAuto/"
+        const val REPO_BASE_URL = "https://gitee.com/deku772/MiAuto/"
         const val RELEASES_PAGE_URL = REPO_BASE_URL + "releases"
         const val RAW_BASE_URL = REPO_BASE_URL + "raw/master/releases/"
 
@@ -262,8 +262,8 @@ class GiteeApiSource(
     }
 
     private companion object {
-        const val API_RELEASES_URL = "https://gitee.com/api/v5/repos/guo-zhc/MiAuto/releases"
-        const val RAW_BASE_URL = "https://gitee.com/guo-zhc/MiAuto/raw/master/releases/"
+        const val API_RELEASES_URL = "https://gitee.com/api/v5/repos/deku772/MiAuto/releases"
+        const val RAW_BASE_URL = "https://gitee.com/deku772/MiAuto/raw/master/releases/"
         const val MAX_PAGES = 2
         const val PAGE_SIZE = 100
     }
