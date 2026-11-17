@@ -148,6 +148,7 @@ def main():
 
     apk = os.path.join(OUT_DIR, "MiAuto-%s.apk" % version)
     debug_apk = os.path.join(OUT_DIR, "MiAuto-%s-debug.apk" % version)
+    floating_apk = os.path.join(OUT_DIR, "MiAuto-%s-floating.apk" % version)
     notes = os.path.join(NOTES_DIR, "%s.md" % tag)
 
     # ---- 本地校验：缺文件或校验值对不上就不发，避免把错的包传上去 ----
@@ -169,6 +170,9 @@ def main():
     if os.path.isfile(debug_apk):
         print("debug 包  %s  %d B"
               % (os.path.relpath(debug_apk, ROOT), os.path.getsize(debug_apk)))
+    if os.path.isfile(floating_apk):
+        print("浮窗包    %s  %d B"
+              % (os.path.relpath(floating_apk, ROOT), os.path.getsize(floating_apk)))
     print("版本说明  %s" % os.path.relpath(notes, ROOT))
 
     token = os.environ.get("GITEE_TOKEN", "").strip()
@@ -212,7 +216,7 @@ def main():
 
     rid = rel["id"]
     have = {a.get("name") for a in (rel.get("assets") or [])}
-    for path in [p for p in (apk, debug_apk) if os.path.isfile(p)]:
+    for path in [p for p in (apk, debug_apk, floating_apk) if os.path.isfile(p)]:
         name = os.path.basename(path)
         if name in have:
             print("跳过（附件已存在）  %s" % name)
