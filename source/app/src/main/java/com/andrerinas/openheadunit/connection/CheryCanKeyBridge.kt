@@ -174,13 +174,17 @@ class CheryCanKeyBridge(
         val reply = Parcel.obtain()
         try {
             data.writeInterfaceToken(PROPERTY_DESCRIPTOR)
-            data.writeList(listOf(CAN_FUNC_HW_KEY_INPUT))
+            // 嗅探（2026-11-17）：除 551 方控键外，加挂微车流 HardKeyServiceImpl 消费的
+            // 全部媒体信号（843 播放/暂停、844 上一首、845 下一首、1053 键模式请求），
+            // 配合 CanFuncListener 的全事务码日志定位「修改音源」键（车主需求：投屏时
+            // 音源要能切到蓝牙通道）。回调是按键驱动的，常驻无负担。
+            data.writeList(SNIFF_SIGNAL_IDS)
             data.writeStrongBinder(callback)
             val ok = binder.transact(TRANSACTION_REGISTER_LIST, data, reply, 0)
             reply.readException()
-            AppLog.i("CheryCan: 注册 551 监听 => $ok")
+            AppLog.i("CheryCan: 注册嗅探监听 $SNIFF_SIGNAL_IDS => $ok")
         } catch (t: Throwable) {
-            AppLog.w("CheryCan: 注册 551 监听失败 $t")
+            AppLog.w("CheryCan: 注册嗅探监听失败 $t")
             listener = null
         } finally {
             reply.recycle()
@@ -206,20 +210,78 @@ class CheryCanKeyBridge(
                     onCanValues(signalId, area, values)
                     return true
                 }
-                TRANSACTION_ON_FUNC_CHANGE,
-                TRANSACTION_ON_FUNC_CHANGE_IDS,
-                TRANSACTION_ON_FUNC_CHANGE_INT,
-                TRANSACTION_ON_FUNC_CHANGE_BOOLEAN,
+                // 嗅探（2026-11-17）：其余事务码的 Parcel 格式是按与 ARRAY 对称推测的
+                // （enforceInterface + signalId + area + 值）；读法不对只会拿到乱值或抛异常
+                // —— 都在 try 里接住只记日志，绝不能让 Binder 线程死掉。定位到「修改音源」
+                // 键后，把对应事务码的解析改成正式实现，其余收敛。
+                TRANSACTION_ON_FUNC_CHANGE_INT -> {
+                    sniff("INT") {
+                        data.enforceInterface(LISTER_DESCRIPTOR)
+                        val signalId = data.readInt()
+                        val area = data.readInt()
+                        val value = data.readInt()
+                        "signalId=$signalId area=$area value=$value"
+                    }
+                    return true
+                }
+                TRANSACTION_ON_FUNC_CHANGE_BOOLEAN -> {
+                    sniff("BOOL") {
+                        data.enforceInterface(LISTER_DESCRIPTOR)
+                        val signalId = data.readInt()
+                        val area = data.readInt()
+                        val value = data.readInt()
+                        "signalId=$signalId area=$area value=$value"
+                    }
+                    return true
+                }
                 TRANSACTION_ON_FUNC_CHANGE_FLOAT -> {
-                    data.enforceInterface(LISTER_DESCRIPTOR)
+                    sniff("FLOAT") {
+                        data.enforceInterface(LISTER_DESCRIPTOR)
+                        val signalId = data.readInt()
+                        val area = data.readInt()
+                        val value = data.readFloat()
+                        "signalId=$signalId area=$area value=$value"
+                    }
+                    return true
+                }
+                TRANSACTION_ON_FUNC_CHANGE_IDS -> {
+                    sniff("IDS") {
+                        data.enforceInterface(LISTER_DESCRIPTOR)
+                        val signalId = data.readInt()
+                        val area = data.readInt()
+                        @Suppress("DEPRECATION")
+                        val ids = data.readArrayList(CheryCanKeyBridge::class.java.classLoader)
+                        "signalId=$signalId area=$area ids=$ids"
+                    }
+                    return true
+                }
+                TRANSACTION_ON_FUNC_CHANGE -> {
+                    sniff("STR") {
+                        data.enforceInterface(LISTER_DESCRIPTOR)
+                        val signalId = data.readInt()
+                        val area = data.readInt()
+                        val value = data.readString()
+                        "signalId=$signalId area=$area value=$value"
+                    }
                     return true
                 }
             }
             return super.onTransact(code, data, reply, flags)
         }
+
+        /** 嗅探包装：解析抛异常只记一行，绝不外抛（外抛会打死本进程的 Binder 线程）。 */
+        private inline fun sniff(kind: String, parse: () -> String) {
+            try {
+                AppLog.i("CheryCan-Sniff[$kind]: ${parse()}")
+            } catch (t: Throwable) {
+                AppLog.i("CheryCan-Sniff[$kind]: 解析失败 $t")
+            }
+        }
     }
 
     private fun onCanValues(signalId: Int, area: Int, values: List<*>?) {
+        // 嗅探（2026-11-17）：数组信号全量留痕（不止 551），定位「修改音源」键。
+        AppLog.i("CheryCan-Sniff[ARRAY]: signalId=$signalId area=$area values=$values")
         if (signalId != CAN_FUNC_HW_KEY_INPUT || values == null || values.size < 2) return
         val canKey = (values[0] as? Int) ?: return
         val keyState = (values[1] as? Int) ?: return
@@ -303,6 +365,12 @@ class CheryCanKeyBridge(
 
         /** CanFunc.HW_KEY_INPUT */
         const val CAN_FUNC_HW_KEY_INPUT = 551
+
+        /**
+         * 嗅探注册表（2026-11-17）：551 + 微车流 HardKeyServiceImpl 消费的全部媒体信号。
+         * 定位「修改音源」键后按需收敛。
+         */
+        val SNIFF_SIGNAL_IDS = listOf(551, 843, 844, 845, 1053)
         /** CanFunc: KEY_CODE_RIGHT_WHEEL_TOGGLE_LEFT（上一首） */
         const val CAN_KEY_PREVIOUS = 163
         /** CanFunc: KEY_CODE_RIGHT_WHEEL_TOGGLE_RIGHT（下一首） */

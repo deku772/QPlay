@@ -45,19 +45,58 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
-        // 无线/有线 Tab（iCAR03，2026-11-17）：记忆用户偏好的连接方式。
-        // 只影响指引文案与高亮 —— SDK 的 USB 检测由 IccoaManager 常开（插线即连、与无线
-        // 广播并存），切 Tab 不启停任何链路；用户的无线细节（热点/Direct）保留在连接设置页。
+        // 无线/有线 Tab（iCAR03，2026-11-17 用户决策：通道严格互斥，切 Tab 即生效）：
+        // · 选无线 → 关 USB 检测（插线不抢连接），只走 BLE 广播 + P2P/热点；
+        // · 选有线 → 停广播（手机扫不到、不会弹窗），只开 USB 检测，插线即连；拔线即停不回无线。
+        // 切换时若另一条通道正连着（方案 A）：立即断开会话再按新通道重启链路。
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.link_mode_tabs)?.let { tabs ->
             tabs.check(if (app.settings.usbLinkPreferred) R.id.link_mode_usb else R.id.link_mode_wireless)
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wantUsb = checkedId == R.id.link_mode_usb
-                if (app.settings.usbLinkPreferred != wantUsb) {
-                    app.settings.usbLinkPreferred = wantUsb
-                    AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线（备用）" else "无线（默认）"}（已记忆，仅改指引；USB 检测始终在跑）")
-                    render(app.icocaBridge.state.value)
+                if (app.settings.usbLinkPreferred == wantUsb) return@addOnButtonCheckedListener
+                app.settings.usbLinkPreferred = wantUsb
+                AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线" else "无线"}（严格互斥：断开当前连接并切换通道）")
+                app.icocaBridge.switchLinkChannel(wantUsb)
+                render(app.icocaBridge.state.value)
+            }
+        }
+        // 分辨率档（iCAR03，2026-11-17）：主页直接选 2K/1080p，默认 2K（把协商画布等比
+        // 放大到长边 2560，手机端按更高分辨率编码、车机缩放显示）；1080p = 面板原生档。
+        // 画布在 SDK init 时定死 → 改档需重连生效：正在会话则立即断开（与通道切换同一套
+        // 语义），下次连接按新档协商。
+        view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_resolution_tabs)?.let { tabs ->
+            tabs.check(if (app.settings.castResolution == 1) R.id.cast_resolution_1080 else R.id.cast_resolution_2k)
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val want1080 = checkedId == R.id.cast_resolution_1080
+                if (app.settings.castResolution == (if (want1080) 1 else 0)) return@addOnButtonCheckedListener
+                app.settings.castResolution = if (want1080) 1 else 0
+                AppLog.i("Home: 投屏分辨率档 → ${if (want1080) "1080p" else "2K"}（改档需重连生效）")
+                app.icocaBridge.reinitForResolution()
+                Toast.makeText(requireContext(), R.string.cast_res_changed, Toast.LENGTH_SHORT).show()
+                render(app.icocaBridge.state.value)
+            }
+        }
+        // 热点关闭工具（iCAR03，2026-11-17）：「关闭车机热点」App（com.icar03.hotspot）内置分发。
+        // 已装 → 直接拉起；未装 → assets 复制 APK 后走 InstallDispatcher（root/Shizuku 静默装，
+        // 否则系统安装界面 —— 与应用内 OTA 同一条通道，首次需一次性「允许安装未知应用」授权）。
+        view.findViewById<View>(R.id.hotspot_tool_button)?.setOnClickListener {
+            val ctx = requireContext().applicationContext
+            if (com.miauto.app.HotspotToolInstaller.installed(ctx)) {
+                if (!com.miauto.app.HotspotToolInstaller.launch(ctx)) {
+                    Toast.makeText(ctx, R.string.hotspot_tool_failed, Toast.LENGTH_SHORT).show()
                 }
+            } else {
+                com.miauto.app.HotspotToolInstaller.install(
+                    ctx,
+                    onSilentInstalled = {
+                        Toast.makeText(ctx, R.string.hotspot_tool_installed, Toast.LENGTH_SHORT).show()
+                    },
+                    onFailed = {
+                        Toast.makeText(ctx, R.string.hotspot_tool_failed, Toast.LENGTH_SHORT).show()
+                    }
+                )
             }
         }
         // Going back to the car does not tear down a connection or disable reconnect. It must
@@ -134,6 +173,28 @@ class HomeFragment : Fragment() {
             IcocaBridge.Phase.Connected -> getString(R.string.da_connected)
         }
         view.findViewById<TextView>(R.id.connection_status)?.text = status
+
+        // 热点提示（iCAR03，2026-11-17）：热点与 Wi-Fi Direct 抢射频，开着必连不上 ——
+        // 常态一行灰提示；探测到开着时升级成红色警告（无线档才有意义，有线档不抢射频）。
+        view.findViewById<TextView>(R.id.hotspot_notice)?.let { notice ->
+            val hotspotOn = !app.settings.usbLinkPreferred &&
+                com.miauto.app.CarHotspotStatus.probe(requireContext()) == com.miauto.app.HotspotState.ENABLED
+            if (hotspotOn) {
+                notice.setText(R.string.hotspot_on_warning)
+                notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
+            } else {
+                notice.setText(R.string.hotspot_off_notice)
+                notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
+            }
+        }
+
+        // 热点关闭工具按钮：装好后从「安装」翻成「打开」（installer 只装不拉起，装完给个明确入口）。
+        view.findViewById<TextView>(R.id.hotspot_tool_button)?.let { button ->
+            button.setText(
+                if (com.miauto.app.HotspotToolInstaller.installed(requireContext()))
+                    R.string.hotspot_tool_open else R.string.hotspot_tool_install
+            )
+        }
 
         // Null-tolerant lookups: the layout has an orientation-specific variant, and a missing view
         // must never take the standby screen down while it is the only thing the driver can see.

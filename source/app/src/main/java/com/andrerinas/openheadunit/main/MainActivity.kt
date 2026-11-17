@@ -295,6 +295,10 @@ class MainActivity : BaseActivity() {
         )
         val bridge = App.provide(this).icocaBridge
         bridge.setScreenSize(reported[0], reported[1])
+        // 分辨率档（主页 1080p/720p 切换）：灌完原始画布后按档封顶（720 档等比降采样）。
+        // 必须在 setScreenSize 之后、start() 之前 —— 画布在 init 时定死，这里不封的话
+        // 720 档会一路按 1080p 协商。判据与取值见 IccoaManager.applyResolutionCap。
+        bridge.manager.applyResolutionCap()
         AppLog.i("ICCOA: display ${reported[0]}x${reported[1]} — starting link")
         bridge.start()
     }

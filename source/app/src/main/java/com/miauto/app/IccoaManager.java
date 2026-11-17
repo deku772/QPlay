@@ -442,6 +442,29 @@ public class IccoaManager {
     private volatile int audioFocusStrikes = 0;
     private volatile long lastAudioFocusAttemptAt = 0L;
 
+    // ==================================================================
+    // 静默期焦点持有（iCAR03，2026-11-17）
+    // ==================================================================
+
+    /**
+     * MiAuto 自持的媒体焦点请求（API 26+ 的 {@code AudioFocusRequest}；低版本走旧 API，仅存监听器）。
+     *
+     * <p>与 SDK 的 {@code AudioPlayerMgr} 是两份独立申请：它只在手机端真的发声时请求、放完就
+     * 归还；本应用这份专门填「手机静默期」的空档（见 {@link #holdMediaFocusForSilence}）。
+     */
+    private Object silentFocusRequest;
+    /** 自持焦点当前是否在手上（被挤下/归还后清零，供再申请判重）。 */
+    private boolean silentFocusHeld = false;
+
+    /**
+     * 自持焦点的回调。刻意不反击：手机端发声时 SDK 自己会 requestAudioFocus 把本监听挤下去
+     * —— 那是正确的让位顺序；反击会造成焦点乒乓（投屏音频断续），比静默期爱趣听播几秒更伤。
+     */
+    private final AudioManager.OnAudioFocusChangeListener silentFocusListener = focus -> {
+        silentFocusHeld = false;
+        log("静默期焦点：被挤下（focus=" + focus + ")——让位不反击，SDK/手机发声时正常");
+    };
+
     /** 音频看门狗的轮询周期。比 {@link AudioFocusPolicy#RETRY_INTERVAL_MS} 小，保证到点就能补。 */
     private static final long AUDIO_FOCUS_POLL_MS = 2_000L;
 
@@ -951,6 +974,25 @@ public class IccoaManager {
      * 协商、兜底却按竖屏」这种只在特定时序下复现的错位。
      */
     public void remeasureScreenSize() {
+        remeasureScreenSize(false);
+    }
+
+    /**
+     * 不管当前有没有值，都重新量一次屏幕并按 {@link ScreenSizePolicy} 归一后灌进来。
+     *
+     * <p>与 {@link #refreshScreenSizeIfNeeded} 的区别只在那条 {@code screenSizeReady()} 短路：
+     * 本方法**总是**重量，给「停机期间用户转过屏幕 / 改过方向设置」这类场景用
+     * （见 {@link #resumeLink()}）。量不到（窗口未 attach 等）就原样沿用上一次的有效值，
+     * 由调用方按旧画布继续 —— 不猜一个「常见分辨率」顶上。
+     *
+     * <p>上报序与 {@code MainActivity.startIcocaLink} 的正常路径同口径（竖屏档短边在前、
+     * 横屏档长边在前、SYSTEM/AUTO 透传当前窗口）。两条路必须一致，否则会出现「首页按横屏
+     * 协商、兑底却按竖屏」这种只在特定时序下复现的错位。
+     *
+     * @param force true = 无视「量到没变」短路（分辨率档切换后必须按新档重算画布：
+     *              此时 screenW/H 还带着旧档的缩放结果，原样短路会让新档回不到原生基准）
+     */
+    public void remeasureScreenSize(boolean force) {
         int[] size = DeviceDisplay.realSizePx(appCtx);
         if (size[0] <= 0 || size[1] <= 0) {
             log("! 屏幕分辨率重量失败（窗口未 attach？）—— 沿用上一次的有效值 "
@@ -959,9 +1001,12 @@ public class IccoaManager {
         }
         int orientation = new Settings(appCtx).getScreenOrientation().getValue();
         int[] reported = ScreenSizePolicy.reported(size[0], size[1], orientation);
-        if (reported[0] == screenW && reported[1] == screenH) return;   // 没变就别刷、也别刷日志
-        log("屏幕分辨率（重量）= " + reported[0] + "x" + reported[1] + "（方向档 " + orientation + "）");
+        if (!force && reported[0] == screenW && reported[1] == screenH) return;   // 没变就别刷、也别刷日志
+        log("屏幕分辨率（重量" + (force ? "·强置" : "") + "）= " + reported[0] + "x" + reported[1]
+                + "（方向档 " + orientation + "）");
         setScreenSize(reported[0], reported[1]);
+        // 与 startIcocaLink 同口径：重量后的画布也要过分辨率档（否则非原生档在重连时丢掉）。
+        applyResolutionCap();
     }
 
     /**
@@ -1448,6 +1493,8 @@ public class IccoaManager {
      */
     private void releaseAudio() {
         cancelAudioFocusGuard();
+        // 自持焦点同步归还：会话结束焦点还给系统（爱趣听档不会再被本应用压着，用户想切回随意）。
+        releaseSilentFocus();
         musicPlaying = false;
         audioFocusStrikes = 0;
         musicFocus = AudioFocusPolicy.NO_EVENT;
@@ -1462,6 +1509,72 @@ public class IccoaManager {
                 log("! abandonAudioFocus 异常（继续）: " + t);
             }
         }
+    }
+
+    /**
+     * 静默期焦点持有（iCAR03，2026-11-17）：会话建立时以本应用名义直接向系统申请一次媒体焦点。
+     *
+     * <p><b>背景（实车取证）</b>：SDK 的 {@code AudioPlayerMgr} 只在手机端真的开始发声时才请求
+     * 焦点、放完就归还；而开机默认音源（爱趣听）会把焦点占住开歌。于是「投屏已连、手机还没
+     * 出声」的静默期里焦点栈顶是爱趣听——车机自己放歌，手机一发声才被 SDK 挤回去（焦点后来
+     * 者赢）。把 216 循环切到蓝牙档也停不住（BT 档激活 8ms 内微车流又切回爱趣听，实测），且音源档
+     * 是微车流内部状态无外部接口、无 CAN 信号 —— 「定向切档」不可修，只能从焦点侧补。
+     *
+     * <p><b>本方法把静默期补上</b>：会话建立（含重连）时请求 GAIN，把爱趣听打下去（它收到
+     * LOSS 会暂停，微车流无自动重试逻辑，实测 -1 → pause 后即安静）；手机发声时 SDK 请求
+     * 焦点、本监听被挤下（不反击，见 {@link #silentFocusListener}）；SDK 放完归还
+     * （{@code onAudioFocusChanged} 音乐流 ABANDONED=-5）时再接手一次——投屏会话期间，
+     * 只要手机不出声，焦点始终在本应用手里，播放链路唯一。会话结束
+     * （{@link #releaseAudio()}）时 abandon，焦点还给系统。
+     */
+    private void holdMediaFocusForSilence() {
+        if (silentFocusHeld) return;
+        AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) {
+            log("! 静默期焦点：AudioManager 不可用");
+            return;
+        }
+        int result;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
+            android.media.AudioFocusRequest req = new android.media.AudioFocusRequest.Builder(
+                    AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(silentFocusListener, main)
+                    .build();
+            silentFocusRequest = req;
+            result = am.requestAudioFocus(req);
+        } else {
+            silentFocusRequest = null;
+            result = am.requestAudioFocus(silentFocusListener, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN);
+        }
+        silentFocusHeld = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        log("静默期焦点：申请 = " + (silentFocusHeld
+                ? "GAIN（静默期焦点归本应用，爱趣听不再占座开歌）"
+                : "失败(" + result + ")（手机发声时 SDK 会自己抢回）"));
+    }
+
+    /** 归还自持焦点（会话结束；已丢焦点后归还是无害的空操作）。 */
+    private void releaseSilentFocus() {
+        AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+        Object req = silentFocusRequest;
+        if (am != null) {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 26 && req != null) {
+                    am.abandonAudioFocusRequest((android.media.AudioFocusRequest) req);
+                } else {
+                    am.abandonAudioFocus(silentFocusListener);
+                }
+            } catch (Throwable t) {
+                log("! 静默期焦点归还异常（忽略）: " + t);
+            }
+        }
+        silentFocusRequest = null;
+        silentFocusHeld = false;
     }
 
     // ==================================================================
@@ -1889,6 +2002,28 @@ public class IccoaManager {
         deinitAdapter("reinitForOrientation");
     }
 
+    /**
+     * 投屏分辨率档变更后重建 SDK 协商画布 —— 与 {@link #reinitForOrientation()} 同一套语义。
+     *
+     * <p>画布（screenW/H）只在 SDK init 时灌进 {@code UCarConfig}，运行期改不了；且 2K 档
+     * 会把 screenW/H 持久抬成放大值 —— 切回 1080p 时必须从真实屏幕重新量过，否则旧档
+     * 的缩放结果会一直留在内存里（冷启动路径不受影响：startIcocaLink 每次都重量）。
+     *
+     * <p>这里拆掉当前会话并 deInit，再强置重量一次（新档缩放在 {@code applyResolutionCap}
+     * 内完成）；下一次 {@code start()} 必然走完整分支：重新 buildConfig（新档画布）
+     * + 重新 init，新档从下一次建立连接起生效。
+     *
+     * <p>当前会话会被一并拆掉（stop + deInit 的语义如此），界面层负责提示用户重连。
+     */
+    public void reinitForResolution() {
+        log("=== 分辨率档切换：重建 SDK 协商画布 ===");
+        stop();
+        reinitPending = false;
+        deinitAdapter("reinitForResolution");
+        // 强置重量：丢掉旧档的封顶结果，从真实屏幕重新灌画布（applyResolutionCap 在内）。
+        remeasureScreenSize(true);
+    }
+
     /** 标记「下次恢复连接/停止时补拆 SDK」（用户在投屏中改方向但选择保持当前连接）。 */
     public void markReinitPending() {
         if (!sdkInitialized && adapter == null) return;
@@ -2014,6 +2149,63 @@ public class IccoaManager {
 
     /** 是否处于「等用户点连接」的停机状态（UI 据此显示「已断开 + 连接按钮」）。 */
     public boolean isPaused() { return paused; }
+
+    /**
+     * 通道切换（iCAR03，2026-11-17 用户决策「严格互斥」）：无线 ⇄ USB 有线。
+     *
+     * <p>语义（方案 A，切 Tab 即生效）：
+     * <ul>
+     *   <li>先<b>结束当前会话</b>（若在）：走 {@link #pauseLink}——停广播、停 USB 检测，
+     *       手机端不会自己连回来，投屏页收到断开自然退回待机页；</li>
+     *   <li>选<b>无线</b>：USB 检测保持关，直接 reAdvertise 走 BLE 广播（P2P/热点由既有
+     *       transport 决定）。插着线也<b>不会</b>有线连入——检测关着，AOA attach 无从发生；</li>
+     *   <li>选<b>有线</b>：广播保持停，只开 USB 检测。手机不插线时车机完全静默（不广播、
+     *       不弹手机端配对窗）；插线即连；拔线即停（见 0.2.7 的 USB 断开收尾），不回无线。</li>
+     * </ul>
+     *
+     * <p>幂等：切到「当前已是的目标」不会多余断开（HomeFragment 的监听已过滤，这里不再防）。
+     *
+     * @param wantUsb true = 切到 USB 有线；false = 切回无线
+     */
+    public void switchLinkChannel(boolean wantUsb) {
+        log("=== 通道切换 → " + (wantUsb ? "USB 有线（停广播，只开 USB 检测）"
+                : "无线（关 USB 检测，恢复广播）") + " ===");
+        // ① 结束任何在途会话（严格互斥：另一条通道的连接立即断掉，不打扰新通道）
+        pauseLink(wantUsb ? "通道切换 → USB 有线" : "通道切换 → 无线");
+        paused = false;   // pauseLink 是「等用户点连接」语义；通道切换后是主动选择，立即按下述续走
+        if (wantUsb) {
+            // ② 有线：只开 USB 检测；广播保持停（pauseLink 已停）。
+            enableUsbTransport();
+            return;
+        }
+        // ③ 无线：USB 检测保持关（pauseLink 已关），恢复广播。
+        enableUsbTransportDisabled();
+        if (!sdkReady || adapter == null) {
+            log("✗ 无线恢复失败：SDK 尚未就绪 —— 车机保持静默，等 SDK 就绪后主页点「连接」");
+            return;
+        }
+        if (!reAdvertise()) {
+            log("广播被热点闸拦下 → 保持「等待开启车载热点」态（用户开好热点后点「连接」）");
+            return;
+        }
+        scheduleAutoRefresh();
+    }
+
+    /**
+     * 显式关闭 USB 有线检测（严格互斥的「无线侧」动作）。
+     *
+     * <p>与 {@link #enableUsbTransport} 对称：断开插着的数据线连接无必要（pauseLink 已断），
+     * 只需关检测——关着的状态下 AOA attach 不会被 SDK 接起，插线不抢无线会话。
+     */
+    private void enableUsbTransportDisabled() {
+        if (adapter == null) return;
+        try {
+            adapter.enableUsbDeviceDetection(false);
+            log("✓ 已关闭 USB 有线检测（无线通道独占：插线不会建立有线连接）");
+        } catch (Throwable t) {
+            log("✗ 关 USB 检测失败: " + t);
+        }
+    }
 
     /**
      * SDK 起链流程是否已授权广播（{@code doAdvertise()} 走到过 {@code adapter.startAdvertise()}）。
@@ -2364,6 +2556,10 @@ public class IccoaManager {
                         log("! allowGainAudioFocus 异常（继续）: " + t);
                     }
                     armAudioFocusGuard();
+                    // ★ 静默期焦点（iCAR03，2026-11-17）：以本应用名义占住媒体焦点，
+                    //   否则开机默认音源（爱趣听）在手机出声前占着焦点开歌（见
+                    //   holdMediaFocusForSilence 注释里的实车取证链）。
+                    holdMediaFocusForSilence();
                     // ★ 会话心跳：每 5 秒一行会话健康度快照。断连时「最后一条心跳」就是现场，
                     //   这是没有周期性采样时唯一无法补救的信息（见 HEARTBEAT_INTERVAL_MS）。
                     startHeartbeat();
@@ -2599,6 +2795,12 @@ public class IccoaManager {
                 musicFocus = focus;
                 musicFocusAt = SystemClock.uptimeMillis();
                 audioFocusStrikes = AudioFocusPolicy.strikesAfterFocusEvent(audioFocusStrikes, focus);
+                // ★ 静默期焦点（iCAR03，2026-11-17）：SDK 放完归还（ABANDONED=-5）即接手，
+                //   静默期焦点不落回爱趣听手里（手机再次发声时 SDK 会把本应用这份挤下去，
+                //   让位顺序不变）。GAIN(1) 是手机正在出声，本应用无需占座。
+                if (sessionActive && focus == -5) {
+                    holdMediaFocusForSilence();
+                }
             }
             // 降噪：TTS/通知流每次播报都走 PRE_REQUEST(0)→GAIN(1)→ABANDONED(-5) 一整轮，
             // 10 分钟实测 306 行（每 7 秒一轮 ×3 行）。PRE_REQUEST 是「准备申请」的中间态、
@@ -2792,6 +2994,58 @@ public class IccoaManager {
     }
 
     /**
+     * 投屏分辨率档的目标长边（iCAR03，2026-11-17 主页「2K / 1080p」切换，默认 2K）。
+     *
+     * <p>档位语义是<b>等比缩放协商画布</b>：2K 档把面板 1920x1080 抬到 2560x1440（16:9
+     * 不变），手机端按更高分辨率编码、车机解码后缩放显示（超采样，文字更锐）；1080p 档
+     * 维持原生（面板长边恰为 1920 时直报）。实测无线下手机端编码器仍会自适应降档
+     * （重负载时见过 736x416），协商画布只是上限基准，不是保证值。
+     *
+     * <p>注意「同名不同义」：这里的档位与旧设置页的 {@code resolutionId}（AA 分辨率枚举）
+     * 无关——那是 AA 管线的死配置（ICCOA-only 下无消费方），本值走 {@code mi_auto_lowend}
+     * 与 castFps 同家，SDK init 时由 {@link #applyResolutionCap} 应用到画布。
+     */
+    private int castResolutionCap() {
+        int mode = 0;
+        try {
+            mode = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_RESOLUTION, 0);
+        } catch (Throwable t) {
+            log("! 读 cast_resolution2 失败，按 2K 档处理: " + t);
+        }
+        return mode == 1 ? 1920 : 2560;   // 1 = 1080p；0 = 2K（默认）
+    }
+
+    /**
+     * 把「当前量到的画布」按分辨率档做等比缩放后灌回 {@link #setScreenSize}。
+     *
+     * <p>调用点在 {@link MainActivity#startIcocaLink} 与 {@link #remeasureScreenSize} 的
+     * 上报之后（两条路都要过，否则重启后档位会丢）：本方法读取的是同一份
+     * {@code mi_auto_lowend} 偏好，两处同口径。
+     *
+     * <p>规则：把长边缩放到档位目标（2K = 2560、1080p = 1920），短边按原比例取偶
+     * （编码器不吃奇数），横竖上报顺序保持不变。幂等：长边已在目标上原样返回。
+     *
+     * <p>public：调用点跨包（MainActivity.startIcocaLink 在 com.andrerinas.openheadunit.main）。
+     */
+    public void applyResolutionCap() {
+        int target = castResolutionCap();
+        if (screenW <= 0 || screenH <= 0) return;
+        int longSide = Math.max(screenW, screenH);
+        if (longSide == target) return;
+        int oldW = screenW, oldH = screenH;
+        int newLong = target;
+        int newShort = Math.round((float) Math.min(screenW, screenH) * newLong / longSide);
+        newShort = Math.max(2, (newShort / 2) * 2);   // 偶数对齐，编码器不吃奇数
+        if (screenW >= screenH) {
+            setScreenSize(newLong, newShort);
+        } else {
+            setScreenSize(newShort, newLong);
+        }
+        log("投屏分辨率档 = " + (target == 2560 ? "2K" : "1080p") + "：画布 " + oldW + "x" + oldH
+                + " → " + screenW + "x" + screenH + "（等比缩放，手机按该档编码；改档需重连生效）");
+    }
+
+    /**
      * 设置里的「优先 149 信道」（askFiveGhzUpperBand）：只对"有信道选择权"的请求生效。
      * 复用同一份偏好，这里决定 ICCOA white-list 的排列顺序（149 系置前）。
      */
@@ -2818,6 +3072,14 @@ public class IccoaManager {
         log("投屏视频编码 = " + (hevc ? "H.265/HEVC" : "H.264"));
         return hevc;
     }
+
+    /**
+     * {@link #castResolutionCap} 的偏好键（mi_auto_lowend，与 cast_fps 同家）。
+     *
+     * <p>键名带 2：初版 0=1080p/1=720p，砍 720p 换 2K（默认）时改了语义并换键，
+     * 避免老安装里存的 1（=720p）被新语义误读成 1080p。与 Settings.castResolution 同字面量。
+     */
+    private static final String PREF_CAST_RESOLUTION = "cast_resolution2";
 
     /**
      * 建链方式：{@code p2p}（默认）/ {@code ap}。

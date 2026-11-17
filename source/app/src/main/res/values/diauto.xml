@@ -30,6 +30,8 @@
     <color name="da_ok">#1E8E5A</color>
     <!-- 状态色：设置页「检查更新」红点（发现新版本） -->
     <color name="update_badge">#D92D20</color>
+    <!-- 状态色：热点冲突警告（iCAR03，2026-11-17）——热点与 Wi-Fi Direct 抢射频，开着必连不上。 -->
+    <color name="da_warn">#D92D20</color>
     <string name="da_brand">MiAuto</string>
     <string name="da_tagline">MIAUTOCAR · HEAD UNIT</string>
     <string name="da_headline">Your phone, on your car screen.</string>
@@ -37,6 +39,18 @@
     <string name="da_connect">Start pairing</string>
     <string name="da_open">Open projection</string>
     <string name="da_ready">Waiting for your phone</string>
+    <!-- 热点提示（iCAR03，2026-11-17）：热点与 Wi-Fi Direct 抢射频，开着必连不上。 -->
+    <string name="hotspot_off_notice">Before connecting wirelessly, turn the car\'s hotspot OFF — it shares the radio with Wi-Fi Direct and blocks the link.</string>
+    <string name="hotspot_on_warning">⚠ The car hotspot is ON — wireless projection cannot connect. Turn it off in system settings, or switch to the USB cable tab.</string>
+    <!-- 投屏分辨率档（iCAR03，2026-11-17）：主页直接选，2K 档把协商画布等比放大到长边 2560（默认）。 -->
+    <string name="cast_res_2k">2K</string>
+    <string name="cast_res_1080">1080p</string>
+    <string name="cast_res_changed">Resolution changed — reconnect to apply.</string>
+    <!-- 热点关闭工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
+    <string name="hotspot_tool_install">Install hotspot-off tool</string>
+    <string name="hotspot_tool_open">Open hotspot-off tool</string>
+    <string name="hotspot_tool_installed">Hotspot-off tool installed</string>
+    <string name="hotspot_tool_failed">Hotspot tool not available — try again</string>
     <string name="da_connecting">Connecting to your phone…</string>
     <string name="da_connected">Phone connected</string>
     <string name="da_pin">Pairing code: %1$s</string>

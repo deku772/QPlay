@@ -324,6 +324,20 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     }
 
     /**
+     * 通道切换（iCAR03，2026-11-17「严格互斥」决策）：无线 ⇄ USB 有线，切 Tab 即生效。
+     *
+     * <p>调用侧是主页的无线/有线 Tab。语义见 [IccoaManager.switchLinkChannel]：
+     * 当前会话立即结束，然后只保留目标通道——无线=恢复广播+关 USB 检测；有线=开 USB 检测+停广播。
+     */
+    fun switchLinkChannel(wantUsb: Boolean) {
+        AppLog.i("ICCOA: switchLinkChannel(wantUsb=$wantUsb)")
+        manager.switchLinkChannel(wantUsb)
+        // 通道切换改变了「链路在不在」的事实：清 phase 回待机态，由后续广播/USB 回调重新驱动
+        // （无线侧 reAdvertise 后界面会重新出现 Advertising/PIN；有线侧插线即连）。
+        _state.update { it.copy(phase = Phase.Idle, pinCode = null) }
+    }
+
+    /**
      * 屏幕方向变更后重建协商画布（会话级生效）。
      *
      * UCarConfig 的 screen/video 尺寸只在 SDK init 时灌入、运行期改不了，而 start() 在
@@ -335,6 +349,21 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         AppLog.i("ICCOA: reinitForOrientation — tearing down for a fresh canvas")
         _state.update { it.copy(phase = Phase.Idle, pinCode = null) }
         manager.reinitForOrientation()
+    }
+
+    /**
+     * 投屏分辨率档变更后重建协商画布（会话级生效）。
+     *
+     * 与 [reinitForOrientation] 同理：UCarConfig 的 screen/video 尺寸只在 SDK init 时灌入，
+     * 且 2K 档会把画布持久抬成放大值 —— 改档必须拆掉当前会话并 deInit，同时从真实屏幕
+     * 重新量过（Manager 侧 remeasureScreenSize(true)，否则切回 1080p 时旧档的放大值回不去）。
+     * 下一次 start() 会带新档画布完整重 init。
+     */
+    fun reinitForResolution() {
+        started = false
+        AppLog.i("ICCOA: reinitForResolution — tearing down for a fresh canvas")
+        _state.update { it.copy(phase = Phase.Idle, pinCode = null) }
+        manager.reinitForResolution()
     }
 
     /** 用户在投屏中改方向但选择保持当前连接：下次断开时补拆 SDK（见 IccoaManager.markReinitPending）。 */

@@ -7,6 +7,17 @@
     <string name="da_connect">開始配對</string>
     <string name="da_open">開啟投屏</string>
     <string name="da_ready">等待手機連線</string>
+    <string name="hotspot_off_notice">使用本應用請先關閉車機熱點：熱點與 Wi-Fi Direct 共用射頻，開著會導致無線投屏連不上。</string>
+    <string name="hotspot_on_warning">⚠ 車機熱點目前開啟中——無線投屏無法連線。請到系統設定關閉熱點，或切到「USB 有線」再連。</string>
+    <!-- 投屏解析度檔（iCAR03，2026-11-17）：主頁直接選，2K 檔把協商畫布等比放大到長邊 2560（預設）。 -->
+    <string name="cast_res_2k">2K</string>
+    <string name="cast_res_1080">1080p</string>
+    <string name="cast_res_changed">解析度已切換，重新連線後生效</string>
+    <!-- 熱點關閉工具分發（iCAR03，2026-11-17）：APK 內建 assets，點擊即裝/拉起。 -->
+    <string name="hotspot_tool_install">安裝熱點關閉工具</string>
+    <string name="hotspot_tool_open">開啟熱點關閉工具</string>
+    <string name="hotspot_tool_installed">熱點關閉工具已安裝</string>
+    <string name="hotspot_tool_failed">熱點工具不可用，請重試</string>
     <string name="da_connecting">正在連線手機…</string>
     <string name="da_connected">手機已連線</string>
     <string name="da_pin">配對碼：%1$s</string>

@@ -103,3 +103,7 @@ secrets.properties
 # iCAR03 fork: CI 签名材料有意入库（配合根 .gitignore 的同款例外）
 !key.properties
 !headunit-release-key.jks
+
+# iCAR03 fork: 内置分发的「关闭车机热点」工具 APK 必须入库（主页点击即装，约 41KB；
+# assets 是运行时从包内复制安装的唯一来源，被 *.apk 挡住 = 分发断供）
+!app/src/main/assets/hotspot/*.apk

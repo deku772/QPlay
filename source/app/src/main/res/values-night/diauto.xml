@@ -18,4 +18,6 @@
     <color name="da_text">#F1F5FC</color>
     <color name="da_muted">#9FAEC4</color>
     <color name="da_ok">#4ADE80</color>
+    <!-- 热点冲突警告（与 values/diauto.xml 的 da_warn 成对，iCAR03 2026-11-17）。 -->
+    <color name="da_warn">#FF6A5E</color>
 </resources>

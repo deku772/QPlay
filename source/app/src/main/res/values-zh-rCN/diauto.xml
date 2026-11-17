@@ -7,6 +7,18 @@
     <string name="da_connect">开始配对</string>
     <string name="da_open">打开投屏</string>
     <string name="da_ready">等待手机连接</string>
+    <!-- 热点提示（iCAR03，2026-11-17）：热点与 Wi-Fi Direct 抢射频，开着必连不上。 -->
+    <string name="hotspot_off_notice">使用本应用请先关闭车机热点：热点与 Wi-Fi Direct 共用射频，开着会导致无线投屏连不上。</string>
+    <string name="hotspot_on_warning">⚠ 车机热点当前处于开启状态——无线投屏无法连接。请到系统设置关闭热点，或切到「USB 有线」再连。</string>
+    <!-- 投屏分辨率档（iCAR03，2026-11-17）：主页直接选，2K 档把协商画布等比放大到长边 2560（默认）。 -->
+    <string name="cast_res_2k">2K</string>
+    <string name="cast_res_1080">1080p</string>
+    <string name="cast_res_changed">分辨率已切换，重新连接后生效</string>
+    <!-- 热点关闭工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
+    <string name="hotspot_tool_install">安装热点关闭工具</string>
+    <string name="hotspot_tool_open">打开热点关闭工具</string>
+    <string name="hotspot_tool_installed">热点关闭工具已安装</string>
+    <string name="hotspot_tool_failed">热点工具不可用，请重试</string>
     <string name="da_connecting">正在连接手机…</string>
     <string name="da_connected">手机已连接</string>
     <string name="da_pin">配对码：%1$s</string>
