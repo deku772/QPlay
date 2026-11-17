@@ -2994,7 +2994,7 @@ public class IccoaManager {
     }
 
     /**
-     * 投屏分辨率档的目标长边（iCAR03，2026-11-17 主页「2K / 1080p」切换，默认 2K）。
+     * 投屏分辨率档的目标长边（iCAR03，2026-11-20 主页「2K / 1080p」切换，默认 1080p）。
      *
      * <p>档位语义是<b>等比缩放协商画布</b>：2K 档把面板 1920x1080 抬到 2560x1440（16:9
      * 不变），手机端按更高分辨率编码、车机解码后缩放显示（超采样，文字更锐）；1080p 档
@@ -3006,13 +3006,13 @@ public class IccoaManager {
      * 与 castFps 同家，SDK init 时由 {@link #applyResolutionCap} 应用到画布。
      */
     private int castResolutionCap() {
-        int mode = 0;
+        int mode = 1;
         try {
-            mode = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_RESOLUTION, 0);
+            mode = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_RESOLUTION, 1);
         } catch (Throwable t) {
-            log("! 读 cast_resolution2 失败，按 2K 档处理: " + t);
+            log("! 读 cast_resolution2 失败，按 1080p 档处理: " + t);
         }
-        return mode == 1 ? 1920 : 2560;   // 1 = 1080p；0 = 2K（默认）
+        return mode == 1 ? 1920 : 2560;   // 1 = 1080p（默认）；0 = 2K
     }
 
     /**

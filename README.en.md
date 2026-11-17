@@ -9,15 +9,16 @@ This project is a reverse engineering research project of an Android vehicle con
 - **EasyLog Logging Framework**: Lightweight Android logging tool supporting multiple log levels and lazy-loaded printing
 - **Guava Library**: Google Core Libraries for Java, containing common utility classes
 - **Cold Start Performance Test Data**: results of the 0.1.4–0.1.7 cold start and build measurements (summarised under "Performance Test Data"); the raw logcats, build logs and screenshots were removed from the repository in 0.1.10.1 and can be recovered from commit `83fbb79`
-- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the latest **published** APK is a Gitee Release attachment (`MiAuto-0.1.11.1.apk`; binaries are no longer stored in the repository), its checksum is in `releases/MiAuto-0.1.11.1.apk.sha256` and the release notes in `docs/releases/v0.1.11.1.md`; the source is at `0.1.11.1` / `versionCode 23`, matching this release
+- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the latest **published** APK is a Gitee Release attachment (`MiAuto-0.2.8.apk`, with full-screen / floating variants; binaries are no longer stored in the repository), checksums in `releases/MiAuto-0.2.8*.sha256` and release notes in `docs/releases/v0.2.8.md`; the source is at `0.2.8` / `versionCode 44`, matching this release
+- **Known issue**: ICCOA **wireless** projection has interaction latency when scrolling lists or maps — see "Known issue: wireless projection latency" below. USB wired projection is smooth.
 
 ## Repository Layout
 
 | Path | Contents |
 |------|----------|
-| `source/` | Head-unit Android project (Gradle, multiple flavors; currently `versionName 0.1.11.1`) |
+| `source/` | Head-unit Android project (Gradle, multiple flavors; currently `versionName 0.2.8`) |
 | `decompiled-sdk/` | SDK sources decompiled from `icar-sdk.dex`; the reference whenever SDK behaviour is in question |
-| `docs/` | Adaptation notes, the keyframe-cache evaluation, the Bluetooth discovery comparison, and per-version release notes (`docs/releases/`, up to v0.1.11.1) |
+| `docs/` | Adaptation notes, the keyframe-cache evaluation, the Bluetooth discovery comparison, and per-version release notes (`docs/releases/`, up to v0.2.8) |
 | `marketing/` | Post copy and artwork for WeChat, Xiaohongshu and Douyin (`marketing/images/`) |
 | `releases/` | Only the `.sha256` of each APK; the binaries themselves are Gitee Release attachments |
 | `references/` | `.sha256` provenance record of the upstream v0.1.1 baseline (the APK itself has been removed) |
@@ -94,6 +95,32 @@ screen and coming back:
   `Display#getRealMetrics`). When the values cannot be read it reports "not ready" and the caller
   retries; nothing falls back to a hardcoded width, height or DPI, and nothing is cached
 
+## Known issue: wireless projection latency
+
+**Symptom**: over an ICCOA **wireless** connection, scrolling an app list or map feels laggy and unresponsive, and opening an app hesitates for a moment first; on the **same** head unit and the **same** app, USB wired projection is smooth.
+
+**Finding (measured 2026-11-17)**: this is latency inherent to the protocol-stack choice, not a problem of bit rate, frame rate, resolution, radio band or CPU — and it cannot be fixed from the head-unit side (this project).
+
+Directions verified to make **no difference** and therefore ruled out:
+
+- frame rate 60 → 30: no change
+- switching 2.4 GHz / 5 GHz channel: no change
+- projection resolution 720p / 1080p / 2K: no change
+- flashing the stock ICCOA CarLink (not this modified build): same lag
+- asynchronous UIBC touch relay (MOVE throttling + background thread): no change
+- video decode-queue backlog: dex instrumentation measured a queue-depth peak of just 19 (capacity 512, 3.7% used), dropping to zero at rest — the queue is healthy, ruled out
+
+**Root cause**: ICCOA wireless projection uses the WFD / Miracast stack (RTSP + RTP); the head-unit closed library `libovmsink.so` and the phone-side OPPO Car+ `libheycastcore.so` contain symbols such as `WfdSource`, `RTPSender` and `wfd_video_latency`. RTP must accumulate frames in a jitter buffer to absorb network jitter, introducing ~100–300 ms of inherent interaction latency. USB (AOA) bypasses this stack and decodes on arrival, hence the smoothness. The only related SDK Java-level switch, `setSupportLowLatencyDecodingMode(true)`, is already enabled by this project; jitter-buffer depth, RTP buffering and retransmission policy all live inside the closed-source `.so` and are unreachable from Java / dex.
+
+**Why no other approach applies**:
+
+- Low-latency schemes such as UltraCast / scrcpy (UDP + FEC + decode-on-arrival) do reduce latency, but require **both** ends to switch protocols. The phone-side OPPO Car+ / CarWith is a system app that only speaks ICCOA, so switching strands the connection — a genuine catch-22.
+- Switching codecs (AV1 / VP9) is not viable either: the head unit's MediaCodec has no hardware support, the ICCOA / WFD stack does not negotiate them, and software encode/decode adds more latency. Only H.264 / H.265 are usable in practice (HEVC is H.265).
+
+**This build's mitigation**: the projection resolution default changed from 2K to **1080p** (native panel resolution; the 2K option is kept) — over wireless the 2K canvas is only a negotiation ceiling, the phone still downscales adaptively, adding an extra encode + scale pass for no benefit. For full-frame smoothness use the **USB wired** channel.
+
+Related forensics and diagnostic script: `tools/car_log_capture.sh`, `docs/`.
+
 ## Performance Test Data
 
 The cold start and build measurements from 0.1.4 through 0.1.7 are summarised below. The raw logcats, build logs
@@ -160,7 +187,15 @@ All runs were taken on the same head unit, HUAWEI ABR-AL60 (Android 12 / API 31,
 | 0.1.10 | The three day/night decision chains are now one pure policy, fixing "sunrise/sunset selected but never switches"; the head unit reports its day/night state to the phone; added a light skin (`da_*` theme tokens now come in pairs) |
 | 0.1.10.1 | BYD channel diagnostics: the fork's package name added to the HUD allow-list, B/C gates no longer misfire (`versionCode 20`) |
 | 0.1.11 | In-app online update: a "Check for updates" entry in Settings that reads the Gitee releases page, verifies the download and installs it, with a three-level silent-install fallback (root / Shizuku / system installer) (`versionCode 22`) |
-| 0.1.11.1 | CarWith projection "5 GHz only" switch: requests a 5 GHz operating channel before the group forms and checks the `p2p0` frequency afterwards, stopping with a hint when it lands on 2.4 GHz (`versionCode 23`, current version) |
+| 0.1.11.1 | CarWith projection "5 GHz only" switch: requests a 5 GHz operating channel before the group forms and checks the `p2p0` frequency afterwards, stopping with a hint when it lands on 2.4 GHz (`versionCode 23`) |
+| 0.1.13 | Follow-up stability and compatibility maintenance |
+| 0.1.14 | Follow-up stability and compatibility maintenance |
+| 0.1.15 | Hotspot-gate and link-establishment robustness fixes (versionCode up to 35) |
+| 0.2.0 | Fixed the "open app before hotspot → never connects" self-lock; added a 5-second fallback-rescue policy (`FallbackRescuePolicy`), no more invalid gate-blocked fallback broadcasts (`versionCode 36`) |
+| 0.2.1 | Repository migrated to the `deku772` base; update-check assertions aligned |
+| 0.2.2 | Dual-APK release pipeline completed |
+| 0.2.7 | Added USB wired projection fallback (plug to connect, unplug to standby); fixed the post-unplug projection-screen deadlock and the disappearing status bar during projection; one-tap hotspot SSID / password read; full-screen / floating dual APKs (`versionCode 43`) |
+| 0.2.8 | Resolution tiers 2K / 1080p (**default changed to 1080p**, native panel reporting); wireless / USB channels strictly exclusive (tab switch disconnects and reconnects); bundled "disable head-unit hotspot" tool APK; silent-period audio-focus guard; large home / settings buttons and hot-spot warning on the splash screen; CAN sniffing registry and full transaction-code logging (`versionCode 44`, current version) |
 
 ## Usage Instructions
 

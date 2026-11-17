@@ -812,8 +812,10 @@ class Settings(private val context: Context) {
         set(value) { lowendPrefs.edit().putBoolean("cast_hevc", value).apply() }
 
     /**
-     * 投屏分辨率档（iCAR03，2026-11-17）：0 = 2K（默认，协商画布等比放大到长边 2560，
-     * 手机端按更高分辨率编码、车机缩放显示）；1 = 1080p（长边 1920，面板原生直报）。
+     * 投屏分辨率档（iCAR03，2026-11-20）：1 = 1080p（默认，长边 1920，面板原生直报）；
+     * 0 = 2K（协商画布等比放大到长边 2560，手机端按更高分辨率编码、车机缩放显示）。
+     * 默认从 2K 改为 1080p：无线下 2K 画布只是上限基准，手机端仍会自适应降档，
+     * 白白多一层编码 + 缩放；1080p 是面板原生分辨率，负载与观感都更稳。2K 选项保留。
      * 改档重连生效（会话内切换 = 断开当前会话）。与 castFps 同家（SDK init 时经
      * buildConfig 读取）。
      *
@@ -821,7 +823,7 @@ class Settings(private val context: Context) {
      * 存的 1（=720p）被新语义误读成 1080p。与 IccoaManager.PREF_CAST_RESOLUTION 同字面量。
      */
     var castResolution: Int
-        get() = lowendPrefs.getInt("cast_resolution2", 0)
+        get() = lowendPrefs.getInt("cast_resolution2", 1)
         set(value) { lowendPrefs.edit().putInt("cast_resolution2", if (value == 1) 1 else 0).apply() }
 
     var separateAudioStreams: Boolean
