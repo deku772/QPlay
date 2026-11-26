@@ -181,6 +181,46 @@
                             android:textSize="15sp" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
+                    <!-- 投屏帧率快捷档（移植自 ICCOA demo 的配置驱动理念）：30/60 直接切，
+                         与设置页 castFps 同源（mi_auto_lowend）。降 30 换音频/带宽余量。 -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/cast_fps_quick"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/cast_fps_tabs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        app:checkedButton="@id/cast_fps_60"
+                        app:cornerRadius="16dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/cast_fps_30"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:text="@string/cast_fps_30"
+                            android:textAllCaps="false"
+                            android:textSize="14sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/cast_fps_60"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
+                            android:text="@string/cast_fps_60"
+                            android:textAllCaps="false"
+                            android:textSize="14sp" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
                     <!-- 车机热点与 Wi-Fi Direct 抢射频：开着热点无线必连不上（iCAR03 实测）。
                          常驻一行醒目提示；探测到热点开着时升级成红色警告（HomeFragment.render）。 -->
                     <TextView

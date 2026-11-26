@@ -1,3 +1,17 @@
+# MiAuto 0.2.9 (iCAR03 fork) — 2026-11-26
+
+- **Fix: the wired tab silently fell back to wireless advertising after a restart.**
+  0.2.8's strict channel mutex only held for the moment the tab was tapped: after an
+  app/car restart the SDK init path advertised unconditionally again, so Xiaomi CarWith
+  (which prefers an existing wireless session) kept using wireless even with the cable
+  plugged in. Every advertising exit now shares one `usbLinkPreferred` gate — first
+  advertise after init, `reAdvertise()`, the 30 s pairing watchdog, the 5 s fallback
+  broadcast/rescue and delayed re-advertises. In wired mode `enableUsbDeviceDetection(true)`
+  stays on, so the cable is the only way in; unplugging stops the session.
+- **New "Waiting for USB cable" state** for the wired tab (start, channel switch and after
+  unplug), replacing the misleading "waiting for your phone" / "disconnected + Connect".
+- **Default cast resolution is back to 2K** (1080p still selectable; change needs a
+  reconnect) and the home card gains a **30/60 fps** cast shortcut.
 # MiAuto 0.2.7 (iCAR03 fork) — 2026-11-17
 
 - **New: USB wired projection (fallback channel, plug & play).** Enables the ICCOA

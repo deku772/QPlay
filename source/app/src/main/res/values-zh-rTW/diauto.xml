@@ -24,9 +24,10 @@
     <string name="da_pin_label">配對碼</string>
     <string name="da_refresh_pin">重新產生配對碼</string>
     <string name="da_hint">請保持藍牙與 Wi-Fi 開啟。在手機上開啟小米 CarWith、OPPO Car+ 車聯或 vivo Jovi InCar，選擇本車機後核對此處顯示的配對碼。</string>
+    <!-- 無線/有線 Tab（iCAR03，2026-11-17 嚴格互斥；2026-11-26 有線檔全程靜默）。 -->
     <string name="link_mode_wireless">無線</string>
     <string name="link_mode_usb">USB 有線</string>
-    <string name="link_mode_usb_hint">USB 備用通道已開啟：用傳輸線連接手機與車機資料埠，有線鏈路自動建立，無需配對碼。無線廣播仍在並行運行。</string>
+    <string name="link_mode_usb_hint">USB 有線模式：車機已停止無線廣播，用傳輸線連接手機與車機資料埠，插線即連、拔線即停。</string>
     <string name="da_wireless">MIAUTO CARLINK · CARWITH / CAR+ / JOVI</string>
     <string name="da_usb">透過藍牙配對</string>
     <string name="da_usb_hint">請先在手機的藍牙設定中與本車機配對。</string>
@@ -38,6 +39,8 @@
     <string name="da_connect_failed">車機連線服務尚未就緒，請稍後再試。</string>
     <string name="da_stopped">已中斷</string>
     <string name="da_stopped_hint">你已主動中斷。需要時點上方「連接」重新配對手機。</string>
+    <string name="da_waiting_usb">等待插入傳輸線</string>
+    <string name="da_waiting_usb_hint">目前為「USB 有線」模式：車機已停止無線廣播，插上傳輸線即連，拔線即停。</string>
     <string name="da_waiting_hotspot">等待開啟車機熱點</string>
     <string name="da_waiting_hotspot_hint">車機尚未開始廣播：目前連線方式為「車機熱點」，但熱點尚未開啟。請到系統設定開啟熱點，返回後點「連接」繼續。</string>
     <string name="da_hotspot_ready">車機熱點已就緒</string>
@@ -61,5 +64,8 @@
     <string name="da_settings_subtitle">調整顯示、聲音與連線。</string>
     <string name="da_bluetooth_music">透過車輛藍牙播放音樂</string>
     <string name="da_bluetooth_music_hint">讓音樂透過車輛藍牙播放器播放。MiAuto 不改變其音訊焦點；導航與助理音訊仍可使用。變更後請重新連線。</string>
+    <string name="cast_fps_quick">投訊幀率</string>
+    <string name="cast_fps_30">30 幀</string>
+    <string name="cast_fps_60">60 幀</string>
     <string name="da_legal">MiAuto 是獨立的第三方開源專案，以 DiAuto Pro 與 Open Headunit 為基座，與比亞迪（BYD）、ICCOA、Google、小米、OPPO、vivo 及其商標持有者均無任何隸屬、授權或合作關係。ICCOA CarLink 是由小米、OPPO、vivo 聯合發起的車內互聯標準；小米 CarWith、OPPO Car+ 車聯與 vivo Jovi InCar 是它在手機側的三個前端，MiAuto 則是它在車機側的獨立接收端。文中提及的名稱與商標歸各自所有者所有。本專案僅供學習與技術交流使用，請勿用於商業用途；使用所產生的一切後果由使用者自行承擔。</string>
 </resources>

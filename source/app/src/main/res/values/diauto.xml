@@ -72,6 +72,8 @@
     <string name="da_connect_failed">The link service is not ready yet — try again in a moment.</string>
     <string name="da_stopped">Disconnected</string>
     <string name="da_stopped_hint">You ended the session. Tap Connect when you want to pair again.</string>
+    <string name="da_waiting_usb">Waiting for USB cable</string>
+    <string name="da_waiting_usb_hint">USB wired mode: the car has stopped wireless advertising. Plug in the data cable to connect — unplug to stop.</string>
     <string name="da_waiting_hotspot">Waiting for the car hotspot</string>
     <string name="da_waiting_hotspot_hint">The car is not advertising yet: this car uses the Car hotspot connection mode, and its hotspot is off. Turn the hotspot on in system settings, come back and tap Connect.</string>
     <string name="da_hotspot_ready">Car hotspot ready</string>
@@ -95,5 +97,8 @@
     <string name="da_settings_subtitle">Tune your display, sound and connection.</string>
     <string name="da_bluetooth_music">Music through car Bluetooth</string>
     <string name="da_bluetooth_music_hint">Keep music with the car’s Bluetooth player. MiAuto leaves its audio focus alone; navigation and assistant audio remain available. Reconnect after changing this.</string>
+    <string name="cast_fps_quick">Cast FPS</string>
+    <string name="cast_fps_30">30 fps</string>
+    <string name="cast_fps_60">60 fps</string>
     <string name="da_legal">MiAuto is an independent third-party open-source project, built on DiAuto Pro and Open Headunit. It is not affiliated with, authorized by or endorsed by BYD, ICCOA, Google, Xiaomi, OPPO, vivo or their trademark owners. ICCOA CarLink is an in-car connectivity standard jointly initiated by Xiaomi, OPPO and vivo; Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar are its three phone-side front ends, and MiAuto is an independent receiver for it on the car side. All names and trademarks belong to their respective owners. This project is provided for learning and technical exchange only. Do not use it commercially. You are responsible for any consequences of its use.</string>
 </resources>

@@ -78,6 +78,20 @@ class HomeFragment : Fragment() {
                 render(app.icocaBridge.state.value)
             }
         }
+        // 投屏帧率快捷档（移植自 ICCOA demo 的配置驱动理念）：30/60 直接切，与设置页 castFps 同源。
+        // 只写偏好即可 —— buildConfig 在下次 SDK init/重连时读取；会话中不打断当前连接。
+        view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_fps_tabs)?.let { tabs ->
+            tabs.check(if (app.settings.castFps == 60) R.id.cast_fps_60 else R.id.cast_fps_30)
+            tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val want60 = checkedId == R.id.cast_fps_60
+                val fps = if (want60) 60 else 30
+                if (app.settings.castFps == fps) return@addOnButtonCheckedListener
+                app.settings.castFps = fps
+                AppLog.i("Home: 投屏帧率 → ${fps}fps（下次连接生效）")
+                render(app.icocaBridge.state.value)
+            }
+        }
         // 热点关闭工具（iCAR03，2026-11-17）：「关闭车机热点」App（com.icar03.hotspot）内置分发。
         // 已装 → 直接拉起；未装 → assets 复制 APK 后走 InstallDispatcher（root/Shizuku 静默装，
         // 否则系统安装界面 —— 与应用内 OTA 同一条通道，首次需一次性「允许安装未知应用」授权）。
@@ -164,6 +178,9 @@ class HomeFragment : Fragment() {
             IcocaBridge.Phase.Idle,
             IcocaBridge.Phase.Advertising -> getString(R.string.da_ready)
 
+            // 有线档：车机不广播、只等数据线 —— 说「等待手机连接」会让司机去手机上找这台车。
+            IcocaBridge.Phase.AwaitingUsb -> getString(R.string.da_waiting_usb)
+
             // 车载热点模式但热点没开：车机**没有**在广播，说「就绪」会让司机拿着手机白等。
             IcocaBridge.Phase.WaitingForHotspot -> getString(R.string.da_waiting_hotspot)
             // 热点已开但还没起链（等用户点连接）—— 同样不是在广播，不能显示「等待手机连接」。
@@ -234,9 +251,12 @@ class HomeFragment : Fragment() {
 
         // Refresh is pointless once a session is up, so it is the mirror image of "Open projection".
         // While stopped, waiting for the hotspot or holding a ready one, there is nothing to
-        // refresh either — advertising is off entirely.
+        // refresh either — advertising is off entirely. Same for the wired tab: no broadcast to
+        // refresh, so the button would only ever report a failure.
         view.findViewById<View>(R.id.refresh_pin_button)?.visibility =
-            if (connected || stopped || waitingHotspot || hotspotReady) View.GONE else View.VISIBLE
+            if (connected || stopped || waitingHotspot || hotspotReady ||
+                state.phase == IcocaBridge.Phase.AwaitingUsb
+            ) View.GONE else View.VISIBLE
 
         // The instructions under the card change with the state: while stopped, telling the driver
         // to "open CarWith and tap this car" would be actively wrong — the car is not advertising.
@@ -245,7 +265,8 @@ class HomeFragment : Fragment() {
                 stopped -> R.string.da_stopped_hint
                 waitingHotspot -> R.string.da_waiting_hotspot_hint
                 hotspotReady -> R.string.da_hotspot_ready_hint
-                // USB 偏好时给插线指引（链路其实还在并行跑无线，这里是给司机的主指引）。
+                state.phase == IcocaBridge.Phase.AwaitingUsb -> R.string.da_waiting_usb_hint
+                // 有线档：车机已完全静默，插线是唯一入口 —— 给司机的主指引就是插线。
                 app.settings.usbLinkPreferred -> R.string.link_mode_usb_hint
                 else -> R.string.da_hint
             }

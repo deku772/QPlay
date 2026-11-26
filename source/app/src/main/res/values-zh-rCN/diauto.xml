@@ -25,10 +25,10 @@
     <string name="da_pin_label">配对码</string>
     <string name="da_refresh_pin">刷新配对码</string>
     <string name="da_hint">请保持蓝牙与 Wi-Fi 开启。在手机上打开小米 CarWith、OPPO Car+ 车联或 vivo Jovi InCar，选择本车机后核对此处显示的配对码。</string>
-    <!-- 无线/有线 Tab（iCAR03，2026-11-17）：无线为主，USB 为备用通道。 -->
+    <!-- 无线/有线 Tab（iCAR03，2026-11-17 严格互斥；2026-11-26 有线档全程静默）。 -->
     <string name="link_mode_wireless">无线</string>
     <string name="link_mode_usb">USB 有线</string>
-    <string name="link_mode_usb_hint">USB 备用通道已开启：用数据线连接手机与车机数据口，有线链路自动建立，无需配对码。无线广播仍在并行运行。</string>
+    <string name="link_mode_usb_hint">USB 有线模式：车机已停止无线广播，用数据线连接手机与车机数据口，插线即连、拔线即停。</string>
     <string name="da_wireless">MIAUTO CARLINK · CARWITH / CAR+ / JOVI</string>
     <string name="da_usb">通过蓝牙配对</string>
     <string name="da_usb_hint">请先在手机的蓝牙设置中与本车机配对。</string>
@@ -40,6 +40,8 @@
     <string name="da_connect_failed">车机连接服务尚未就绪，请稍后重试。</string>
     <string name="da_stopped">已断开</string>
     <string name="da_stopped_hint">你已主动断开。需要时点上方「连接」重新配对手机。</string>
+    <string name="da_waiting_usb">等待插入数据线</string>
+    <string name="da_waiting_usb_hint">当前为「USB 有线」模式：车机已停止无线广播，插上数据线即连，拔线即停。</string>
     <string name="da_waiting_hotspot">等待开启车载热点</string>
     <string name="da_waiting_hotspot_hint">车机还没有开始广播：当前连接方式为「车载热点」，但热点尚未开启。请到系统设置里打开热点，返回后点「连接」继续。</string>
     <string name="da_hotspot_ready">车载热点已就绪</string>
@@ -63,5 +65,8 @@
     <string name="da_settings_subtitle">调整显示、声音和连接。</string>
     <string name="da_bluetooth_music">通过车辆蓝牙播放音乐</string>
     <string name="da_bluetooth_music_hint">让音乐通过车辆蓝牙播放器播放。MiAuto 不改变其音频焦点；导航和助手音频仍可使用。更改后请重新连接。</string>
+    <string name="cast_fps_quick">投屏帧率</string>
+    <string name="cast_fps_30">30 帧</string>
+    <string name="cast_fps_60">60 帧</string>
     <string name="da_legal">MiAuto 是独立的第三方开源项目，以 DiAuto Pro 与 Open Headunit 为基座，与比亚迪（BYD）、ICCOA、Google、小米、OPPO、vivo 及其商标持有者均无任何隶属、授权或合作关系。ICCOA CarLink 是由小米、OPPO、vivo 联合发起的车内互联标准；小米 CarWith、OPPO Car+ 车联与 vivo Jovi InCar 是它在手机侧的三个前端，MiAuto 则是它在车机侧的独立接收端。文中提及的名称与商标归各自所有者所有。本项目仅供学习与技术交流使用，请勿用于商业用途；使用所产生的一切后果由使用者自行承担。</string>
 </resources>

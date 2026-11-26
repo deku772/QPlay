@@ -51,6 +51,14 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         Advertising,
 
         /**
+         * 有线档：车机不广播、USB 检测已开，等插入数据线（2026-11-26）。
+         *
+         * 与 [Idle] 的区别：Idle 是「还没开始」，这里是「有线档已启动完成，就等线」；
+         * 主屏据此显示「等待插入数据线」，不再把「正在广播」写在脸上。
+         */
+        AwaitingUsb,
+
+        /**
          * 车载热点模式下热点未开启 —— 启动门禁把广播**停在原地**，等用户去系统设置打开热点。
          *
          * 与 [Idle] 的区别在语义：Idle 是「还没开始」，这里是「本该开始但被前置条件挡住」。
@@ -180,8 +188,9 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
             return
         }
         started = true
-        AppLog.i("ICCOA: start()")
-        updatePhase(Phase.Advertising)
+        AppLog.i("ICCOA: start()${if (manager.isUsbLinkPreferred()) "（有线档：不广播）" else ""}")
+        // 有线档启动即静默：manager.start() 会走完 SDK init + USB 检测，但不会广播。
+        updatePhase(if (manager.isUsbLinkPreferred()) Phase.AwaitingUsb else Phase.Advertising)
         manager.start()
     }
 
@@ -220,7 +229,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         val phase = _state.value.phase
         // 会话中 / 配对中 / 用户主动停机：界面阶段由各自的生命周期负责，这里不抢。
         val awaitingUser = !manager.isAdvertisingArmed && !manager.isPaused &&
-            phase != Phase.Connected && phase != Phase.Pairing
+            phase != Phase.Connected && phase != Phase.Pairing && phase != Phase.AwaitingUsb
         if (blocked == null) {
             if (awaitingUser && phase != Phase.HotspotReady) {
                 AppLog.i("ICCOA: 热点已开启 —— SDK 尚未广播，等用户点「连接」（不自动起链）")
@@ -247,6 +256,8 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      */
     private fun handleHotspotLost() {
         if (!started) return
+        // 有线档不依赖热点（也不广播），热点关了不该把界面改写成「等待开启车载热点」。
+        if (manager.isUsbLinkPreferred()) return
         if (manager.isPaused || isSessionConnected) return
         AppLog.w("ICCOA: 检测到车载热点被关闭 → 暂停广播，等待重新开启")
         markWaitingForHotspot()
@@ -332,9 +343,11 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     fun switchLinkChannel(wantUsb: Boolean) {
         AppLog.i("ICCOA: switchLinkChannel(wantUsb=$wantUsb)")
         manager.switchLinkChannel(wantUsb)
-        // 通道切换改变了「链路在不在」的事实：清 phase 回待机态，由后续广播/USB 回调重新驱动
-        // （无线侧 reAdvertise 后界面会重新出现 Advertising/PIN；有线侧插线即连）。
-        _state.update { it.copy(phase = Phase.Idle, pinCode = null) }
+        // 通道切换改变了「链路在不在」的事实：清 phase 回目标通道的待机态，由后续广播/USB 回调
+        // 重新驱动（无线侧 reAdvertise 后界面会重新出现 Advertising/PIN；有线侧插线即连）。
+        _state.update {
+            it.copy(phase = if (wantUsb) Phase.AwaitingUsb else Phase.Idle, pinCode = null)
+        }
     }
 
     /**
@@ -419,7 +432,12 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         // WaitingForHotspot，最终值才是真相。反过来（先 resumeLink 再写 Advertising）会把闸刚
         // 写好的等待态盖掉：主屏显示「等待手机连接」而实际一条广播都没发，弹窗还会被这次假的
         // `Waiting → Advertising` 迁移当成「闸放行」收掉，用户要等 30 秒看门狗重播才看到提示。
-        _state.update { it.copy(phase = Phase.Advertising, pinCode = null) }
+        _state.update {
+            it.copy(
+                phase = if (manager.isUsbLinkPreferred()) Phase.AwaitingUsb else Phase.Advertising,
+                pinCode = null,
+            )
+        }
         if (!manager.resumeLink()) {
             AppLog.w("ICCOA: connect() refused — SDK not ready")
             // 没恢复成：回到「已断开」，让主屏继续给「连接」按钮，别停在假的「广播中」。
@@ -634,7 +652,11 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
             // 用户手动断开 / 手机端主动断开 → Disconnected（等用户点「连接」）；
             // 异常断连 → Advertising（IccoaManager 已经开始重播，手机马上能连回来）。
             1, 3, 5 -> when {
+                // 有线档拔线后：车机已重开 USB 检测并保持静默 —— 事实是「等插回」，不是用户主动停机。
+                manager.isUsbAwaitingPlug() -> Phase.AwaitingUsb
                 manager.isPaused -> Phase.Disconnected
+                // 有线档没有热点前置条件：不能因为热点开着就把界面写成「等待开启车载热点」。
+                manager.isUsbLinkPreferred() -> Phase.AwaitingUsb
                 // 断连后要重播，但热点闸正拦着：界面必须继续是「等待开启车载热点」，
                 // 否则会显示「等待手机连接」而实际上一条广播都没发出去。
                 hotspotGate.blockedReason() != null -> Phase.WaitingForHotspot

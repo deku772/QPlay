@@ -324,6 +324,15 @@ public class IccoaManager {
     private volatile boolean paused = false;
 
     /**
+     * 有线档拔线后的「等插回」状态（2026-11-26）。
+     *
+     * <p>USB 会话因数据线拔出而结束时，车机会立刻重开 USB 检测并保持静默 —— 事实是「等插回」，
+     * 不是用户主动停机。界面据此显示「等待插入数据线」而不是「已断开 + 连接按钮」；任何用户
+     * 主动动作（断开 / 切通道）都会经 {@link #pauseLink} 清掉它。
+     */
+    private volatile boolean usbSuspendAwaitingReplug = false;
+
+    /**
      * 本会话内<b>连续</b>「无线建链类失败」（10003/10006/10008）的次数，用于 {@link ReconnectBackoff}
      * 的指数退避档位。连接成功、或走通一次重播即复位。
      */
@@ -887,6 +896,9 @@ public class IccoaManager {
     };
 
     private void scheduleAutoRefresh() {
+        // 有线档没有广播可刷新：不排看门狗。否则它每 30 秒打一条「重播被拒」的日志，
+        // 还会在状态机里制造「本该广播」的假象。
+        if (usbLinkPreferred()) return;
         main.removeCallbacks(autoRefreshRunnable);
         main.postDelayed(autoRefreshRunnable, AUTO_REFRESH_INTERVAL_MS);
     }
@@ -936,6 +948,7 @@ public class IccoaManager {
     // 宁可等一帧重试（见 MainActivity.startIcocaLink），也不要静默用错的值。
     // 真实分辨率由 DeviceDisplay 在运行时量出，经 setScreenSize() 灌进来。
     private volatile int screenW = 0, screenH = 0, videoW = 0, videoH = 0;
+
     // 上一次 buildConfig() → initSdk 真正灌进 UCarConfig 的画布上报序（0 = 尚未记下）。
     // 协商画布在 init 那一刻定死、运行期没有任何 API 能改；于是「现在量到的画布」与「当初
     // 灌进去的那份」不一致时，重连必须拆 SDK 重新 init —— 否则 start() 的 reAdvertise 分支
@@ -1710,6 +1723,13 @@ public class IccoaManager {
         if (sdkInitialized && adapter != null) {
             // 画布过期（停机期间转过屏幕 / 改过方向设置）时，helper 会拆 SDK 并完整重init。
             if (renegotiateIfStale("start() 画布变化")) return;
+            // 有线档：冷启动/重启后保持静默，只留 USB 检测 —— 否则 BLE 广播一恢复，
+            // 小米 CarWith 又会把无线会话连回来，用户手动选的「有线」等于白选。
+            if (usbLinkPreferred()) {
+                log("启动：有线档 → 不广播，只开 USB 检测（等插入数据线）");
+                enableUsbTransport();
+                return;
+            }
             log("重启：SDK 已初始化，仅重新广播");
             reAdvertise();
             return;
@@ -1795,6 +1815,12 @@ public class IccoaManager {
                     sdkReady = true;
                     sdkInitialized = true;   // ★ init-once 守门
                     enableUsbTransport();
+                    if (usbLinkPreferred()) {
+                        // 有线档：SDK 就绪后不广播、不排看门狗，也不让 5 秒兜底广播把它拉起来。
+                        log("有线档：SDK 就绪 → 只开 USB 检测，不广播（等插入数据线）");
+                        main.removeCallbacks(earlyFallbackRunnable);
+                        return;
+                    }
                     main.post(() -> safe("doAdvertise", IccoaManager.this::doAdvertise));
                     main.post(IccoaManager.this::scheduleAutoRefresh);   // ★ 启动配对码看门狗
                 }
@@ -1832,6 +1858,11 @@ public class IccoaManager {
      * {@link FallbackRescuePolicy}：只在 SDK 真的没就绪时才发这条传统广播。
      */
     private void startFallbackRescue(String reason) {
+        // 有线档：兜底广播同样是无线入口，必须一起挡住 —— 它绕开 SDK，不受 doAdvertise 门禁约束。
+        if (usbLinkPreferred()) {
+            log("有线档：跳过兜底广播（" + reason + "）—— 保持静默，等插入数据线");
+            return;
+        }
         FallbackRescueDecision decision = FallbackRescuePolicy.INSTANCE.decide(
                 sdkReady, advertiseAttempted, fallback.isRunning());
         if (decision == FallbackRescueDecision.SKIP_GATE_BLOCKED) {
@@ -1870,6 +1901,14 @@ public class IccoaManager {
      */
     private boolean reAdvertise() {
         if (adapter == null) return false;
+        // 有线档：任何重播路径（启动 / 手动刷新 / 看门狗 / 异常断连回补）一律不广播。
+        // 冷启动路径也要挡住 —— 0.2.8 的严格互斥只对「本次手动切 Tab」有效，重启后
+        // init 成功仍会无条件 doAdvertise，手机端（尤其小米 CarWith）就会继续走无线。
+        if (usbLinkPreferred()) {
+            log("有线档：跳过重播 —— 车机保持静默，等插入数据线");
+            enableUsbTransport();
+            return false;
+        }
         try {
             adapter.registerCarConnectListener(connectListener);
             adapter.registerPhoneDataListener(phoneDataListener);
@@ -2076,6 +2115,7 @@ public class IccoaManager {
      */
     private void pauseLink(String reason) {
         paused = true;
+        usbSuspendAwaitingReplug = false;   // 任何停机/切换都先撤掉「等插回」语义
         advertisingArmed = false;
         log("=== 停机：" + reason + " → 停止广播，不再自动重连 ===");
         main.removeCallbacks(fallbackStartRunnable);
@@ -2136,6 +2176,11 @@ public class IccoaManager {
         // 重 init 不换身份、不需要重新配对。
         remeasureScreenSize();
         if (renegotiateIfStale("resumeLink 画布重谈")) return true;
+        if (usbLinkPreferred()) {
+            // 有线档：没有广播可恢复。USB 检测刚在方法开头重新打开，插线就能连。
+            log("有线档：不广播 —— USB 检测已开启，插线即连");
+            return true;
+        }
         if (!reAdvertise()) {
             // 广播被热点闸拦下：**不排看门狗**。排了就等于 30 秒后替用户自动起链 ——
             // 用户在「热点已就绪」上还没点「连接」，车机却自己广播起来，又要走一遍
@@ -2176,8 +2221,10 @@ public class IccoaManager {
         if (wantUsb) {
             // ② 有线：只开 USB 检测；广播保持停（pauseLink 已停）。
             enableUsbTransport();
+            usbSuspendAwaitingReplug = true;   // 有线档的常态就是「等插线」
             return;
         }
+        usbSuspendAwaitingReplug = false;
         // ③ 无线：USB 检测保持关（pauseLink 已关），恢复广播。
         enableUsbTransportDisabled();
         if (!sdkReady || adapter == null) {
@@ -2288,6 +2335,13 @@ public class IccoaManager {
 
     private boolean doAdvertise() {
         if (adapter == null) return false;
+        // 有线档：车机全程静默（2026-11-26）。这是所有广播路径的唯一出口（init 成功、
+        // reAdvertise、看门狗、手动刷新、兜底自救都汇到这里），一道门就能挡住「重启后
+        // 又广播」。USB 检测由 enableUsbTransport() 保持开启，插线仍能建立有线会话。
+        if (usbLinkPreferred()) {
+            log("有线档：不广播 —— 只等插入数据线（USB 检测已开启）");
+            return false;
+        }
         // 广播闸（见 Listener#canAdvertise）。放在这里而不是 UI 层：界面、看门狗、兜底三轮
         // 广播最终都汇到本方法，这里是「真正发出广播帧」的唯一出口。
         if (!advertiseAllowed("doAdvertise")) return false;
@@ -2414,6 +2468,27 @@ public class IccoaManager {
     }
 
     /**
+     * 「连接方式」偏好：true = USB 有线档（与 {@code Settings.usbLinkPreferred} 同源）。
+     *
+     * <p>直接读盘、不依赖调用方传值：所有广播出口（SDK init 成功、reAdvertise、看门狗、
+     * 兜底自救）共用同一个判据，才能保证「有线档 = 车机全程静默」在任何一条路径上都成立。
+     */
+    private boolean usbLinkPreferred() {
+        try {
+            return appCtx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                    .getBoolean("usb-link-preferred", false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 供界面判断「有线档拔线后等插回」这一态（对应界面 Phase.AwaitingUsb）。 */
+    public boolean isUsbAwaitingPlug() { return usbSuspendAwaitingReplug; }
+
+    /** 供界面在启动/连接按钮处预置相位：当前偏好是否为 USB 有线档。 */
+    public boolean isUsbLinkPreferred() { return usbLinkPreferred(); }
+
+    /**
      * 尝试起投。
      *
      * <p>重试有上限：停车待机页没有 Surface，无上限重试会变成一个永不停止的 500ms 定时器
@@ -2519,6 +2594,7 @@ public class IccoaManager {
                 case ST_CAST_CONNECTED:
                     // 真连上了：撤销待执行的重新广播，免得刚连上就被重播打断。
                     sessionActive = true;
+                    usbSuspendAwaitingReplug = false;   // 连上了，「等插回」到此结束
                     boolean firstStateOfSession = sessionStartedAt == 0L;
                     if (firstStateOfSession) {
                         sessionStartedAt = SystemClock.uptimeMillis();
@@ -2666,6 +2742,7 @@ public class IccoaManager {
                     if (!paused && sessionWasUsb()) {
                         pauseLink("USB 有线会话断开（数据线已拔出）");
                         enableUsbTransport();
+                        usbSuspendAwaitingReplug = true;   // 界面回「等待插入数据线」，而不是「已断开」
                         break;
                     }
                     // state=5 的 param 恒为 -1（SDK 只在此报「投屏停止」），真实断开原因挂在随后
@@ -3006,13 +3083,13 @@ public class IccoaManager {
      * 与 castFps 同家，SDK init 时由 {@link #applyResolutionCap} 应用到画布。
      */
     private int castResolutionCap() {
-        int mode = 1;
+        int mode = 0;
         try {
-            mode = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_RESOLUTION, 1);
+            mode = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getInt(PREF_CAST_RESOLUTION, 0);
         } catch (Throwable t) {
-            log("! 读 cast_resolution2 失败，按 1080p 档处理: " + t);
+            log("! 读 cast_resolution2 失败，按 2K 档处理: " + t);
         }
-        return mode == 1 ? 1920 : 2560;   // 1 = 1080p（默认）；0 = 2K
+        return mode == 1 ? 1920 : 2560;   // 0 = 2K（默认）；1 = 1080p
     }
 
     /**

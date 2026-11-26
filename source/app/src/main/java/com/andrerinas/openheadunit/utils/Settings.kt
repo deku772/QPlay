@@ -812,10 +812,8 @@ class Settings(private val context: Context) {
         set(value) { lowendPrefs.edit().putBoolean("cast_hevc", value).apply() }
 
     /**
-     * 投屏分辨率档（iCAR03，2026-11-20）：1 = 1080p（默认，长边 1920，面板原生直报）；
-     * 0 = 2K（协商画布等比放大到长边 2560，手机端按更高分辨率编码、车机缩放显示）。
-     * 默认从 2K 改为 1080p：无线下 2K 画布只是上限基准，手机端仍会自适应降档，
-     * 白白多一层编码 + 缩放；1080p 是面板原生分辨率，负载与观感都更稳。2K 选项保留。
+     * 投屏分辨率档：0 = 2K（默认，协商画布等比放大到长边 2560，手机端按更高分辨率编码、
+     * 车机缩放显示）；1 = 1080p（长边 1920，面板原生直报）。
      * 改档重连生效（会话内切换 = 断开当前会话）。与 castFps 同家（SDK init 时经
      * buildConfig 读取）。
      *
@@ -823,7 +821,7 @@ class Settings(private val context: Context) {
      * 存的 1（=720p）被新语义误读成 1080p。与 IccoaManager.PREF_CAST_RESOLUTION 同字面量。
      */
     var castResolution: Int
-        get() = lowendPrefs.getInt("cast_resolution2", 1)
+        get() = lowendPrefs.getInt("cast_resolution2", 0)
         set(value) { lowendPrefs.edit().putInt("cast_resolution2", if (value == 1) 1 else 0).apply() }
 
     var separateAudioStreams: Boolean
@@ -1693,11 +1691,13 @@ class Settings(private val context: Context) {
         set(value) = prefs.edit().putInt("native-ap-transport", if (value == 2) 1 else value).apply()
 
     /**
-     * 用户在连接设置页选的「连接方式」偏好是否为 **USB 有线**（iCAR03，2026-11-17）。
+     * 用户在主页/连接设置页选的「连接方式」偏好是否为 **USB 有线**（iCAR03，2026-11-17；
+     * 2026-11-26 起不再只是展示）。
      *
-     * 只影响展示：USB 通道由 `IccoaManager.enableUsbTransport()` 无条件开启（插线即连、
-     * 与无线广播并存），这个开关记住的仅是用户想在页面上看到的引导（插线提示 vs 热点指引），
-     * 以及主页的状态提示方向。默认 false = 无线。
+     * <p>0.2.9 起这个键是**通道门禁的事实源**：`IccoaManager` 在每一条广播出口
+     * （init 首次广播 / reAdvertise / 看门狗 / 兜底广播）都读它，true 时车机全程静默、
+     * 只保留 USB 检测 —— 否则重启后广播恢复，小米 CarWith 又会把无线会话连回来。
+     * 默认 false = 无线。
      */
     var usbLinkPreferred: Boolean
         get() = prefs.getBoolean("usb-link-preferred", false)
