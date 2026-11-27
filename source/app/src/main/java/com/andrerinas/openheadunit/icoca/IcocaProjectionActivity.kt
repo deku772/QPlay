@@ -281,8 +281,15 @@ class IcocaProjectionActivity : AppCompatActivity() {
         // 只在 STARTED 时收就会漏掉「会话结束」，断开后投屏页会留在自己的任务里。
         lifecycleScope.launch {
             bridge.state.collect { state ->
-                // Idle = 链路还没启动（初始值）；Disconnected = 会话真的被结束了。两种都不该留着本页。
-                if (state.phase == IcocaBridge.Phase.Disconnected || state.phase == IcocaBridge.Phase.Idle) {
+                // Idle = 链路还没启动（初始值）；Disconnected = 会话真的被结束了；
+                // AwaitingUsb = 有线档拔线后车机转「等插回」（0.2.9.1）—— 三种都不该留着本页。
+                // 漏掉 AwaitingUsb 会复现 0.2.7 修过的假死：页面留在原地、提示「正在连接手机…」，
+                // 而车机此刻已经静默，什么都不会再来 —— 必须跟另外两态一样退出本页，
+                // 下次插回（新会话 Connected）由 MainActivity 自动重开投屏。
+                if (state.phase == IcocaBridge.Phase.Disconnected ||
+                    state.phase == IcocaBridge.Phase.Idle ||
+                    state.phase == IcocaBridge.Phase.AwaitingUsb
+                ) {
                     AppLog.i("ICCOA projection: session ended (${state.phase}) — closing")
                     finish()
                 }

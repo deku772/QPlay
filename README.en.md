@@ -9,7 +9,7 @@ This project is a reverse engineering research project of an Android vehicle con
 - **EasyLog Logging Framework**: Lightweight Android logging tool supporting multiple log levels and lazy-loaded printing
 - **Guava Library**: Google Core Libraries for Java, containing common utility classes
 - **Cold Start Performance Test Data**: results of the 0.1.4–0.1.7 cold start and build measurements (summarised under "Performance Test Data"); the raw logcats, build logs and screenshots were removed from the repository in 0.1.10.1 and can be recovered from commit `83fbb79`
-- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the latest **published** APK is a Gitee Release attachment (`MiAuto-0.2.9.apk`, with full-screen / floating variants; binaries are no longer stored in the repository), checksums in `releases/MiAuto-0.2.9*.sha256` and release notes in `docs/releases/v0.2.9.md`; the source is at `0.2.9` / `versionCode 45`, matching this release
+- **Head Unit Application Project**: ICCOA CarLink head-unit implementation under `source/` (projection, reverse control, BLE fallback advertising); the latest **published** APK is a Gitee Release attachment (`MiAuto-0.2.9.1.apk`, with full-screen / floating variants; binaries are no longer stored in the repository), checksums in `releases/MiAuto-0.2.9.1*.sha256` and release notes in `docs/releases/v0.2.9.1.md`; the source is at `0.2.9.1` / `versionCode 46`, matching this release
 - **Known issue**: ICCOA **wireless** projection has interaction latency when scrolling lists or maps — see "Known issue: wireless projection latency" below. USB wired projection is smooth.
 
 ## Repository Layout
@@ -196,7 +196,8 @@ All runs were taken on the same head unit, HUAWEI ABR-AL60 (Android 12 / API 31,
 | 0.2.2 | Dual-APK release pipeline completed |
 | 0.2.7 | Added USB wired projection fallback (plug to connect, unplug to standby); fixed the post-unplug projection-screen deadlock and the disappearing status bar during projection; one-tap hotspot SSID / password read; full-screen / floating dual APKs (`versionCode 43`) |
 | 0.2.8 | Resolution tiers 2K / 1080p (**default changed to 1080p**, native panel reporting); wireless / USB channels strictly exclusive (tab switch disconnects and reconnects); bundled "disable head-unit hotspot" tool APK; silent-period audio-focus guard; large home / settings buttons and hot-spot warning on the splash screen; CAN sniffing registry and full transaction-code logging (`versionCode 44`) |
-| 0.2.9 | Wired tab is silent end-to-end: every advertising exit (init / re-advertise / 30 s watchdog / 5 s fallback broadcast) shares the `usbLinkPreferred` gate, so a restart no longer falls back to wireless (fixes Xiaomi CarWith staying on wireless with the cable plugged in); new "waiting for USB cable" state; default resolution back to 2K; 30/60 fps cast shortcut on the home card (`versionCode 45`, current version) |
+| 0.2.9 | Wired tab is silent end-to-end: every advertising exit (init / re-advertise / 30 s watchdog / 5 s fallback broadcast) shares the `usbLinkPreferred` gate, so a restart no longer falls back to wireless (fixes Xiaomi CarWith staying on wireless with the cable plugged in); new "waiting for USB cable" state; default resolution back to 2K; 30/60 fps cast shortcut on the home card (`versionCode 45`) |
+| 0.2.9.1 | Regression fix: the projection page hung on "Connecting to your phone…" after unplugging the USB cable (the 0.2.9 "waiting for USB cable" state was missing from the page's exit condition; unplug now returns to standby and the next plug-in reopens the projection) (`versionCode 46`, current version) |
 
 ## Usage Instructions
 

@@ -1,3 +1,10 @@
+# MiAuto 0.2.9.1 (iCAR03 fork) — 2026-11-26
+
+- **Fix: the projection page hung on "Connecting to your phone…" after unplugging the
+  USB cable** (regression in 0.2.9). The new "Waiting for USB cable" (AwaitingUsb) phase
+  was not wired into the projection page's session-ended collector, which only exits on
+  Disconnected / Idle. AwaitingUsb now exits the page like the other two: unplug returns
+  to the standby screen, the next plug-in reopens the projection automatically.
 # MiAuto 0.2.9 (iCAR03 fork) — 2026-11-26
 
 - **Fix: the wired tab silently fell back to wireless advertising after a restart.**
