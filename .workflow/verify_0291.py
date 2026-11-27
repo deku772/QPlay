@@ -28,10 +28,8 @@ expected = {
     "MiAuto-0.2.9.1.apk": None,
     "MiAuto-0.2.9.1-floating.apk": None,
 }
-for name, path in (("MiAuto-0.2.9.1.apk", os.path.join(OUT, "MiAuto-0.2.9.1.apk.sha256")),
-                   ("MiAuto-0.2.9.1-floating.apk", os.path.join(OUT, "MiAuto-0.2.9.1-floating.apk.sha256"))):
-    sha_file = os.path.join(ROOT, "releases", "MiAuto-0.2.9.1%s.sha256"
-                            % ("-floating" if "floating" in name else ".apk"))
+for name in expected:
+    sha_file = os.path.join(ROOT, "releases", name + ".sha256")
     try:
         import re
         text = open(sha_file, encoding="utf-8").read()
