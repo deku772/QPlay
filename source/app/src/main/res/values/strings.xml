@@ -982,6 +982,7 @@
     <string name="setup_choose_connection">1 · Choose your connection</string>
     <string name="setup_built_in_car_hotspot">Built-in car hotspot</string>
     <string name="setup_car_hotspot_hint">Still connects to the phone over Wi-Fi Direct (P2P): the phone cannot access the internet through the car hotspot, and no connected-Wi-Fi notice appears on the phone. Data travels over a local network for a more stable link; you must turn on the car hotspot manually.</string>
+    <string name="setup_car_hotspot_icar03_warning">iCAR03: select Wi-Fi Direct. Wireless connection to the car hotspot is not supported on this unit yet — a fix is coming in a later update.</string>
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">Alternative setup · Requires the car’s Wi-Fi switch on. A 2.4 GHz link may stutter.</string>
     <string name="setup_usb_link">USB cable (fallback)</string>

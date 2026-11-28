@@ -1,5 +1,6 @@
 package com.andrerinas.openheadunit.main
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -20,6 +21,7 @@ import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.SystemHome
+import com.miauto.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
 
 /**
@@ -38,12 +40,50 @@ import kotlinx.coroutines.launch
 class HomeFragment : Fragment() {
     private val app get() = App.provide(requireContext())
 
+    private lateinit var updateController: UpdatePromptController
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.fragment_home, container, false)
 
+    override fun onResume() {
+        super.onResume()
+        // WiFi 站点 IP 可能在设置页/系统设置里变化，回到首页刷新一次（iCAR03，2026-11-28）。
+        updateIpAddress()
+    }
+
+    override fun onDestroyView() {
+        // 进度对话框 setCancelable(false)：视图销毁后必须收口，否则挂住 Activity 锁死界面。
+        if (::updateController.isInitialized) updateController.release()
+        super.onDestroyView()
+    }
+
+    /**
+     * 首页常驻显示车机在已连接 WiFi 上的 IP + adb 端口 5555，省掉另开工具查地址。
+     * 用 station IP（不是热点/AP 地址）—— adb connect <ip>:5555 走的就是这个网段。
+     * 读不到时给一句提示而不是空白，避免司机误以为功能坏了。
+     */
+    private fun updateIpAddress() {
+        val root = view ?: return
+        val ip = com.andrerinas.openheadunit.utils.NetworkAddresses.stationIpv4(requireContext())
+        root.findViewById<TextView>(R.id.home_ip_address)?.text =
+            if (ip.isNullOrBlank()) getString(R.string.home_ip_unavailable)
+            else getString(R.string.home_ip_address, ip)
+    }
+
     override fun onViewCreated(view: View, state: Bundle?) {
+        updateIpAddress()
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
+        }
+        // 软件更新检测升级（iCAR03，2026-11-28 用户要求）：首页直达，与设置页共用
+        // UpdatePromptController（会话门禁/in-flight 守卫/不可取消进度框/下载安装全在一处）。
+        updateController = UpdatePromptController(object : UpdatePromptController.Host {
+            override fun contextOrNull(): Context? = if (isAdded && view != null) context else null
+            override fun onUpdateStateChanged() = Unit
+            override fun launchIntent(intent: Intent) { startActivity(intent) }
+        })
+        view.findViewById<View>(R.id.update_check_button)?.setOnClickListener {
+            updateController.start()
         }
         // 无线/有线 Tab（iCAR03，2026-11-17 用户决策：通道严格互斥，切 Tab 即生效）：
         // · 选无线 → 关 USB 检测（插线不抢连接），只走 BLE 广播 + P2P/热点；
@@ -112,6 +152,14 @@ class HomeFragment : Fragment() {
                     }
                 )
             }
+        }
+        // 手动打开系统热点设置（iCAR03，2026-11-28）：车机 ROM 各异，内置「热点关闭工具」未必
+        // 适配所有机型；给一个直连系统热点页的入口，让用户自行关闭热点（仅提示、不强制）。
+        view.findViewById<View>(R.id.hotspot_system_settings_button)?.setOnClickListener {
+            com.andrerinas.openheadunit.utils.SystemIntentLauncher.open(
+                requireContext(),
+                android.content.Intent("com.android.settings.WIFI_TETHER_SETTINGS")
+            )
         }
         // Going back to the car does not tear down a connection or disable reconnect. It must
         // actually reach the car's own launcher though — moveTaskToBack() only revealed whatever
@@ -191,17 +239,30 @@ class HomeFragment : Fragment() {
         }
         view.findViewById<TextView>(R.id.connection_status)?.text = status
 
-        // 热点提示（iCAR03，2026-11-17）：热点与 Wi-Fi Direct 抢射频，开着必连不上 ——
-        // 常态一行灰提示；探测到开着时升级成红色警告（无线档才有意义，有线档不抢射频）。
+        // 热点提示（iCAR03，2026-11-28 修订：由「强制要求关闭」降级为「仅提示」）：
+        // · 当前为「车载热点」连接方式（ap）：热点开着是正常态，给正向提示，绝不要求用户关闭
+        //   ——否则与该模式「需要热点开着」互相矛盾，形成关也错开也错的死锁；
+        // · Wi-Fi 直连（p2p）：热点与 P2P 抢射频，开着用温和文案提醒「可能连不上」，仅作建议；
+        // · USB 有线档：不抢射频，只提示热点已关。
+        // 任一档都不阻塞连接动作 —— 关闭热点只是提示，用户可自行决定（见输入 2026-11-28）。
         view.findViewById<TextView>(R.id.hotspot_notice)?.let { notice ->
-            val hotspotOn = !app.settings.usbLinkPreferred &&
-                com.miauto.app.CarHotspotStatus.probe(requireContext()) == com.miauto.app.HotspotState.ENABLED
-            if (hotspotOn) {
-                notice.setText(R.string.hotspot_on_warning)
-                notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
-            } else {
-                notice.setText(R.string.hotspot_off_notice)
-                notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
+            val carHotspotMode = !app.settings.usbLinkPreferred &&
+                app.settings.wifiConnectionMode == 3 && app.settings.nativeApTransport == 1
+            val hotspotOn = com.miauto.app.CarHotspotStatus.probe(requireContext()) ==
+                com.miauto.app.HotspotState.ENABLED
+            when {
+                carHotspotMode && hotspotOn -> {
+                    notice.setText(R.string.hotspot_ap_on_notice)
+                    notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_ok))
+                }
+                !app.settings.usbLinkPreferred && hotspotOn -> {
+                    notice.setText(R.string.hotspot_on_warning)
+                    notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
+                }
+                else -> {
+                    notice.setText(R.string.hotspot_off_notice)
+                    notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
+                }
             }
         }
 

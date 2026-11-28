@@ -1,3 +1,32 @@
+# MiAuto 0.2.9.4 (iCAR03 fork) — 2026-11-28
+
+- **Home-screen actions reorganised (user request):** Settings, Check for updates and Car home now sit together in one equal-width row below the IP / phone-setup cards — no button stranded in the top-right or right half. Disconnect moved to its own row below (still shown only while connected).
+- **"Check for updates" is now a first-class home-screen button**, wired to the shared UpdatePromptController (session gate / progress dialog / download + verify + install).
+- **README rewritten (EN + zh-CN)** around the current iCAR 03 build: Wi-Fi Direct requirement, on-screen IP:5555, paired hotspot-tool entries, phone setup guides, in-app updater, and an explicit "uninstall the old version first" upgrade note.
+
+# MiAuto 0.2.9.3 (iCAR03 fork) — 2026-11-28
+
+- **Bundled hotspot-off tool updated to v1.0** (`com.icar03.hotspot`), which adds the same
+  "Open system hotspot settings" button as MiAuto's home screen. The two entries are now a
+  matched pair; the tool's offline build script was ported to the current toolchain (D8 + aapt2).
+- **Home layout follows a consistent app spec:** the status area no longer uses `0dp + weight`
+  inside the ScrollView (which broke measurement once content grew); the IP and phone-setup
+  cards now span the full width as an equal-width pair instead of being crammed into the left
+  column; control heights are a uniform 48dp, button rows align, and spacing follows an 8dp grid.
+# MiAuto 0.2.9.2 (iCAR03 fork) — 2026-11-28
+
+- **Home screen now shows the head unit's own WiFi (station) IP with adb port 5555** —
+  no extra tool needed to find `adb connect <ip>:5555`. Shown in both orientations.
+- **Hotspot notice is advisory only, never a blocker.** Car-hotspot mode treats an on
+  hotspot as the expected state (no more "turn it off" deadlock); WiFi Direct only
+  suggests turning it off as a tip. An "Open system hotspot settings" button was added
+  next to the hotspot-off tool as a manual fallback for ROMs the bundled tool cannot handle.
+- **Home screen gains phone setup guidance:** OPPO / generic wireless and Xiaomi CarWith
+  paths (Bluetooth → pair → hotspot off → connect), plus a note that any Android phone
+  can connect in principle.
+- **Settings → Connection setup now warns iCAR03 users** to pick Wi-Fi Direct: wireless
+  connection to the car hotspot is unavailable on this unit pending a later update.
+- **Removed the Diagnostics entry** from Settings (feature unused on iCAR03).
 # MiAuto 0.2.9.1 (iCAR03 fork) — 2026-11-26
 
 - **Fix: the projection page hung on "Connecting to your phone…" after unplugging the

@@ -7,9 +7,21 @@
     <string name="da_connect">开始配对</string>
     <string name="da_open">打开投屏</string>
     <string name="da_ready">等待手机连接</string>
-    <!-- 热点提示（iCAR03，2026-11-17）：热点与 Wi-Fi Direct 抢射频，开着必连不上。 -->
-    <string name="hotspot_off_notice">使用本应用请先关闭车机热点：热点与 Wi-Fi Direct 共用射频，开着会导致无线投屏连不上。</string>
-    <string name="hotspot_on_warning">⚠ 车机热点当前处于开启状态——无线投屏无法连接。请到系统设置关闭热点，或切到「USB 有线」再连。</string>
+    <!-- 热点提示（iCAR03，2026-11-28）：仅提示、不强制。ap 模式热点开为正常态；p2p 模式热点开仅作建议。 -->
+    <string name="hotspot_off_notice">车机热点已关闭，无线射频可用于投屏。</string>
+    <string name="hotspot_on_warning">提示：车机热点当前开启，可能占用无线射频。如无线连接失败，可到系统设置关闭热点，或切换到「USB 有线」。</string>
+    <string name="hotspot_ap_on_notice">当前为「车载热点」连接方式：热点已开启，可直接连接，请保持开启。</string>
+    <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
+    <string name="home_ip_label">车机 IP · ADB 端口</string>
+    <string name="home_ip_address">%1$s:5555</string>
+    <string name="home_ip_unavailable">未连接 WiFi</string>
+    <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
+    <string name="home_carlink_guide">手机连接指南</string>
+    <string name="home_carlink_oppo">OPPO / 通用无线连接：打开手机蓝牙 → 与车机配对 → 关闭车机热点 → 即可使用无线连接。</string>
+    <string name="home_carlink_xiaomi">小米 CarWith：到手机「设置 → 连接与提示」打开 → 与车机蓝牙配对 → 关闭车机热点 → 即可使用。</string>
+    <string name="home_carlink_all_android">理论上所有安卓手机都可以连接本车机。</string>
+    <!-- 首页「软件更新检测升级」按钮（iCAR03，2026-11-28）：与设置页共用 UpdatePromptController。 -->
+    <string name="home_update_check">软件更新检测升级</string>
     <!-- 投屏分辨率档（iCAR03，2026-11-17）：主页直接选，2K 档把协商画布等比放大到长边 2560（默认）。 -->
     <string name="cast_res_2k">2K</string>
     <string name="cast_res_1080">1080p</string>
@@ -19,6 +31,7 @@
     <string name="hotspot_tool_open">打开热点关闭工具</string>
     <string name="hotspot_tool_installed">热点关闭工具已安装</string>
     <string name="hotspot_tool_failed">热点工具不可用，请重试</string>
+    <string name="hotspot_open_system_settings">打开系统热点设置</string>
     <string name="da_connecting">正在连接手机…</string>
     <string name="da_connected">手机已连接</string>
     <string name="da_pin">配对码：%1$s</string>

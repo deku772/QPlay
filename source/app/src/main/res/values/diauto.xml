@@ -39,9 +39,21 @@
     <string name="da_connect">Start pairing</string>
     <string name="da_open">Open projection</string>
     <string name="da_ready">Waiting for your phone</string>
-    <!-- 热点提示（iCAR03，2026-11-17）：热点与 Wi-Fi Direct 抢射频，开着必连不上。 -->
-    <string name="hotspot_off_notice">Before connecting wirelessly, turn the car\'s hotspot OFF — it shares the radio with Wi-Fi Direct and blocks the link.</string>
-    <string name="hotspot_on_warning">⚠ The car hotspot is ON — wireless projection cannot connect. Turn it off in system settings, or switch to the USB cable tab.</string>
+    <!-- 热点提示（iCAR03，2026-11-28）：仅提示、不强制。ap 模式热点开为正常态；p2p 模式热点开仅作建议。 -->
+    <string name="hotspot_off_notice">Car hotspot is OFF — the wireless radio is free for projection.</string>
+    <string name="hotspot_on_warning">Tip: the car hotspot is ON. It may occupy the wireless radio — if connection fails, turn it off in system settings or switch to USB.</string>
+    <string name="hotspot_ap_on_notice">Car hotspot mode: hotspot is ON — ready to connect. Keep it on.</string>
+    <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
+    <string name="home_ip_label">HEAD UNIT IP · ADB PORT</string>
+    <string name="home_ip_address">%1$s:5555</string>
+    <string name="home_ip_unavailable">No WiFi connection</string>
+    <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
+    <string name="home_carlink_guide">PHONE SETUP GUIDE</string>
+    <string name="home_carlink_oppo">OPPO / generic wireless: turn on phone Bluetooth → pair with this car → turn the car hotspot OFF → wireless connection is ready.</string>
+    <string name="home_carlink_xiaomi">Xiaomi CarWith: open Settings → Connection &amp; sharing / Connection &amp; prompts on the phone → pair with this car over Bluetooth → turn the car hotspot OFF → ready to use.</string>
+    <string name="home_carlink_all_android">In principle, any Android phone can connect to this head unit.</string>
+    <!-- 首页「软件更新检测升级」按钮（iCAR03，2026-11-28）：与设置页共用 UpdatePromptController。 -->
+    <string name="home_update_check">Check for updates</string>
     <!-- 投屏分辨率档（iCAR03，2026-11-17）：主页直接选，2K 档把协商画布等比放大到长边 2560（默认）。 -->
     <string name="cast_res_2k">2K</string>
     <string name="cast_res_1080">1080p</string>
@@ -51,6 +63,7 @@
     <string name="hotspot_tool_open">Open hotspot-off tool</string>
     <string name="hotspot_tool_installed">Hotspot-off tool installed</string>
     <string name="hotspot_tool_failed">Hotspot tool not available — try again</string>
+    <string name="hotspot_open_system_settings">Open system hotspot settings</string>
     <string name="da_connecting">Connecting to your phone…</string>
     <string name="da_connected">Phone connected</string>
     <string name="da_pin">Pairing code: %1$s</string>

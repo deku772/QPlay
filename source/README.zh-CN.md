@@ -1,215 +1,97 @@
-# MiAuto
+# MiAuto（iCAR 03 版）
 
-**小米 CarWith / OPPO Car+ 车联 / vivo Jovi InCar 等 ICCOA CarLink 手机，直接上车机大屏。无线连接。**
+**把小米 CarWith / OPPO Car+ 车联 / vivo Jovi InCar —— 任意 ICCOA CarLink 手机 —— 投到车机大屏。无线连接。**
 
-**MiAuto 装在车机上**，把自己广播成一台支持 ICCOA CarLink 的车机，与已经开着 CarWith、
-Car+ 车联或 Jovi InCar 的手机配对 —— 小米 / OPPO / vivo 等皆可。手机继续用它自己的地图、
-音乐与电话应用：手机侧不装任何东西，车机侧也不需要配套账号、转接盒、数据线、root 或改固件。
+**MiAuto 装在车机上**，把自己广播成一台支持 ICCOA CarLink 的车机，与已经开着 CarWith / Car+ / Jovi InCar 的手机配对，把手机画面镜像到车机。手机继续用它自己的地图、音乐与电话：手机侧不装任何东西，车机侧也不需要配套账号、转接盒、数据线、root 或改固件。
 
-> **本仓库以 [DiAuto Pro](https://github.com/zutaozhong-hash/DiAuto-Pro) 为基座**，
-> 而 DiAuto Pro 是 [DiAuto](https://github.com/shihabal3amri/DiAuto) 的独立分支，
-> DiAuto 又是 [Open Headunit](https://github.com/andreknieriem/open-headunit) 的独立分支。
-> 车机外壳、设置体系与 BYD 仪表 / HUD 输出都来自这条脉络；手机侧协议已换成 **ICCOA CarLink**
-> —— 小米 CarWith、OPPO Car+ 车联、vivo Jovi InCar 走的都是这一套。
-> 详见下方[致谢与许可](#致谢与许可)。
+本版本针对 **iCAR 03 车机** 定制。连接方式、热点处理与内置热点工具都是为这台车做的，详见 [iCAR 03 专项说明](#icar-03-专项说明)。
 
-[下载与安装](https://gitee.com/guo-zhc/MiAuto/releases) ·
-[问题反馈](https://gitee.com/guo-zhc/MiAuto/issues)
+> 以 [DiAuto Pro](https://github.com/zutaozhong-hash/DiAuto-Pro) → [DiAuto](https://github.com/shihabal3amri/DiAuto) → [Open Headunit](https://github.com/andreknieriem/open-headunit) 为基座。车机外壳、设置体系与 BYD 仪表 / HUD 输出来自这条脉络，手机侧协议已换成 ICCOA CarLink。详见[致谢与许可](#致谢与许可)。
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[下载与安装](https://gitee.com/guo-zhc/MiAuto/releases) · [问题反馈](https://gitee.com/guo-zhc/MiAuto/issues) · [English](README.md)
 
-![车机待连时显示 6 位配对码](site/assets/connect.png)
+## 当前版本
 
-## 0.1.10.1 更新内容
+当前发布版：**`0.2.9.4`**（`versionCode 49`），`github` flavor 产物为 `com.miauto.app_0.2.9.4.apk`。
 
-当前版本（`versionCode 20` / `versionName 0.1.10.1`）。下面的 0.1.1 说明作为历史保留 —— 0.1.2 之后
-的工作都建在它之上：
+完整历史见 [`CHANGELOG.md`](CHANGELOG.md)。
 
-- **0.1.2 – 0.1.7 —— 让老车机真的被手机扫到。** 兜底 31 字节 BLE 广播（芯片不支持 `startAdvertisingSet()`
-  却照样返回成功时用）、完全绕开 BLE 发现的 USB（AOA）通道、最低支持到安卓 9 的诊断报告导出。
-- **0.1.8 / 0.1.8.1 —— 投屏页不再黑屏。** 切走时用最后一帧占位，手机真的出画才撤；方向盘媒体键回到手机；
-  音频焦点按音源分别申请；分辨率与屏幕密度改为运行时向系统读取，不再写死。
-- **0.1.9 —— 重连不再自己跟自己打架，音乐不再断。** 异常掉线等带原因的 `DISCONNECTED` 再重播，无线建链
-  失败指数退避，导航播报与提示音不再发碎。
-- **0.1.10 / 0.1.10.1 —— 昼夜终于能切。** 三条判定链合并成一份策略，「日出/日落」因此真的会切；车机昼夜
-  状态回传手机；新增浅色皮肤；BYD HUD 白名单补上本 fork 的包名。
+### 更新内容
 
-发布说明见 `source/CHANGELOG-zh.md`。
+- **0.2.9.4 —— 首页按钮重排。** 「设置」「软件更新检测升级」「车辆主屏幕」三个主操作统一放到 IP / 连接指南卡片下方的一行等宽按钮区，不再有任何一个孤立在右上角或右半边；更新检测升级新增首页一等入口。
+- **0.2.9.3 —— 内置热点工具 v1.0。** 离线工具 `com.icar03.hotspot` 新增与 MiAuto 首页一致的「打开系统热点设置」按钮，两者成为成对入口。首页布局按统一规范重排（8dp 网格、信息卡跨整行、控件高度统一）。
+- **0.2.9.2 —— 首页显示车机 IP、热点提示改为建议、新增手机连接指南。** 首页显示当前 WiFi 站点 IP 与 adb 端口 `5555`。热点提示只作建议、不再阻塞连接；新增 OPPO / 通用与小米 CarWith 两条指南；连接设置页对 iCAR 03 增加警示；移除用不上的「诊断」入口。
+- **0.2.9.1 / 0.2.9 —— 有线模式与投屏修复。** 拔 USB 不再卡在投屏页；所有广播出口统一门禁，有线档全程静默；新增「等待插入数据线」状态；默认 2K 分辨率 + 30/60fps 快捷档。
 
-## 0.1.1 更新内容
+## iCAR 03 专项说明
 
-仅文案修正，行为与 0.1.0 完全一致。
+本 fork 在 iCAR 03 车机上开发与实测，以下四点与这台车相关：
 
-- ICCOA CarLink 是小米、OPPO、vivo 联合发起的标准，因此应用的首页、「关于」「支持」页面与法务声明
-  统一改为并列书写「小米 CarWith / OPPO Car+ 车联 / vivo Jovi InCar」，不再只提小米。
-- 法务声明补充了 ICCOA CarLink 的说明，并把 OPPO、vivo 与小米、ICCOA、Google、比亚迪并列列出。
-- 新增繁体中文首页文案；此前 zh-TW 会回退到英文。
+1. **无线投屏请选择「WiFi 直连」，不要用「车载热点」。** 目前 iCAR 03 无法无线连接车载热点，选择「车载热点」时连接设置页会给出提示，待后续更新支持。
+2. **车机自己的 IP 常驻首页。** 首页卡片把当前 WiFi 站点 IP 显示为 `<ip>:5555`，直接 `adb connect <ip>:5555` 即可，无需另开工具查地址；未连 WiFi 时明确提示，不显示过期地址。
+3. **内置「关闭车机热点」工具**（`com.icar03.hotspot`，v1.0）随 APK 分发（assets → 点击安装）。因为各车机 ROM 不同，旁边配有「打开系统热点设置」按钮作兜底 —— 两个入口成对出现。
+4. **WiFi 直连需要关闭车机热点。** 这台车上热点与 WiFi Direct 共用射频，热点开着就连不上。首页提示只作建议、不阻塞连接，由你自行决定；「车载热点」模式下热点开启是正常态，提示会相应变化。
 
-## 0.1.0 更新内容
+### 手机怎么连
 
-首个公开版本。
+首页「手机连接指南」给出两条常见路径：
 
-- 车机端无线接收 ICCOA CarLink 手机端（小米 CarWith / OPPO Car+ 车联 / vivo Jovi InCar 等）：
-  6 位配对码显示在车机屏幕上，在手机上确认即可。
-- **30 秒重播看门狗**：车机在未连接状态下会重新发起广播，从而把手机上误关的配对弹窗叫回来，
-  且无需重启应用。
-- **完整继承基座的设置体系** —— 连接、显示、视频、输入、音频、备份、重置与诊断。
-- **继承的仪表盘与 HUD 投屏链路**，供开放了这些区域的车机使用，默认关闭。
-- 独立包名（`com.miauto.app`）与独立发布签名密钥，可与同车机上的其他接收端应用并存。
+- **OPPO / 通用无线连接：** 打开手机蓝牙 → 与车机配对 → 关闭车机热点 → 即可使用无线连接。
+- **小米 CarWith：** 到手机「设置 → 连接与提示」打开 → 与车机蓝牙配对 → 关闭车机热点 → 即可使用。
 
-## 特色功能
-
-以下每项都附带**实际状态**，而不只是功能承诺。
-
-### 1. 让车机接住手机互联
-
-应用把自己广播成一台 ICCOA CarLink 可以投到的车机 —— 小米 CarWith、OPPO Car+ 车联、
-vivo Jovi InCar 都连它；手机在附近设备列表里发现它，在手机上确认 6 位配对码，
-手机画面即出现在车机上。首次正常配对时，车机侧**无需按任何按钮**。
-
-车机端代码里仍保留了基座的 Android Auto 那一半。它现在只作为前台保活存在，其 AA 专属副作用
-已通过构建开关刻意关闭 —— 因为其中真正有害的那几项，会与 CarWith 会话争抢它投屏数据通道
-所需的 WiFi P2P 组与本地热点。
-
-### 2. 会自己回来的配对弹窗
-
-真正值得工程化应对的失败模式，是用户在手机上把配对弹窗关掉了：车机仍在广播，
-但手机不会自己再把弹窗弹出来，而此前的行为只能靠重启应用解决。
-
-MiAuto 在未连接时每 30 秒重新广播一次：
-
-| 机制 | 行为 |
-| --- | --- |
-| 看门狗 | `30 秒` 定时；到期若仍未连接 → 重播 → 再调度下一轮 |
-| 重播 = 停-启 | 广播帧不变时重复广播会被忽略，因此改成「停掉再起」 |
-| 绝不打断会话 | 会话建立中或画面已投出时跳过 |
-| 新码重置计时 | 用户拿到完整的 30 秒去确认 |
-| 手动入口 | 首页刷新按钮做即时重试；仅未连接时可见 |
-
-### 3. 仪表盘与 HUD 链路
-
-基座面向比亚迪已向第三方应用开放的仪表区域，以及挡风玻璃导航输出（箭头、距离、路名）。
-只要车机开放了这些区域，MiAuto 就保留了这两条链路。
-
-仪表投屏是**实验性**功能且**默认关闭**。若车机未向应用开放仪表区域，设置项会报告「功能不可用」
-而不是报错。仪表投屏按车机按需开启；其下方的投屏时机控件**始终显示** ——
-一个会隐藏自己的控件，与一个从未实现的功能无法区分。
-
-**这两条链路是继承来的，尚未与 MiAuto 的协议栈一起验证。**
+理论上所有安卓手机都可以连接本车机。首次正常配对时车机侧**无需按任何按钮**：手机发现车机、车机出现 6 位配对码、在手机上确认即可。
 
 ## 功能一览
 
-- 无线接收 ICCOA CarLink 手机端（小米 / OPPO / vivo 等）；手机可以放在兜里或无线充电板上。
-- 配对码自动出现，并带 30 秒重播看门狗（见上）。
-- 完整设置体系：连接、显示、视频、输入、音频、备份、重置与诊断。
-- 仪表盘镜像与挡风玻璃 HUD 导航，面向开放了这些区域的车机。
-- 车机友好的首页：大号配对码、刷新按钮、一个入口进设置。
-- 独立包名与签名密钥，可与其他接收端应用并存。
-- 下载页提供英文与简体中文；应用本身沿用基座带来的社区翻译。
+- 无线接收 ICCOA CarLink 手机（小米 / OPPO / vivo 等）；手机可以放兜里或无线充电板上。
+- 有线（USB AOA）模式作为无线的严格替代 —— 切 Tab 即断开当前通道，两者互不抢连接。
+- 配对码自动出现，带 30 秒重播看门狗；首页刷新按钮可即时重试。
+- 首页直接选投屏分辨率（2K / 1080p）与帧率（30 / 60fps）。
+- 应用内**更新检测**：读取 Gitee 发布页，提示下载安装，带 SHA-256 校验与签名校验；首页与设置里都有入口。
+- 内置热点关闭工具 + 系统热点设置兜底入口。
+- 首页显示车机 IP:5555，便于 adb 连接。
+- 完整设置体系（连接、显示、视频、输入、音频、备份、重置）—— 已移除用不上的「诊断」入口。
+- 仪表盘镜像与挡风玻璃 HUD 导航（实验性、默认关闭，尚未与本 fork 协议栈一起验证）。
+- 中英双语界面；独立包名与签名密钥，可与其他接收端应用并存。
 
-## 兼容性与安装
+## 安装 / 升级
 
-**已验证：** 在 Newland NLS-MT9055-GL（Android 11 / arm64）上，应用可安装、可启动、可广播、
-可显示配对码并完成一次 CarWith 会话，且配对码在冷启动后依然有效。
+1. 从 [Releases](https://gitee.com/guo-zhc/MiAuto/releases) 下载 `com.miauto.app_0.2.9.4.apk`。
+2. **请先卸载旧版 MiAuto。** 发布版用项目密钥签名；自行构建或用其他密钥签名的包无法覆盖安装，系统会报「应用未安装」。卸载也能避免旧 fork 残留的设置。手机配对会在首次启动时自动重建（车机会重新广播）。
+3. 在车机上允许安装未知来源 APK，然后安装。
+4. 打开 MiAuto 并在**停车状态**下完成设置；iCAR 03 请选择 **WiFi 直连**。
 
-**本 fork 自己验证过的设备：** HUAWEI ABR-AL60（Android 12 / API 31，arm64）—— 低端车机适配
-（兜底 BLE 广播、USB 配对、最低到安卓 9 的诊断导出）与冷启动实测都在这台机器上完成；
-小米平板 23043RP34C（Android 14 / API 34，arm64）—— 0.1.9 至 0.1.10.1 的投屏、音频焦点与
-昼夜判定都在这台机器上实测。
+应用也可自更新：点首页「软件更新检测升级」（或设置里的检查更新），从 Gitee 下载、校验 SHA-256 与签名，再优先用 root / Shizuku 静默安装，否则走系统安装界面（可能需要一次性授予「安装未知应用」权限）。
 
-**尚未验证：** 在比亚迪或其他量产车机上的安装与配对，以及仪表盘 / HUD 投屏链路。
-若你正好在用这类设备，请把自己当作早期测试者，并把现象反馈给我们。
+正常连接使用的最低版本：**Android 9（API 28）**。`minSdk 16` 仅为安装下限；ICCOA BLE 发现需 Android 8.0+ 且只在 9+ 实测通过。面向 Android 16（`compileSdk` / `targetSdk` 36）构建。
 
-### 最低 Android 版本
-
-| Flavor | minSdk | 最低 Android 版本 | 分发范围 |
-| --- | --- | --- | --- |
-| `github` | 16 | Android 4.1（Jelly Bean） | 本仓库发布页提供的 APK |
-| `playstore` | 21 | Android 5.0（Lollipop） | 仅 Google Play 构建 |
-
-**正常连接并使用的最低版本：Android 9（API 28）。** minSdk 16（Android 4.1）仅为安装下限；ICCOA 的 BLE 发现路径要求 Android 8.0（API 26）以上，且仅在 Android 9 及以上车机实测通过 —— 更低版本可能装得上、连不上。
-
-应用面向 Android 16（`compileSdk` / `targetSdk` 36）。少数功能在低于各自 API 门槛时自动降级 ——
-例如「最后一帧占位」需要 Android 8.0 / API 26，低版本直接跳过不占位 —— 因此「支持」指的是
-可以安装并运行，而非每项可选功能都可用。
-
-需要一台支持 ICCOA CarLink 的手机：小米 CarWith、OPPO Car+ 车联、vivo Jovi InCar，
-或设置里对应的投屏入口。这不是 Android Auto，也不是 Apple CarPlay。
-
-请参阅[安装文档](docs/INSTALL.md)，其中包含权限与安装途径说明。安装 APK 需要你的车机允许。
-**请在停车状态下完成设置。**
+已在 iCAR 03 车机、HUAWEI ABR-AL60（Android 12 / arm64）、小米平板 23043RP34C（Android 14 / arm64）、Newland NLS-MT9055-GL（Android 11 / arm64）验证。仪表 / HUD 链路与量产比亚迪车机未在本 fork 上验证。详见[安装文档](docs/INSTALL.md)。**请在停车状态下设置。**
 
 ## 构建
 
-需要 JDK 21、Android SDK 36、NDK `29.0.14206865`、CMake `3.22.1`。
-设置 `ANDROID_HOME`，或提供一份不入库的 `local.properties`（`sdk.dir=...`）。
-
-JDK 21 是硬性要求，不是建议：`gradle/gradle-daemon-jvm.properties` 把 `toolchainVersion` 钉在 21，
-因为 Kotlin 1.9.22 读不懂更新版本 JDK 的四段式版本号（JDK 25 上会直接崩在
-`IllegalArgumentException: 25.0.4.1`）。构建机（本地或 runner）必须能提供 JDK 21，否则要用
-`gradlew updateDaemonJvm --jvm-version=<可用的 LTS>` 重新生成该约束文件。
+需要 **JDK 21**（由 `gradle/gradle-daemon-jvm.properties` 固定）、Android SDK 36、NDK `29.0.14206865`、CMake `3.22.1`。设置 `ANDROID_HOME` 或提供一份不入库的 `local.properties`（`sdk.dir=...`）。
 
 ```sh
 ./gradlew :app:testGithubDebugUnitTest :app:assembleGithubDebug :app:assembleGithubRelease
 ```
 
-产物位于 `app/build/outputs/apk/github/` 下。
+产物位于 `app/build/outputs/apk/github/`。
 
-### ICCOA CarLink 协议层不在本仓库内
+**ICCOA 协议 SDK 的 dex 不在 git 中**（见 [app/libs/README.md](app/libs/README.md)），入库的只有 `app/stubs/` 下的签名存根 jar。缺少 dex 时构建仍成功，但 APK 不具备 CarWith 能力；存在时 `injectIccoaDex` 追加为新的 `classesN.dex`，再 zipalign 并重签。
 
-ICCOA CarLink（CarWith / Car+ 车联 / Jovi InCar 走的手机侧协议）以预编译 SDK 的形式引入，
-**该 SDK 不入 git**（见 [app/libs/README.md](app/libs/README.md)）。它在编译期的一半是一份纯签名存根
-`app/stubs/icar-sdk-stubs.jar`，这份**是入库的** —— 只用于类型检查，绝不会进 APK。
-
-缺少 SDK dex 时构建仍会成功，但产出的 APK 不具备 CarWith 能力。当 SDK dex 存在时，
-`injectIccoaDex` 会把它作为下一个空闲的 `classesN.dex` 追加进成品 APK，再 zipalign 并重签 ——
-因为改动 zip 会作废 AGP 的签名。该任务是 finalizer，因此做了幂等处理：追加前先剔除任何与
-SDK dex **逐字节相同**的历史注入副本，避免反复构建把 APK 撑大。
-
-### 签名
-
-当存在一份不入库的 `key.properties` 时，Release 构建会自动签名：
-
-```properties
-storeFile=/absolute/path/to/your-release-keystore.jks
-storePassword=YOUR_PRIVATE_PASSWORD
-keyAlias=YOUR_KEY_ALIAS
-keyPassword=YOUR_PRIVATE_PASSWORD
-```
-
-`storeFile` 可以相对于仓库根目录，也可以相对于 `app/` 模块，两种路径都会被尝试。
-切勿提交签名密钥与口令。自行构建的 APK 若与公开发布的版本签名不同，将无法覆盖安装。
-
-### 包名
+Release 签名依赖不入库的 `key.properties`（`storeFile` / `storePassword` / `keyAlias` / `keyPassword`）。切勿提交密钥。自构建 APK 若签名与公开发布版不同，无法覆盖安装。
 
 | 构建类型 | applicationId | 应用名 |
 | --- | --- | --- |
 | Release | `com.miauto.app` | MiAuto |
-| Debug（可共存） | `com.miauto.app.debug` | MiAuto |
+| Debug | `com.miauto.app.debug` | MiAuto |
 
-debug 包名让测试版可以与正式版装在同一台车机上。本仓库的 CI 只覆盖 `github` flavor。
+## 下载站
 
-## 网页
-
-静态下载页位于 `site/`，由 `scripts/build_site.py` 生成。编辑 `site/content.json` 与该脚本顶部的
-`BASE` / `REPO` / `VERSION` 常量，然后运行：
-
-```sh
-python3 scripts/build_site.py
-```
-
-**不要手工编辑 `site/*/index.html`** —— 下一次构建会覆盖它们。
-GitHub Actions 只把 `site/` 部署到 GitHub Pages。
+`site/` 下的静态页由 `scripts/build_site.py` 生成 —— 编辑 `site/content.json` 与脚本顶部的 `BASE` / `REPO` / `VERSION` 常量后运行 `python3 scripts/build_site.py`。不要手工改 `site/*/index.html`。
 
 ## 致谢与许可
 
-MiAuto 以 [DiAuto Pro](https://github.com/zutaozhong-hash/DiAuto-Pro) 为基座，
-后者是 [DiAuto](https://github.com/shihabal3amri/DiAuto) 的独立分支，
-再往前是 [Open Headunit](https://github.com/andreknieriem/open-headunit)，
-基于其贡献者与 [Michael Reid](https://github.com/mikereidis/headunit) 的工作。
+以 [DiAuto Pro](https://github.com/zutaozhong-hash/DiAuto-Pro) → [DiAuto](https://github.com/shihabal3amri/DiAuto) → [Open Headunit](https://github.com/andreknieriem/open-headunit) 为基座，基于其贡献者与 [Michael Reid](https://github.com/mikereidis/headunit) 的工作。采用 **AGPL-3.0** 许可，见 [LICENSE](LICENSE)。
 
-MiAuto 采用 **AGPL-3.0** 许可。见 [LICENSE](LICENSE) 与
-`COPYRIGHT_MICHAEL_REID_GPLv3AFFERO.txt` 中的原始版权声明。本仓库包含已发布应用的源码。
-
-本项目是独立的社区项目，与小米、OPPO、vivo、ICCOA、Google、比亚迪均**无隶属、授权或合作关系**。
-文中提及的 Android Auto、CarWith、Car+、Jovi InCar 及所有产品与公司名称，归各自所有者所有。
+本项目是独立社区项目，与小米、OPPO、vivo、ICCOA、Google、比亚迪、奇瑞均**无隶属、授权或合作关系**。文中提及的产品与公司名称归各自所有者所有。

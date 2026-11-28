@@ -94,6 +94,9 @@ class ConnectionSetupFragment : Fragment() {
         }
         if (pendingCarHotspotSetup || (settings.wifiConnectionMode == 3 && settings.nativeApTransport == 1)) {
             card(root, getString(R.string.setup_configure_hotspot)) { box ->
+                // iCAR03 实测定案（2026-11-28）：本车机目前无法无线连接车载热点，必须选 Wi-Fi 直连。
+                // 提示放在卡片最上方、用醒目色，避免用户按通用流程配完热点后才发现连不上。
+                text(box, getString(R.string.setup_car_hotspot_icar03_warning), 16, warn = true)
                 text(box, getString(R.string.setup_hotspot_instructions), 16)
                 text(box, when (com.andrerinas.openheadunit.utils.SoftApStateReader.read(requireContext())) {
                     com.andrerinas.openheadunit.aap.SoftApState.ENABLED -> getString(R.string.setup_hotspot_on)
@@ -315,10 +318,10 @@ class ConnectionSetupFragment : Fragment() {
         text(box, title, 22)
         body(box)
     }
-    private fun text(parent: LinearLayout, value: String, size: Int) {
+    private fun text(parent: LinearLayout, value: String, size: Int, warn: Boolean = false) {
         parent.addView(TextView(requireContext()).apply {
             text = value; textSize = size.toFloat()
-            setTextColor(color(if (size >= 22) R.color.da_text else R.color.da_muted))
+            setTextColor(color(if (warn) R.color.da_warn else if (size >= 22) R.color.da_text else R.color.da_muted))
             setPadding(0, dp(8), 0, dp(12))
         })
     }
