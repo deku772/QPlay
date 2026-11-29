@@ -79,7 +79,7 @@
     <string name="da_usb_hint">Pair this car in your phone’s Bluetooth settings first.</string>
     <string name="da_settings">Settings</string>
     <string name="da_settings_hint">Display, cluster and HUD.</string>
-    <string name="da_close">Car home</string>
+    <string name="da_close">Back to Home Screen</string>
     <string name="da_reconnect">Connect</string>
     <string name="da_resuming">Restoring the phone screen…</string>
     <string name="da_connect_failed">The link service is not ready yet — try again in a moment.</string>

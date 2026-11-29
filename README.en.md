@@ -6,7 +6,7 @@ MiAuto turns a car head unit into an **ICCOA CarLink receiver**: it mirrors Xiao
 
 This repository is the **iCAR 03** head-unit edition.
 
-Current version: **0.3.1** (versionCode 55)
+Current version: **0.3.3** (versionCode 57)
 
 ## Download & install
 
@@ -25,7 +25,7 @@ Current version: **0.3.1** (versionCode 55)
 ### Car hotspot (fallback)
 
 - Requires a phone that can join the car hotspot automatically: CarWith joins over Bluetooth after pairing, with no manual Wi-Fi step.
-- Use the bundled hotspot control tool (v1.3) to open and **pin** the hotspot; the name and password are restored after a car reboot. Wi-Fi and hotspot can run together.
+- Use the bundled hotspot control tool (v1.4) to open and **pin** the hotspot; the name and password are restored after a car reboot. Wi-Fi and hotspot can run together.
 - The car may stay offline; the phone falls back to mobile data.
 - Note: some phones (e.g. OPPO Car+) turn Wi-Fi off while connecting and therefore only work with Wi-Fi Direct.
 - MiAuto never toggles the hotspot - it stays under your control.

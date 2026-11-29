@@ -47,7 +47,7 @@
     <string name="da_usb_hint">请先在手机的蓝牙设置中与本车机配对。</string>
     <string name="da_settings">设置</string>
     <string name="da_settings_hint">显示、仪表与 HUD。</string>
-    <string name="da_close">车辆主屏幕</string>
+    <string name="da_close">返回主屏幕</string>
     <string name="da_reconnect">连接</string>
     <string name="da_resuming">正在恢复投屏画面…</string>
     <string name="da_connect_failed">车机连接服务尚未就绪，请稍后重试。</string>

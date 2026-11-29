@@ -88,7 +88,7 @@ class ConnectionSetupFragment : Fragment() {
                     if (index > 0) marginStart = dp(16)
                 } else LinearLayout.LayoutParams(-1, -2))
                 val selected = if (pendingCarHotspotSetup) mode == 1 else settings.wifiConnectionMode == 3 && settings.nativeApTransport == mode
-                button(option, if (selected) "✓  $title" else title, selected) {
+                button(option, title, selected) {
                     if (mode == 1) { pendingCarHotspotSetup = true; render() } else selectMode(mode)
                 }
                 text(option, hint, 16)

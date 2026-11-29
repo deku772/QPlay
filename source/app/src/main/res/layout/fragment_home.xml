@@ -502,9 +502,8 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 操作区（iCAR03，2026-11-28 用户要求）：设置 / 软件更新检测升级 / 车辆主屏幕
-             三个按钮统一放到 ADB 与连接指南下方、整行等宽靠左排列，不再拆分到右上角或右半边。
-             断开会话仅在连接时显示，单独一行避免挤窄主按钮。 -->
+        <!-- 操作区（iCAR03，2026-11-29 用户要求）：返回主屏幕 | 设置 | 软件更新检测升级
+             前两个按钮与更新检测一样用蓝色实心填充，整行等宽靠左排列。 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -512,18 +511,35 @@
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/settings_button"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:id="@+id/exit_button"
+                style="@style/Widget.MaterialComponents.Button"
                 android:layout_width="0dp"
                 android:layout_height="64dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
+                android:text="@string/da_close"
+                android:textAllCaps="false"
+                android:textColor="@color/da_background"
+                android:textSize="17sp"
+                app:backgroundTint="@color/da_accent"
+                app:cornerRadius="16dp"
+                />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/settings_button"
+                style="@style/Widget.MaterialComponents.Button"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
                 android:text="@string/da_settings"
                 android:textAllCaps="false"
+                android:textColor="@color/da_background"
                 android:textSize="17sp"
+                app:backgroundTint="@color/da_accent"
                 app:cornerRadius="16dp"
-                app:icon="@drawable/ic_settings_white"
-                app:iconTint="@color/da_accent" />
+                />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/update_check_button"
@@ -539,23 +555,7 @@
                 android:textSize="17sp"
                 app:backgroundTint="@color/da_accent"
                 app:cornerRadius="16dp"
-                app:icon="@drawable/ic_da_update"
-                app:iconTint="@color/da_accent" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/exit_button"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:minWidth="0dp"
-                android:text="@string/da_close"
-                android:textAllCaps="false"
-                android:textSize="17sp"
-                app:cornerRadius="16dp"
-                app:icon="@drawable/ic_home"
-                app:iconTint="@color/da_accent" />
+                />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
