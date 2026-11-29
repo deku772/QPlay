@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -21,6 +22,7 @@ import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.SystemHome
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.miauto.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
 
@@ -57,6 +59,23 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
     }
 
+    /** 赞赏二维码放大弹窗：二维码小图在卡片里点开看，方便手机扫。 */
+    private fun showRewardDialog() {
+        val size = (resources.displayMetrics.widthPixels * 0.55f).toInt()
+        val pad = size / 24
+        val image = ImageView(requireContext()).apply {
+            setImageResource(R.drawable.wechat_tip)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(pad, pad, pad, pad)
+            layoutParams = ViewGroup.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setView(image)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     /**
      * 首页常驻显示车机在已连接 WiFi 上的 IP + adb 端口 5555，省掉另开工具查地址。
      * 用 station IP（不是热点/AP 地址）—— adb connect <ip>:5555 走的就是这个网段。
@@ -75,6 +94,8 @@ class HomeFragment : Fragment() {
         // 首页左上角：品牌名后直接跟版本号（0.2.9.6 用户要求，便于一眼确认装的是哪版）。
         view.findViewById<TextView>(R.id.version_label)?.text =
             "v" + com.andrerinas.openheadunit.BuildConfig.VERSION_NAME
+        // 赞赏二维码（0.3.1 用户要求）：放在首页状态卡右半边，点开可放大扫码。
+        view.findViewById<View>(R.id.reward_qr)?.setOnClickListener { showRewardDialog() }
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }

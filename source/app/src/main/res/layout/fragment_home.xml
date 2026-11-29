@@ -271,62 +271,104 @@
                             android:textSize="14sp" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/connection_status"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:accessibilityLiveRegion="polite"
-                        android:text="@string/da_ready"
-                        android:textColor="@color/da_text"
-                        android:textSize="24sp" />
-
-                    <!-- Auto pairing code. Visible only while the SDK has handed one out; the
-                         fragment toggles this whole block so the card does not jump on connect. -->
                     <LinearLayout
-                        android:id="@+id/pairing_code_block"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:orientation="vertical"
-                        android:visibility="gone">
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
 
                         <TextView
+                            android:id="@+id/connection_status"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:letterSpacing="0.1"
-                            android:text="@string/da_pin_label"
-                            android:textColor="@color/da_accent"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/pairing_code"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:fontFamily="monospace"
-                            android:letterSpacing="0.18"
+                            android:layout_marginTop="12dp"
+                            android:accessibilityLiveRegion="polite"
+                            android:text="@string/da_ready"
                             android:textColor="@color/da_text"
-                            android:textSize="52sp"
-                            android:textStyle="bold" />
+                            android:textSize="24sp" />
+
+                        <!-- Auto pairing code. Visible only while the SDK has handed one out; the
+                             fragment toggles this whole block so the card does not jump on connect. -->
+                        <LinearLayout
+                            android:id="@+id/pairing_code_block"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:letterSpacing="0.1"
+                                android:text="@string/da_pin_label"
+                                android:textColor="@color/da_accent"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/pairing_code"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="monospace"
+                                android:letterSpacing="0.18"
+                                android:textColor="@color/da_text"
+                                android:textSize="52sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Manual retry for the pairing code. The link already re-broadcasts every
+                             30 seconds, but a phone whose dialog was dismissed will not come back on
+                             its own, and waiting out the cycle is a poor experience from the driver's
+                             seat. Hidden once connected (see HomeFragment.render). -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/refresh_pin_button"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="56dp"
+                            android:layout_marginTop="16dp"
+                            android:minWidth="0dp"
+                            android:text="@string/da_refresh_pin"
+                            android:textAllCaps="false"
+                            android:textColor="@color/da_accent"
+                            android:textSize="15sp"
+                            app:cornerRadius="16dp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="24dp"
+                            android:layout_weight="1"
+                            android:gravity="center_horizontal|center_vertical"
+                            android:orientation="vertical">
+
+                                <ImageView
+                                android:id="@+id/reward_qr"
+                                android:layout_width="190dp"
+                                android:layout_height="wrap_content"
+                                android:adjustViewBounds="true"
+                                android:contentDescription="@string/setup_reward_qr_desc"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/wechat_tip" />
+
+                                <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/setup_reward_caption"
+                                android:textColor="@color/da_muted"
+                                android:textSize="14sp" />
+                        </LinearLayout>
+
                     </LinearLayout>
 
-                    <!-- Manual retry for the pairing code. The link already re-broadcasts every
-                         30 seconds, but a phone whose dialog was dismissed will not come back on
-                         its own, and waiting out the cycle is a poor experience from the driver's
-                         seat. Hidden once connected (see HomeFragment.render). -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/refresh_pin_button"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="56dp"
-                        android:layout_marginTop="16dp"
-                        android:minWidth="0dp"
-                        android:text="@string/da_refresh_pin"
-                        android:textAllCaps="false"
-                        android:textColor="@color/da_accent"
-                        android:textSize="15sp"
-                        app:cornerRadius="16dp" />
 
                     <!-- Contextual only: appears when a phone is already connected, so leaving the
                          projection screen does not strand the user on a screen with no way back. -->
@@ -473,27 +515,29 @@
                 android:id="@+id/settings_button"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="64dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
                 android:text="@string/da_settings"
                 android:textAllCaps="false"
-                android:textSize="15sp"
+                android:textSize="17sp"
                 app:cornerRadius="16dp"
                 app:icon="@drawable/ic_settings_white"
                 app:iconTint="@color/da_accent" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/update_check_button"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.MaterialComponents.Button"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="64dp"
                 android:layout_marginStart="8dp"
-                android:layout_weight="1"
+                android:layout_weight="1.5"
                 android:minWidth="0dp"
                 android:text="@string/home_update_check"
                 android:textAllCaps="false"
-                android:textSize="15sp"
+                android:textColor="@color/da_background"
+                android:textSize="17sp"
+                app:backgroundTint="@color/da_accent"
                 app:cornerRadius="16dp"
                 app:icon="@drawable/ic_da_update"
                 app:iconTint="@color/da_accent" />
@@ -502,13 +546,13 @@
                 android:id="@+id/exit_button"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="64dp"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
                 android:text="@string/da_close"
                 android:textAllCaps="false"
-                android:textSize="15sp"
+                android:textSize="17sp"
                 app:cornerRadius="16dp"
                 app:icon="@drawable/ic_home"
                 app:iconTint="@color/da_accent" />
@@ -528,16 +572,5 @@
             app:backgroundTint="@color/da_surface"
             app:cornerRadius="16dp" />
 
-        <!-- Legal footer: MiAuto is an independent project, not a BYD / ICCOA / Xiaomi product. -->
-        <TextView
-            android:id="@+id/legal_footer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:alpha="0.7"
-            android:lineSpacingExtra="3dp"
-            android:text="@string/da_legal"
-            android:textColor="@color/da_muted"
-            android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

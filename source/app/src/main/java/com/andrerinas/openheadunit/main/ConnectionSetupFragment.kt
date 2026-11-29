@@ -105,7 +105,6 @@ class ConnectionSetupFragment : Fragment() {
                     else -> getString(R.string.setup_hotspot_unknown)
                 }, 16)
                 button(box, getString(R.string.setup_open_car_hotspot_settings)) { openSystem(Intent("com.android.settings.WIFI_TETHER_SETTINGS")) }
-                addRewardQr(box)
                 // 热点读写已收敛为“从车机读取”一个按钮（2026-11-16 用户决策）：反射通就填，
                 // 不通就无障碍自动抓，都不行提示一句，不再单设“写入”入口。
                 addHotspotReadButton(box)
@@ -343,50 +342,6 @@ class ConnectionSetupFragment : Fragment() {
             setOnClickListener { action() }
             parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
-    /** 赞赏二维码（2026-11-29 用户提供）：缩略图放在「打开车载热点设置」下方，点开可放大到屏幕 60% 宽。 */
-    private fun addRewardQr(box: LinearLayout) {
-        val ctx = requireContext()
-        val column = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(16), 0, dp(4))
-        }
-        val qr = ImageView(ctx).apply {
-            setImageResource(R.drawable.wechat_tip)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = getString(R.string.setup_reward_qr_desc)
-            setOnClickListener { showRewardDialog() }
-        }
-        // 固定宽度 + adjustViewBounds：高度按原图 1:1 推导，不会被拉伸变形。
-        column.addView(qr, LinearLayout.LayoutParams(dp(220), LinearLayout.LayoutParams.WRAP_CONTENT))
-        column.addView(TextView(ctx).apply {
-            text = getString(R.string.setup_reward_caption)
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(color(R.color.da_muted))
-            setPadding(0, dp(6), 0, 0)
-        }, LinearLayout.LayoutParams(-1, -2))
-        box.addView(column, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-    }
-
-    private fun showRewardDialog() {
-        val ctx = requireContext()
-        val width = (resources.displayMetrics.widthPixels * 0.6f).toInt()
-        val image = ImageView(ctx).apply {
-            setImageResource(R.drawable.wechat_tip)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = getString(R.string.setup_reward_qr_desc)
-        }
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle(getString(R.string.setup_reward_caption))
-            .setView(image, dp(24), dp(16), dp(24), 0)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-            .window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun color(id: Int) = ContextCompat.getColor(requireContext(), id)
 }
