@@ -80,7 +80,7 @@ class SettingsFragment : Fragment() {
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "screenOrientation", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
         "steeringWheelKeys",
-        "keymap", "version", "checkUpdate", "about"
+        "keymap", "checkUpdate", "about"
     )
 
     // Local state to hold changes before saving
@@ -771,11 +771,6 @@ class SettingsFragment : Fragment() {
         // --- Wireless Connection ---
         items.add(SettingItem.CategoryHeader("wirelessConnection", R.string.category_wireless))
 
-        // Add 2.4GHz Warning Banner
-        items.add(SettingItem.InfoBanner(
-            stableId = "wireless24ghzWarning",
-            textResId = R.string.wireless_24ghz_warning
-        ))
 
         val wirelessModeOptions = listOf(
             getString(R.string.wireless_mode_helper),
@@ -1974,12 +1969,6 @@ class SettingsFragment : Fragment() {
         // --- Info Settings ---
         items.add(SettingItem.CategoryHeader("info", R.string.category_info))
 
-        items.add(SettingItem.SettingEntry(
-            stableId = "version",
-            nameResId = R.string.version,
-            value = BuildConfig.VERSION_NAME,
-            onClick = { /* Read only */ }
-        ))
 
         // 检查更新：红点 = UpdateChecker 里有待提示的新版本（冷启动自动检测或上轮手动检测留下）
         val pendingUpdate = UpdateChecker.pendingRelease(requireContext())
@@ -1992,18 +1981,6 @@ class SettingsFragment : Fragment() {
             onClick = { updateController.start() }
         ))
 
-        items.add(SettingItem.SettingEntry(
-            stableId = "support",
-            nameResId = R.string.support,
-            value = getString(R.string.support_description),
-            onClick = {
-                try {
-                    findNavController().navigate(R.id.action_settingsFragment_to_supportFragment)
-                } catch (e: Exception) {
-                    // Failover
-                }
-            }
-        ))
 
         items.add(SettingItem.SettingEntry(
             stableId = "about",

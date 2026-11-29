@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
 import android.text.InputType
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -69,10 +70,11 @@ class ConnectionSetupFragment : Fragment() {
         text(root, getString(R.string.setup_saved_details_hint), 16)
         card(root, getString(R.string.setup_choose_connection)) { box ->
             // 启动页的 Tab（在主页"已断开连接"卡片上，2026-11-17 用户决策）才是"无线/有线"的选择处；
-            // 这里只保留无线两档：Wi-Fi Direct / 车载热点。
+            // 这里只保留无线两档。2026-11-29 用户决策：Wi-Fi 直连为主（兼容性最好，OPPO 也只能用直连），
+            // 车载热点降为备选。
             val options = listOf(
-                Triple(1, getString(R.string.setup_built_in_car_hotspot), getString(R.string.setup_car_hotspot_hint)),
-                Triple(0, getString(R.string.setup_wi_fi_direct), getString(R.string.setup_wifi_direct_hint))
+                Triple(0, getString(R.string.setup_wi_fi_direct), getString(R.string.setup_wifi_direct_hint)),
+                Triple(1, getString(R.string.setup_built_in_car_hotspot), getString(R.string.setup_car_hotspot_hint))
             )
             val wide = resources.configuration.screenWidthDp >= 850
             val choices = LinearLayout(requireContext()).apply {
@@ -94,9 +96,8 @@ class ConnectionSetupFragment : Fragment() {
         }
         if (pendingCarHotspotSetup || (settings.wifiConnectionMode == 3 && settings.nativeApTransport == 1)) {
             card(root, getString(R.string.setup_configure_hotspot)) { box ->
-                // iCAR03 实测定案（2026-11-28）：本车机目前无法无线连接车载热点，必须选 Wi-Fi 直连。
-                // 提示放在卡片最上方、用醒目色，避免用户按通用流程配完热点后才发现连不上。
-                text(box, getString(R.string.setup_car_hotspot_icar03_warning), 16, warn = true)
+                // iCAR03（2026-11-29 用户决策）：车载热点是备选方式 —— 部分手机（如 OPPO Car+）连接时
+                // 会关闭 Wi-Fi、只能走直连，所以默认推荐 Wi-Fi 直连；这里仍保留完整的开热点引导。
                 text(box, getString(R.string.setup_hotspot_instructions), 16)
                 text(box, when (com.andrerinas.openheadunit.utils.SoftApStateReader.read(requireContext())) {
                     com.andrerinas.openheadunit.aap.SoftApState.ENABLED -> getString(R.string.setup_hotspot_on)
@@ -104,11 +105,18 @@ class ConnectionSetupFragment : Fragment() {
                     else -> getString(R.string.setup_hotspot_unknown)
                 }, 16)
                 button(box, getString(R.string.setup_open_car_hotspot_settings)) { openSystem(Intent("com.android.settings.WIFI_TETHER_SETTINGS")) }
+                addRewardQr(box)
                 // 热点读写已收敛为“从车机读取”一个按钮（2026-11-16 用户决策）：反射通就填，
                 // 不通就无障碍自动抓，都不行提示一句，不再单设“写入”入口。
                 addHotspotReadButton(box)
                 if (hotspotActionResult != null) text(box, hotspotActionResult!!, 16)
                 button(box, if (pendingCarHotspotSetup) getString(R.string.setup_save_and_use_hotspot) else getString(R.string.setup_edit_hotspot, settings.hotspotSsid.ifEmpty { getString(R.string.setup_not_set) })) { editHotspot(pendingCarHotspotSetup) }
+                // 已保存过热点凭据：不必再填一遍，一键启用该模式（0.2.9.6）。
+                if (pendingCarHotspotSetup && settings.hotspotSsid.isNotBlank()) {
+                    button(box, getString(R.string.setup_use_saved_hotspot, settings.hotspotSsid)) {
+                        selectMode(1)
+                    }
+                }
                 if (pendingCarHotspotSetup) text(box, getString(R.string.setup_hotspot_pending), 16)
 
                 // 「自动开启热点」开关已移除（2026-10-30）：热点开关的所有权交还用户。
@@ -335,6 +343,50 @@ class ConnectionSetupFragment : Fragment() {
             setOnClickListener { action() }
             parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
+    /** 赞赏二维码（2026-11-29 用户提供）：缩略图放在「打开车载热点设置」下方，点开可放大到屏幕 60% 宽。 */
+    private fun addRewardQr(box: LinearLayout) {
+        val ctx = requireContext()
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(16), 0, dp(4))
+        }
+        val qr = ImageView(ctx).apply {
+            setImageResource(R.drawable.wechat_tip)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = getString(R.string.setup_reward_qr_desc)
+            setOnClickListener { showRewardDialog() }
+        }
+        // 固定宽度 + adjustViewBounds：高度按原图 1:1 推导，不会被拉伸变形。
+        column.addView(qr, LinearLayout.LayoutParams(dp(220), LinearLayout.LayoutParams.WRAP_CONTENT))
+        column.addView(TextView(ctx).apply {
+            text = getString(R.string.setup_reward_caption)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.da_muted))
+            setPadding(0, dp(6), 0, 0)
+        }, LinearLayout.LayoutParams(-1, -2))
+        box.addView(column, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    }
+
+    private fun showRewardDialog() {
+        val ctx = requireContext()
+        val width = (resources.displayMetrics.widthPixels * 0.6f).toInt()
+        val image = ImageView(ctx).apply {
+            setImageResource(R.drawable.wechat_tip)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = getString(R.string.setup_reward_qr_desc)
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(getString(R.string.setup_reward_caption))
+            .setView(image, dp(24), dp(16), dp(24), 0)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+            .window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun color(id: Int) = ContextCompat.getColor(requireContext(), id)
 }

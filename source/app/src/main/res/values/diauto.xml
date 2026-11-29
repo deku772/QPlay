@@ -41,16 +41,16 @@
     <string name="da_ready">Waiting for your phone</string>
     <!-- 热点提示（iCAR03，2026-11-28）：仅提示、不强制。ap 模式热点开为正常态；p2p 模式热点开仅作建议。 -->
     <string name="hotspot_off_notice">Car hotspot is OFF — the wireless radio is free for projection.</string>
-    <string name="hotspot_on_warning">Tip: the car hotspot is ON. It may occupy the wireless radio — if connection fails, turn it off in system settings or switch to USB.</string>
-    <string name="hotspot_ap_on_notice">Car hotspot mode: hotspot is ON — ready to connect. Keep it on.</string>
+    <string name="hotspot_on_warning">Tip: the car hotspot is ON and may compete with Wi-Fi Direct for the radio. If the wireless link fails, turn it off or switch to Car hotspot / USB.</string>
+    <string name="hotspot_ap_on_notice">Car hotspot mode: the hotspot is ON. No manual join needed - just tap Connect. Keep it on, and pin it with the hotspot control tool if possible.</string>
     <!-- 首页车机 IP（iCAR03，2026-11-28）：WiFi 站点 IP + adb 端口 5555，免用其他工具查地址。 -->
     <string name="home_ip_label">HEAD UNIT IP · ADB PORT</string>
     <string name="home_ip_address">%1$s:5555</string>
     <string name="home_ip_unavailable">No WiFi connection</string>
     <!-- 手机连接指南（iCAR03，2026-11-28）：OPPO/通用 + 小米 CarWith。 -->
     <string name="home_carlink_guide">PHONE SETUP GUIDE</string>
-    <string name="home_carlink_oppo">OPPO / generic wireless: turn on phone Bluetooth → pair with this car → turn the car hotspot OFF → wireless connection is ready.</string>
-    <string name="home_carlink_xiaomi">Xiaomi CarWith: open Settings → Connection &amp; sharing / Connection &amp; prompts on the phone → pair with this car over Bluetooth → turn the car hotspot OFF → ready to use.</string>
+    <string name="home_carlink_oppo">OPPO: Wi-Fi Direct only. Turn on phone Bluetooth -> pair with the car -> turn the car hotspot OFF -> pick the car in Car+.</string>
+    <string name="home_carlink_xiaomi">Xiaomi CarWith: enable it in Settings -> Connection &amp; sharing -> pair with the car over Bluetooth -> turn the car hotspot OFF (Wi-Fi Direct) -> connect.</string>
     <string name="home_carlink_all_android">In principle, any Android phone can connect to this head unit.</string>
     <!-- 首页「软件更新检测升级」按钮（iCAR03，2026-11-28）：与设置页共用 UpdatePromptController。 -->
     <string name="home_update_check">Check for updates</string>
@@ -58,10 +58,10 @@
     <string name="cast_res_2k">2K</string>
     <string name="cast_res_1080">1080p</string>
     <string name="cast_res_changed">Resolution changed — reconnect to apply.</string>
-    <!-- 热点关闭工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
-    <string name="hotspot_tool_install">Install hotspot-off tool</string>
-    <string name="hotspot_tool_open">Open hotspot-off tool</string>
-    <string name="hotspot_tool_installed">Hotspot-off tool installed</string>
+    <!-- 热点控制工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
+    <string name="hotspot_tool_install">Install hotspot control tool</string>
+    <string name="hotspot_tool_open">Open hotspot control tool</string>
+    <string name="hotspot_tool_installed">Hotspot control tool installed</string>
     <string name="hotspot_tool_failed">Hotspot tool not available — try again</string>
     <string name="hotspot_open_system_settings">Open system hotspot settings</string>
     <string name="da_connecting">Connecting to your phone…</string>
@@ -88,7 +88,7 @@
     <string name="da_waiting_usb">Waiting for USB cable</string>
     <string name="da_waiting_usb_hint">USB wired mode: the car has stopped wireless advertising. Plug in the data cable to connect — unplug to stop.</string>
     <string name="da_waiting_hotspot">Waiting for the car hotspot</string>
-    <string name="da_waiting_hotspot_hint">The car is not advertising yet: this car uses the Car hotspot connection mode, and its hotspot is off. Turn the hotspot on in system settings, come back and tap Connect.</string>
+    <string name="da_waiting_hotspot_hint">The car is not advertising yet: Car hotspot mode is selected but the hotspot is off. Turn it on (and pin it) in system settings, come back and tap Connect.</string>
     <string name="da_hotspot_ready">Car hotspot ready</string>
     <string name="da_hotspot_ready_hint">The car hotspot is on. Tap Connect to start advertising — MiAuto never switches the hotspot on or off.</string>
     <string name="da_pair">Pair a phone</string>
@@ -105,7 +105,7 @@
     <string name="da_permissions">Permissions</string>
     <string name="da_permissions_hint">Check Bluetooth, microphone and location access.</string>
     <string name="da_about">About MiAuto</string>
-    <string name="da_about_hint">Version, licenses and open-source credits.</string>
+    <string name="da_about_hint">Version, repository and downloads.</string>
     <string name="da_saved_hint">Changes to video settings apply on your next connection.</string>
     <string name="da_settings_subtitle">Tune your display, sound and connection.</string>
     <string name="da_bluetooth_music">Music through car Bluetooth</string>
@@ -114,4 +114,7 @@
     <string name="cast_fps_30">30 fps</string>
     <string name="cast_fps_60">60 fps</string>
     <string name="da_legal">MiAuto is an independent third-party open-source project, built on DiAuto Pro and Open Headunit. It is not affiliated with, authorized by or endorsed by BYD, ICCOA, Google, Xiaomi, OPPO, vivo or their trademark owners. ICCOA CarLink is an in-car connectivity standard jointly initiated by Xiaomi, OPPO and vivo; Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar are its three phone-side front ends, and MiAuto is an independent receiver for it on the car side. All names and trademarks belong to their respective owners. This project is provided for learning and technical exchange only. Do not use it commercially. You are responsible for any consequences of its use.</string>
+    <string name="hotspot_ap_off_notice">Car hotspot mode: the hotspot is OFF. Turn it on and pin it (system settings or the hotspot control tool), then come back to connect.</string>
+    <string name="hotspot_ap_unknown_notice">Car hotspot mode: this head unit does not report the hotspot state. Please confirm it is ON and pinned in system settings.</string>
+    <string name="hotspot_usb_notice">USB cable mode: the car hotspot is not needed. Plug in to connect - the most stable mode.</string>
 </resources>

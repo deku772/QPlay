@@ -1682,7 +1682,8 @@ class Settings(private val context: Context) {
     // another mode's selector is how the two call sites of the old usesWifiDirect() drifted apart.
     var nativeApTransport: Int
         get() {
-            val stored = prefs.getInt("native-ap-transport", 1)
+            // 2026-11-29 用户决策：默认 Wi-Fi 直连（0），车载热点降为备选。
+            val stored = prefs.getInt("native-ap-transport", 0)
             return if (stored == 2) {
                 prefs.edit().putInt("native-ap-transport", 1).apply()
                 1

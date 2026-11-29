@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import com.andrerinas.openheadunit.utils.AppLog
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -51,19 +52,16 @@ object UpdateChecker {
     /** 下载→安装的分阶段回调（主线程）。 */
     sealed class Stage {
         object Downloading : Stage()
-        object Installing : Stage()
-        object Installed : Stage()
 
         /**
-         * 需要拉起系统安装界面。
+         * 拉起系统安装程序（用户手动点「安装」）。
          *
-         * @param pmFailure 静默安装失败的 pm 错误码（无提权通道时为 null）——
-         *   UI 据此区分「无 root/Shizuku」与「静默装失败」两种回退提示
+         * 0.2.9.6 起更新流程**只走系统安装器**：不再尝试 root/Shizuku 静默安装，
+         * 因此这里不再需要 pmFailure。
          */
         data class NeedsSystem(
             val intent: Intent,
-            val reason: String,
-            val pmFailure: String? = null
+            val reason: String
         ) : Stage()
 
         /**
@@ -79,6 +77,10 @@ object UpdateChecker {
     fun isChecking(): Boolean = checkInFlight.get()
 
     fun isDownloading(): Boolean = downloadInFlight.get()
+
+    /** 已下载到本地的同一版本（仅判断文件存在；sha 校验在下载器复用路径里做）。 */
+    fun cachedApk(context: Context, release: RemoteRelease): File? =
+        UpdateDownloader.cachedApk(context.applicationContext, release)
 
     /** 总开关每次现读（灰度期默认关）。 */
     fun isEnabled(context: Context): Boolean {
@@ -200,24 +202,22 @@ object UpdateChecker {
     }
 
     /**
-     * 安装分发编排（下载在后台线程发起，本方法再起一条分发线程）。
+     * 安装分发：**只拉起系统安装程序**，由用户手动确认安装（0.2.9.6 用户要求）。
      *
-     * 线程契约（见 [InstallDispatcher]）：
-     *  - 会话重查 + 同签名预校验：只读/PM 调用，走分发线程（后台）；
-     *  - 提权通道（root/Shizuku 授权弹窗）：回主线程；
-     *  - `pm install`（阻塞数秒）：再起后台线程，结果回主线程 —— 不压主线程防 ANR。
+     * 不再走 root / Shizuku 静默安装：
+     *  - 静默安装会在安装瞬间杀进程重启，正在投屏时直接黑屏，风险最高；
+     *  - 系统安装器自己会做签名校验，比应用内预检更准（QCX 等机型上预检会误报）；
+     *  - 用户明确要求「只弹安装界面，手动点安装」。
      */
     private fun dispatchInstall(
         context: Context,
         downloaded: UpdateDownloader.Result.Success,
         onStage: (Stage) -> Unit
     ) {
-        val dispatcher = InstallDispatcher(context)
         Thread({
             try {
-                // 分发层会话重查（方案 §5.6「UI 层 + 分发层双重拦」）：UI 只在点击时查过一次，
-                // 而下载要 30–60s —— 期间用户开始投屏的话，root/Shizuku 静默装会杀进程重启，
-                // 等于主动制造断链黑屏（本 App 最不可触碰的不变量）。安装包保留，会话结束后重试。
+                // 下载可能耗时 30–60s，期间用户可能已经开始投屏：仍然推迟到会话结束，
+                // 安装包保留，下次点「检查更新」直接复用（不会重新下载）。
                 if (isCastActive(context)) {
                     AppLog.w("更新安装：下载完成但投屏会话已开始，推迟安装（安装包已保留）")
                     postMain {
@@ -226,53 +226,11 @@ object UpdateChecker {
                     downloadInFlight.set(false)
                     return@Thread
                 }
-                if (!dispatcher.signatureOk(downloaded.apk)) {
-                    postMain {
-                        onStage(Stage.Failed("signature mismatch", UpdateFailKind.SIGNATURE_MISMATCH))
-                    }
-                    downloadInFlight.set(false)
-                    return@Thread
-                }
+                val intent = InstallDispatcher(context).systemInstallIntent(downloaded.apk)
+                AppLog.i("更新安装：拉起系统安装程序 ${downloaded.apk.absolutePath}（等待用户手动安装）")
                 postMain {
-                    onStage(Stage.Installing)
-                    val via = dispatcher.privilegedChannel() // root/Shizuku 授权弹窗（主线程）
-                    if (via == null) {
-                        AppLog.i("更新安装：无 root/Shizuku 提权通道，回退系统安装界面")
-                        onStage(
-                            Stage.NeedsSystem(
-                                dispatcher.systemInstallIntent(downloaded.apk),
-                                "shell install unavailable"
-                            )
-                        )
-                        downloadInFlight.set(false)
-                        return@postMain
-                    }
-                    Thread({
-                        try {
-                            when (val r = dispatcher.silentInstall(downloaded.apk, via)) {
-                                is InstallDispatcher.Result.InstalledSilently -> {
-                                    AppLog.i("更新安装：静默安装成功，进程即将被系统结束")
-                                    postMain {
-                                        clearPending(context)
-                                        onStage(Stage.Installed)
-                                        downloadInFlight.set(false)
-                                    }
-                                }
-                                is InstallDispatcher.Result.NeedsSystemInstaller -> {
-                                    postMain {
-                                        onStage(Stage.NeedsSystem(r.intent, r.reason, r.pmFailure))
-                                        downloadInFlight.set(false)
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) {
-                            AppLog.w("更新安装：未预期异常 ${e.javaClass.simpleName}: ${e.message}")
-                            postMain {
-                                onStage(Stage.Failed(e.message ?: "unknown"))
-                                downloadInFlight.set(false)
-                            }
-                        }
-                    }, "miauto-update-install").start()
+                    onStage(Stage.NeedsSystem(intent, "system installer"))
+                    downloadInFlight.set(false)
                 }
             } catch (e: Exception) {
                 AppLog.w("更新安装：分发未预期异常 ${e.javaClass.simpleName}: ${e.message}")

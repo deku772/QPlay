@@ -72,6 +72,9 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, state: Bundle?) {
         updateIpAddress()
+        // 首页左上角：品牌名后直接跟版本号（0.2.9.6 用户要求，便于一眼确认装的是哪版）。
+        view.findViewById<TextView>(R.id.version_label)?.text =
+            "v" + com.andrerinas.openheadunit.BuildConfig.VERSION_NAME
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
@@ -132,7 +135,7 @@ class HomeFragment : Fragment() {
                 render(app.icocaBridge.state.value)
             }
         }
-        // 热点关闭工具（iCAR03，2026-11-17）：「关闭车机热点」App（com.icar03.hotspot）内置分发。
+        // 热点控制工具（iCAR03，2026-11-29 由「关闭工具」更名为「控制工具」）：「热点控制工具」App（com.icar03.hotspot）内置分发。
         // 已装 → 直接拉起；未装 → assets 复制 APK 后走 InstallDispatcher（root/Shizuku 静默装，
         // 否则系统安装界面 —— 与应用内 OTA 同一条通道，首次需一次性「允许安装未知应用」授权）。
         view.findViewById<View>(R.id.hotspot_tool_button)?.setOnClickListener {
@@ -153,8 +156,8 @@ class HomeFragment : Fragment() {
                 )
             }
         }
-        // 手动打开系统热点设置（iCAR03，2026-11-28）：车机 ROM 各异，内置「热点关闭工具」未必
-        // 适配所有机型；给一个直连系统热点页的入口，让用户自行关闭热点（仅提示、不强制）。
+        // 手动打开系统热点设置（iCAR03，2026-11-29）：车机 ROM 各异，内置「热点控制工具」未必
+        // 适配所有机型；给一个直连系统热点页的入口，让用户自行打开并固定热点（仅提示、不强制）。
         view.findViewById<View>(R.id.hotspot_system_settings_button)?.setOnClickListener {
             com.andrerinas.openheadunit.utils.SystemIntentLauncher.open(
                 requireContext(),
@@ -239,28 +242,42 @@ class HomeFragment : Fragment() {
         }
         view.findViewById<TextView>(R.id.connection_status)?.text = status
 
-        // 热点提示（iCAR03，2026-11-28 修订：由「强制要求关闭」降级为「仅提示」）：
-        // · 当前为「车载热点」连接方式（ap）：热点开着是正常态，给正向提示，绝不要求用户关闭
-        //   ——否则与该模式「需要热点开着」互相矛盾，形成关也错开也错的死锁；
+        // 热点提示（iCAR03，2026-11-29 修订：车载热点改为推荐方式）：
+        // · 「车载热点」连接方式（ap）：热点开着是正常态，给正向提示；关着时明确提示去打开并固定
+        //   ——不再要求用户关闭（关掉反而连不上）；
         // · Wi-Fi 直连（p2p）：热点与 P2P 抢射频，开着用温和文案提醒「可能连不上」，仅作建议；
         // · USB 有线档：不抢射频，只提示热点已关。
-        // 任一档都不阻塞连接动作 —— 关闭热点只是提示，用户可自行决定（见输入 2026-11-28）。
+        // 任一档都不阻塞连接动作 —— 热点开关只是提示，用户可自行决定。
         view.findViewById<TextView>(R.id.hotspot_notice)?.let { notice ->
             val carHotspotMode = !app.settings.usbLinkPreferred &&
                 app.settings.wifiConnectionMode == 3 && app.settings.nativeApTransport == 1
-            val hotspotOn = com.miauto.app.CarHotspotStatus.probe(requireContext()) ==
-                com.miauto.app.HotspotState.ENABLED
+            val hotspotState = com.miauto.app.CarHotspotStatus.probe(requireContext())
+            val hotspotOn = hotspotState == com.miauto.app.HotspotState.ENABLED
             when {
                 carHotspotMode && hotspotOn -> {
                     notice.setText(R.string.hotspot_ap_on_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_ok))
+                }
+                carHotspotMode && hotspotState == com.miauto.app.HotspotState.UNKNOWN -> {
+                    // 部分车机 ROM 读不到 AP 状态：不能断言「已关闭」，只提示自行确认。
+                    notice.setText(R.string.hotspot_ap_unknown_notice)
+                    notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
+                }
+                carHotspotMode -> {
+                    // 车载热点方式但热点没开：这是最常见的「配好了却连不上」原因，给出可执行指引。
+                    notice.setText(R.string.hotspot_ap_off_notice)
+                    notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
                 }
                 !app.settings.usbLinkPreferred && hotspotOn -> {
                     notice.setText(R.string.hotspot_on_warning)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
                 }
                 else -> {
-                    notice.setText(R.string.hotspot_off_notice)
+                    // USB 档不关心热点；只有 Wi-Fi 直连档才用「热点已关，射频可用」这句。
+                    notice.setText(
+                        if (app.settings.usbLinkPreferred) R.string.hotspot_usb_notice
+                        else R.string.hotspot_off_notice
+                    )
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
                 }
             }

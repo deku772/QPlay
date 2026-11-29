@@ -893,11 +893,10 @@
     <string name="setup_intro">一次设置，下次出行即可使用。</string>
     <string name="setup_saved_details_hint">信息会保持保存。更改将在下次连接时生效。</string>
     <string name="setup_choose_connection">1 · 选择连接方式</string>
-    <string name="setup_built_in_car_hotspot">车载热点</string>
-    <string name="setup_car_hotspot_hint">仍通过 Wi-Fi Direct（P2P）与手机连接：手机无法通过车机热点访问互联网，连接后手机端也不会显示已连接 Wi-Fi 的提示。数据经局域网传输、连接更稳定；需要您手动开启车载热点。</string>
-    <string name="setup_car_hotspot_icar03_warning">iCAR03 请选择「Wi-Fi 直连」：本车机目前无法通过无线连接车载热点，等待后续更新。</string>
-    <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
-    <string name="setup_wifi_direct_hint">备选方式 · 需要打开车辆 Wi-Fi 开关。2.4 GHz 连接可能卡顿。</string>
+    <string name="setup_built_in_car_hotspot">车载热点（备选）</string>
+    <string name="setup_car_hotspot_hint">备选 · 需要手机支持自动加入车机热点：先在车机打开并固定热点（可用热点控制工具锁定名称和密码），CarWith 会通过蓝牙自动加入。车机没有网络也不影响投屏，手机会自动使用移动数据。注意：OPPO 等部分手机的 Car+ 在连接时会关闭 Wi-Fi，只能使用「Wi-Fi 直连」。</string>
+    <string name="setup_wi_fi_direct">Wi-Fi 直连（推荐）</string>
+    <string name="setup_wifi_direct_hint">推荐 · 兼容性最好：手机会建立 Wi-Fi 直连，不需要车机热点。连接前请关闭车机热点（与直连共用射频）。滑动、地图时可能有约 100–300ms 延迟；要求跟手时建议改用 USB 有线。</string>
     <string name="setup_usb_link">USB 有线（备用）</string>
     <string name="setup_usb_link_hint">备用通道 · 插上数据线即自动连接，最稳定流畅。日常仍以无线为主。</string>
     <string name="setup_usb_link_wireless_also">USB 检测始终开启：插上线就走有线，无线广播同时在跑、互不干扰。上方的 Wi-Fi Direct / 热点选择会一直保留，随时切回。</string>
@@ -911,12 +910,12 @@
     <string name="orient_reconnect_later">保持当前连接</string>
     <string name="orient_reconnect_done">已断开，重新连接后按新方向投屏</string>
     <string name="setup_configure_hotspot">2 · 设置车载热点</string>
-    <string name="setup_hotspot_instructions">在车辆设置中打开热点，如支持则选择 5 GHz。准确复制名称和密码，连接时保持热点开启。无需在手机上手动加入热点；点击连接手机后，MiAuto 会通过蓝牙发送连接信息。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
+    <string name="setup_hotspot_instructions">在车机系统设置中打开热点；建议用「热点控制工具」把热点固定为固定名称和密码，避免车机重启后热点关闭或改名。手机不用手动加入热点：连接时 MiAuto 会通过蓝牙把信息发给 CarWith。车机没有网络也能正常投屏，手机会自动改用移动数据。之后若修改名称或密码，请保存并重启应用。</string>
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>
     <string name="setup_hotspot_off">车载热点已关闭 · 请在连接前开启。</string>
     <string name="setup_hotspot_unknown">无法获取热点状态 · 请在车辆设置中检查。</string>
     <string name="hotspot_gate_title">车载热点未开启</string>
-    <string name="hotspot_gate_msg_off">当前连接方式是「车载热点」，手机需要加入车机自己的热点才能投屏。请在系统设置中打开热点后回到 MiAuto 点「连接」；MiAuto 不会自行开关热点。</string>
+    <string name="hotspot_gate_msg_off">当前是「车载热点」连接方式，但车机热点还没打开。请先在系统设置里打开热点（建议用热点控制工具固定热点），再回来点「连接」。手机不用手动加入热点，CarWith 会自动连接；MiAuto 不会替你开关热点。</string>
     <string name="hotspot_gate_msg_unknown">无法读取车机热点状态。若热点确实未开启，手机将无法加入车机网络、投屏会失败。请到系统设置中确认热点已打开，再返回 MiAuto。</string>
     <string name="hotspot_gate_open_settings">前往打开车载热点</string>
     <string name="hotspot_gate_continue">仍然继续</string>
@@ -931,11 +930,11 @@
     <string name="hotspot_a11y_label">MiAuto 热点读写助手</string>
     <string name="hotspot_a11y_description">在系统热点设置页上自动读取和填写热点名称与密码，让这些信息可以在 MiAuto 内直接管理。</string>
     <string name="setup_save_and_use_hotspot">保存热点信息并使用此模式</string>
-    <string name="setup_hotspot_pending">完成设置 · 保存热点信息以使用此模式。</string>
+    <string name="setup_hotspot_pending">完成设置 · 保存热点信息（或直接使用已保存的热点）即可启用此模式。</string>
     <string name="setup_select_mode">2 · 选择上方的连接方式</string>
     <string name="setup_existing_connection_hint">现有连接设置已保存。选择上方的一种无线方式以使用此设置向导。</string>
     <string name="setup_prepare_car">2 · 准备车辆</string>
-    <string name="setup_wifi_direct_instructions">打开车辆 Wi-Fi 开关。按提示允许位置信息和附近设备权限，并在 Android 要求时开启定位。如播放卡顿，请尝试 5 GHz 车载热点。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
+    <string name="setup_wifi_direct_instructions">先关闭车机热点（热点与 Wi-Fi Direct 共用射频，开着时直连会失败）。打开车辆 Wi-Fi 开关，按提示允许位置信息和附近设备权限，并在 Android 要求时开启定位。若播放卡顿，建议改用「车载热点」（保持热点开启）或 USB 有线。修改这些设置后，请保存配置并重启应用，否则可能导致连接失败。</string>
     <string name="setup_p2p_hotspot_conflict_hint">检测到车载热点已开启：热点会占用无线射频，可能导致 Wi-Fi 直连建链失败（错误码 10003/10008）。应用无法自行关闭热点，请先到系统设置手动关闭后再发起连接。</string>
     <string name="setup_p2p_turn_off_hotspot">前往系统设置关闭车载热点</string>
     <string name="setup_pair_and_connect">3 · 配对并连接</string>
@@ -969,7 +968,7 @@
     <string name="byd_navigation_title">比亚迪抬头显示和仪表盘</string>
     <string name="byd_navigation_description">在支持的比亚迪显示屏上显示 Android Auto 导航。实验功能；兼容性因车型而异。</string>
     <string name="da_connection_setup">连接设置</string>
-    <string name="da_connection_setup_hint">选择连接方式并设置车载热点。</string>
+    <string name="da_connection_setup_hint">选择连接方式：默认推荐 Wi-Fi 直连。</string>
     <string name="da_diagnostics">诊断</string>
     <string name="da_diagnostics_hint">保存或分享连接报告。</string>
     <string name="diagnostic_report_instructions">重现连接问题后保存报告。报告包含近期应用日志和连接设置，不包含已保存的凭据。在 Android 10 或更新版本，报告保存到 Downloads/DiAuto；在更早版本，保存到应用专属目录下的 DiAuto 文件夹。</string>
@@ -1094,4 +1093,10 @@
     <string name="ask_five_ghz_description">所有链路共用的 5G 开关。车载热点：开 = 优先 5G（2.4G 兜底），关 = 仅 2.4G。Wi-Fi Direct：开 = 请求 5G（Android 10+ 落在 2.4G 的组会被拆除重建；Android 9 及更早版本请求 5G 信道，射频不支持时建组失败并自动重试一次），关 = 使用 2.4G。CarWith：开 = 建组前请求 5G 信道，组仍落在 2.4G 就停止本次连接；关 = 不干预。默认关闭，除非本机 5G 异常。下次连接生效。</string>
     <string name="ask_five_ghz_upper">使用 5 GHz 高频段</string>
     <string name="ask_five_ghz_upper_description">请求信道 149 而非 36，仅作用于有信道选择的 5G 请求：Wi-Fi Direct（Android 9 及更早）与 CarWith 建组前偏置。车载热点与 Android 10+ 的频段请求只选频段、不选信道，不受本项影响。需先开启「请求 5 GHz」，仅当信道 36 不可用时尝试。</string>
+    <string name="setup_use_saved_hotspot">使用已保存的热点「%1$s」</string>
+    <string name="setup_reward_caption">微信扫码赞赏 · 支持 MiAuto 持续更新</string>
+    <string name="setup_reward_qr_desc">微信赞赏二维码</string>
+    <string name="update_preparing">正在校验已下载的安装包…</string>
+    <string name="about_intro">把小米 CarWith、OPPO Car+、vivo Jovi InCar 等 ICCOA CarLink 手机无线投屏到车机，手机端无需安装任何应用。</string>
+    <string name="about_repo_link">MiAuto 仓库与下载</string>
 </resources>

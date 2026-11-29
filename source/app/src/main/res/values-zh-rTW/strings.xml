@@ -923,7 +923,7 @@
     <string name="byd_navigation_title">BYD HUD 與儀表</string>
     <string name="choose_report_location">選擇儲存位置</string>
     <string name="da_connection_setup">連線設定</string>
-    <string name="da_connection_setup_hint">選擇連線方式，並設定車機熱點。</string>
+    <string name="da_connection_setup_hint">選擇連線方式：預設推薦 Wi-Fi 直連。</string>
     <string name="da_diagnostics">診斷</string>
     <string name="da_diagnostics_hint">儲存或分享連線報告。</string>
     <string name="diagnostic_choose_location">選擇位置</string>
@@ -945,9 +945,9 @@
     <string name="native_local_hotspot_wifi_settings_unavailable">請從車機的「設定」應用程式開啟 Wi-Fi。</string>
     <string name="no_files_found">找不到檔案</string>
     <string name="save_diagnostic_report">儲存診斷報告</string>
-    <string name="setup_built_in_car_hotspot">車機內建熱點</string>
+    <string name="setup_built_in_car_hotspot">車機熱點（備選）</string>
     <string name="setup_car_hotspot_details">車機熱點詳細資料</string>
-    <string name="setup_car_hotspot_hint">仍透過 Wi-Fi Direct（P2P）與手機連線：手機無法透過車機熱點存取網際網路，連線後手機端也不會顯示已連接 Wi-Fi 的提示。資料經區域網路傳輸、連線更穩定；需要您手動開啟車機熱點。</string>
+    <string name="setup_car_hotspot_hint">備選 · 需要手機支援自動加入車機熱點：先在車機開啟並固定熱點（可用熱點控制工具鎖定名稱和密碼），CarWith 會透過藍牙自動加入。車機沒有網路也不影響投放，手機會自動使用行動數據。注意：OPPO 等部分手機的 Car+ 連線時會關閉 Wi-Fi，只能使用「Wi-Fi 直連」。</string>
     <string name="setup_choose_connection">1 · 選擇連線方式</string>
     <string name="setup_configure_hotspot">2 · 設定車機熱點</string>
     <string name="setup_done_return_to_diauto">完成 · 返回 MiAuto</string>
@@ -955,15 +955,15 @@
     <string name="setup_existing_connection_hint">你現有的連線設定已儲存。請選擇上方任一無線選項以使用此引導設定。</string>
     <string name="setup_hide_keyboard">隱藏鍵盤</string>
     <string name="setup_hotspot_copy_hint">請從車機熱點設定複製名稱與密碼。在此儲存不會變更車機熱點。</string>
-    <string name="setup_hotspot_instructions">請在車機設定中開啟熱點，若可用請選擇 5 GHz。確實複製其名稱與密碼。連線時請保持熱點開啟。你不需要在手機上手動加入；在你點選「連接手機」後，MiAuto 會透過藍牙傳送這些資訊。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
+    <string name="setup_hotspot_instructions">請在車機系統設定中開啟熱點；建議用「熱點控制工具」把熱點固定為固定名稱與密碼，避免車機重啟後熱點關閉或改名。手機不用手動加入熱點：連線時 MiAuto 會透過藍牙把資訊傳給 CarWith。車機沒有網路也能正常投屏，手機會自動改用行動數據。之後若修改名稱或密碼，請儲存並重新啟動應用程式。</string>
     <string name="setup_hotspot_name">熱點名稱</string>
     <string name="setup_hotspot_off">車機熱點已關閉 · 請先開啟再連線。</string>
     <string name="setup_hotspot_on">車機熱點已開啟 · 請確認車機設定中已選擇 5 GHz。</string>
     <string name="setup_hotspot_password">熱點密碼</string>
-    <string name="setup_hotspot_pending">完成設定 · 儲存熱點資訊以使用此模式。</string>
+    <string name="setup_hotspot_pending">完成設定 · 儲存熱點資訊（或直接使用已儲存的熱點）即可啟用此模式。</string>
     <string name="setup_hotspot_unknown">無法取得熱點狀態 · 請在車機設定中確認。</string>
     <string name="hotspot_gate_title">車機熱點未開啟</string>
-    <string name="hotspot_gate_msg_off">目前連線方式是「車機熱點」，手機必須加入車機本身的熱點才能投屏。請在系統設定開啟熱點後回到 MiAuto 點「連接」；MiAuto 不會自行開關熱點。</string>
+    <string name="hotspot_gate_msg_off">目前是「車機熱點」連線方式，但車機熱點還沒開啟。請先在系統設定開啟熱點（建議用熱點控制工具固定熱點），再回來點「連接」。手機不用手動加入熱點，CarWith 會自動連線；MiAuto 不會替你開關熱點。</string>
     <string name="hotspot_gate_msg_unknown">無法讀取車機熱點狀態。若熱點確實未開啟，手機將無法加入車機網路、投屏會失敗。請到系統設定確認熱點已開啟，再返回 MiAuto。</string>
     <string name="hotspot_gate_open_settings">前往開啟車機熱點</string>
     <string name="hotspot_gate_continue">仍然繼續</string>
@@ -994,8 +994,8 @@
     <string name="setup_select_mode">2 · 選擇上方設定</string>
     <string name="setup_show_password">顯示密碼</string>
     <string name="setup_usb_instructions">請使用 USB 傳輸線與車機的 USB 資料埠。解鎖手機，並在 MiAuto 主畫面點選「以 USB 連接」。不需要設定熱點。</string>
-    <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
-    <string name="setup_wifi_direct_hint">替代設定 · 需要開啟車機的 Wi-Fi 開關。2.4 GHz 連線可能出現卡頓。</string>
+    <string name="setup_wi_fi_direct">Wi-Fi 直連（推薦）</string>
+    <string name="setup_wifi_direct_hint">推薦 · 相容性最好：手機會建立 Wi-Fi 直連，不需要車機熱點。連線前請關閉車機熱點（與直連共用射頻）。滑動、地圖時可能約有 100–300ms 延遲；要求跟手時建議改用 USB 有線。</string>
     <string name="setup_usb_link">USB 有線（備用）</string>
     <string name="setup_usb_link_hint">備用通道 · 插上傳輸線即自動連線，最穩定流暢。日常仍以無線為主。</string>
     <string name="setup_usb_link_wireless_also">USB 偵測始終開啟：插上線就走有線，無線廣播同時在跑、互不干擾。上方的 Wi-Fi Direct / 熱點選擇會一直保留，隨時切回。</string>
@@ -1008,7 +1008,7 @@
     <string name="orient_reconnect_now">立即斷開</string>
     <string name="orient_reconnect_later">保持目前連線</string>
     <string name="orient_reconnect_done">已斷開，重新連線後依新方向投屏</string>
-    <string name="setup_wifi_direct_instructions">請開啟車機的 Wi-Fi 開關。在被要求時允許「位置」/「附近的裝置」，並在 Android 詢問時啟用「位置」。若播放出現卡頓，請嘗試使用 5 GHz 的車機內建熱點。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
+    <string name="setup_wifi_direct_instructions">先關閉車機熱點（熱點與 Wi-Fi Direct 共用射頻，開著時直連會失敗）。開啟車機的 Wi-Fi 開關，在被要求時允許「位置」/「附近的裝置」，並在 Android 詢問時啟用「位置」。若播放卡頓，建議改用「車機熱點」（保持熱點開啟）或 USB 有線。修改這些設定後，請儲存設定並重新啟動應用程式，否則可能導致連線失敗。</string>
     <string name="setup_p2p_hotspot_conflict_hint">偵測到車機熱點已開啟：熱點會佔用無線射頻，可能導致 Wi-Fi Direct 建鏈失敗（錯誤碼 10003/10008）。應用程式無法自行關閉熱點，請先到系統設定手動關閉後再發起連線。</string>
     <string name="setup_p2p_turn_off_hotspot">前往系統設定關閉車機熱點</string>
 
@@ -1064,4 +1064,10 @@
     <string name="cluster_map_trigger_cruise">巡航與導航</string>
     <string name="cluster_map_trigger_navigation">僅導航</string>
 
+    <string name="setup_use_saved_hotspot">使用已儲存的熱點「%1$s」</string>
+    <string name="setup_reward_caption">微信掃碼贊賞 · 支持 MiAuto 持續更新</string>
+    <string name="setup_reward_qr_desc">微信贊賞 QR code</string>
+    <string name="update_preparing">正在驗證已下載的安裝包…</string>
+    <string name="about_intro">把小米 CarWith、OPPO Car+、vivo Jovi InCar 等 ICCOA CarLink 手機無線投屏到車機，手機端無需安裝任何應用程式。</string>
+    <string name="about_repo_link">MiAuto 儲存庫與下載</string>
 </resources>

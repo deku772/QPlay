@@ -92,7 +92,14 @@ class UpdatePromptController(private val host: Host) {
             Toast.makeText(context, context.getString(R.string.update_cast_active), Toast.LENGTH_LONG).show()
             return
         }
-        showProgress(context, context.getString(R.string.update_downloading, release.versionName))
+        // 已下载过同一版本：文案改成「准备安装包」，下载器会校验后直接复用，不再重下。
+        val cached = UpdateChecker.cachedApk(context, release) != null
+        val message = if (cached) {
+            context.getString(R.string.update_preparing)
+        } else {
+            context.getString(R.string.update_downloading, release.versionName)
+        }
+        showProgress(context, message)
         UpdateChecker.downloadAndInstall(context, release) { stage -> handleStage(stage) }
     }
 
@@ -104,28 +111,10 @@ class UpdatePromptController(private val host: Host) {
         }
         when (stage) {
             is UpdateChecker.Stage.Downloading -> Unit // 进度对话框已显示
-            is UpdateChecker.Stage.Installing -> {
-                dismissProgress()
-                host.contextOrNull()?.let {
-                    showProgress(it, it.getString(R.string.update_installing))
-                }
-            }
-            is UpdateChecker.Stage.Installed -> {
-                dismissProgress()
-                host.contextOrNull()?.let {
-                    Toast.makeText(it, it.getString(R.string.update_silent_ok), Toast.LENGTH_LONG).show()
-                }
-            }
             is UpdateChecker.Stage.NeedsSystem -> {
                 dismissProgress()
                 val context = host.contextOrNull() ?: return
-                // 回退原因先讲清楚：静默装失败（带 pm 错误码）vs 无提权通道
-                val why = if (stage.pmFailure != null) {
-                    context.getString(R.string.update_shell_failed, stage.pmFailure)
-                } else {
-                    context.getString(R.string.update_no_privileged)
-                }
-                Toast.makeText(context, why, Toast.LENGTH_LONG).show()
+                // 系统安装器是唯一安装入口：没开「未知来源」就先带用户去开，否则直接弹安装界面。
                 if (!InstallDispatcher.canRequestPackageInstalls(context)) {
                     Toast.makeText(context, context.getString(R.string.update_unknown_sources_guide), Toast.LENGTH_LONG).show()
                     try {

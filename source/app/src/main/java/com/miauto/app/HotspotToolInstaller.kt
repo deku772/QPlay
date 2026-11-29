@@ -12,7 +12,7 @@ import java.io.File
  * 「关闭车机热点」工具（icar03-hotspot，com.icar03.hotspot）的分发安装器。
  *
  * 车机上没有任何应用商店，用户要求主页点击即装（不扫码、不 ADB 推送）。方案：APK 内置
- * assets（v1.0 已定型，约 41KB，对包体无感），点击后复制到 cacheDir 交给
+ * assets（v1.3 已定型，约 41KB，对包体无感），点击后复制到 cacheDir 交给
  * [InstallDispatcher]：有 root/Shizuku → `pm install` 静默装；否则回退系统安装界面
  * （FileProvider content URI，Android 8+ 需一次性「允许安装未知应用」授权 —— 与应用内
  * OTA 更新同一条通道，provider_paths 的 cache-path 已覆盖 cacheDir）。
@@ -26,8 +26,8 @@ object HotspotToolInstaller {
     /** icar03-hotspot 的包名（仓库 app/AndroidManifest.xml，与车机已装版本一致）。 */
     const val PACKAGE = "com.icar03.hotspot"
 
-    /** assets 内的 APK 路径与文件名（随 icar03-hotspot 发版同步更新；v1.0 起内置系统热点设置入口）。 */
-    private const val ASSET_PATH = "hotspot/iCar03-HotspotControl-v1.0.apk"
+    /** assets 内的 APK 路径与文件名（随 icar03-hotspot 发版同步更新；v1.3 修复「只能关不能开」并在开机/每次开启前自动固定名称密码）。 */
+    private const val ASSET_PATH = "hotspot/iCar03-HotspotControl-v1.3.apk"
 
     private val main = Handler(Looper.getMainLooper())
 

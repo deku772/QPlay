@@ -969,7 +969,7 @@
     <string name="cluster_map_title">Instrument cluster map mirror</string>
     <string name="cluster_map_description">Mirror the Android Auto picture onto the vehicle instrument cluster display. Experimental: it only works on a vehicle whose cluster area is shared with apps.</string>
     <string name="da_connection_setup">Connection setup</string>
-    <string name="da_connection_setup_hint">Choose a connection and set up your car hotspot.</string>
+    <string name="da_connection_setup_hint">Pick a connection mode: Wi-Fi Direct is recommended.</string>
     <string name="da_diagnostics">Diagnostics</string>
     <string name="da_diagnostics_hint">Save or share a connection report.</string>
     <string name="diagnostic_report_instructions">Reproduce the connection issue, then save a report. Reports include recent app logs and connection settings, with saved credentials omitted. On Android 10 or newer, reports save to Downloads/DiAuto; on older versions, to the app\'s own DiAuto folder.</string>
@@ -980,11 +980,10 @@
     <string name="setup_intro">Set up once. Ready for the next drive.</string>
     <string name="setup_saved_details_hint">Your details stay saved. Changes apply to the next connection.</string>
     <string name="setup_choose_connection">1 · Choose your connection</string>
-    <string name="setup_built_in_car_hotspot">Built-in car hotspot</string>
-    <string name="setup_car_hotspot_hint">Still connects to the phone over Wi-Fi Direct (P2P): the phone cannot access the internet through the car hotspot, and no connected-Wi-Fi notice appears on the phone. Data travels over a local network for a more stable link; you must turn on the car hotspot manually.</string>
-    <string name="setup_car_hotspot_icar03_warning">iCAR03: select Wi-Fi Direct. Wireless connection to the car hotspot is not supported on this unit yet — a fix is coming in a later update.</string>
-    <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
-    <string name="setup_wifi_direct_hint">Alternative setup · Requires the car’s Wi-Fi switch on. A 2.4 GHz link may stutter.</string>
+    <string name="setup_built_in_car_hotspot">Car hotspot (fallback)</string>
+    <string name="setup_car_hotspot_hint">Fallback - the phone must be able to join the car hotspot automatically: open and pin the hotspot on the car first (the hotspot control tool can lock the name and password), then CarWith joins over Bluetooth. The car does not need internet; the phone falls back to mobile data. Note: some phones (e.g. OPPO Car+) turn Wi-Fi off while connecting, so they only work with Wi-Fi Direct.</string>
+    <string name="setup_wi_fi_direct">Wi-Fi Direct (recommended)</string>
+    <string name="setup_wifi_direct_hint">Recommended - best compatibility: the phone builds a direct Wi-Fi link and does not need the car hotspot. Turn the car hotspot OFF before connecting (it shares the radio). Scrolling and maps may see ~100-300ms latency; use USB for the snappiest response.</string>
     <string name="setup_usb_link">USB cable (fallback)</string>
     <string name="setup_usb_link_hint">Fallback channel · Plug in a data cable and it connects by itself. Day-to-day use stays wireless; wired is the backup.</string>
     <string name="setup_usb_link_wireless_also">The USB detection is always on: plugging the cable starts the wired link, and the wireless broadcast keeps running in parallel. Your Wi-Fi Direct / hotspot choice above is kept for when you switch back.</string>
@@ -998,12 +997,12 @@
     <string name="orient_reconnect_later">Keep current connection</string>
     <string name="orient_reconnect_done">Disconnected — reconnect to project in the new orientation</string>
     <string name="setup_configure_hotspot">2 · Set up the car hotspot</string>
-    <string name="setup_hotspot_instructions">Turn on the hotspot in the car settings and select 5 GHz if available. Copy its name and password exactly. Leave the hotspot on when connecting. You do not need to join it manually on your phone; MiAuto sends the details over Bluetooth after you tap Connect phone. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
+    <string name="setup_hotspot_instructions">Turn the hotspot on in the car settings. Use the hotspot control tool to pin its name and password, so it stays on with the same name after a reboot. Do not join it manually on the phone - MiAuto sends the details over Bluetooth when you connect. The car can stay offline: the phone switches to mobile data automatically. After changing these details, save and restart the app.</string>
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>
     <string name="setup_hotspot_off">Car hotspot is off · Turn it on before connecting.</string>
     <string name="setup_hotspot_unknown">Hotspot status unavailable · Check it in car settings.</string>
     <string name="hotspot_gate_title">Car hotspot is off</string>
-    <string name="hotspot_gate_msg_off">The connection mode is Car hotspot: your phone has to join the car’s own hotspot before it can project. Turn the hotspot on in system settings, come back and tap Connect — MiAuto never switches the hotspot on or off.</string>
+    <string name="hotspot_gate_msg_off">The mode is Car hotspot, but the car hotspot is off. Turn it on in system settings (pin it with the hotspot control tool if possible), come back and tap Connect. The phone does not join it manually - CarWith does that. MiAuto never switches the hotspot itself.</string>
     <string name="hotspot_gate_msg_unknown">The hotspot state can’t be read on this car. If the hotspot is really off, your phone won’t be able to join the car’s network and projection will fail. Check it in system settings, then come back to MiAuto.</string>
     <string name="hotspot_gate_open_settings">Open hotspot settings</string>
     <string name="hotspot_gate_continue">Continue anyway</string>
@@ -1018,11 +1017,11 @@
     <string name="hotspot_a11y_label">MiAuto hotspot helper</string>
     <string name="hotspot_a11y_description">Automates reading and editing the car hotspot name and password on the system settings page, so they can be managed from inside MiAuto.</string>
     <string name="setup_save_and_use_hotspot">Save hotspot details and use this mode</string>
-    <string name="setup_hotspot_pending">Finish setup · Save your hotspot details to use this mode.</string>
+    <string name="setup_hotspot_pending">Finish setup - save the hotspot details (or use the saved ones) to use this mode.</string>
     <string name="setup_select_mode">2 · Select a setup above</string>
     <string name="setup_existing_connection_hint">Your existing connection settings are saved. Choose one of the wireless options above to use this guided setup.</string>
     <string name="setup_prepare_car">2 · Prepare the car</string>
-    <string name="setup_wifi_direct_instructions">Turn the car’s Wi-Fi switch on. Allow Location / Nearby devices when requested and enable Location when Android asks. If playback stutters, try the built-in car hotspot at 5 GHz. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
+    <string name="setup_wifi_direct_instructions">Turn the car hotspot OFF first (the hotspot and Wi-Fi Direct share the radio; Direct fails while it is on). Turn the car Wi-Fi switch on, allow Location / Nearby devices when requested, and enable Location when Android asks. If playback stutters, switch to Car hotspot (keep the hotspot on) or USB. After changing these settings, save and restart the app, otherwise the connection may fail.</string>
     <string name="setup_p2p_hotspot_conflict_hint">The built-in car hotspot is currently ON. It occupies the wireless radio and can make Wi-Fi Direct pairing fail (error 10003/10008). The app cannot turn it off itself — please switch it off in system settings, then connect.</string>
     <string name="setup_p2p_turn_off_hotspot">Turn off the car hotspot (open system settings)</string>
     <string name="setup_pair_and_connect">3 · Pair and connect</string>
@@ -1138,4 +1137,10 @@
     <string name="cluster_map_trigger_cruise">Cruise + nav</string>
     <string name="cluster_map_trigger_navigation">Nav only</string>
 
+    <string name="setup_use_saved_hotspot">Use saved hotspot “%1$s”</string>
+    <string name="setup_reward_caption">Scan with WeChat to support MiAuto</string>
+    <string name="setup_reward_qr_desc">WeChat reward QR code</string>
+    <string name="update_preparing">Verifying the package already downloaded…</string>
+    <string name="about_intro">Mirror Xiaomi CarWith, OPPO Car+, vivo Jovi InCar and other ICCOA CarLink phones to the head unit. Nothing needs to be installed on the phone.</string>
+    <string name="about_repo_link">MiAuto repository and releases</string>
 </resources>
