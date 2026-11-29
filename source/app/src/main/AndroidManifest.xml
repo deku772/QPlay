@@ -202,7 +202,7 @@
             android:launchMode="singleTask"
             android:resizeableActivity="${windowResizeable}"
             android:taskAffinity="com.miauto.app.projection"
-            android:theme="@style/AppTheme" />
+            android:theme="@style/ProjectionTheme" />
 
         <activity
             android:name=".main.MainActivity"

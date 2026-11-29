@@ -22,6 +22,17 @@
         <item name="android:windowFullscreen">true</item>
     </style>
 
+    <!--
+        投屏页专用主题：iCAR03 的状态栏是 DISPLAY_OVERLAY 类型，FLAG_FULLSCREEN 压不住。
+        AppTheme 用 colorPrimary=brand_teal(#009688) 派生 statusBarColor，SystemUI 在切页重绘时
+        就把这条 72px 的状态栏染成绿色盖在投屏上。这里显式透明，并让窗口自己画 system bar 背景。
+    -->
+    <style name="ProjectionTheme" parent="AppTheme">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
     <style name="SplashTheme" parent="AppTheme">
         <item name="android:windowBackground">@drawable/splash_background</item>
         <item name="android:statusBarColor">@color/color_projection_blue</item>

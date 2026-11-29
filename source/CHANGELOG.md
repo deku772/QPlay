@@ -1,3 +1,7 @@
+# MiAuto 0.2.9.5 (iCAR03 fork) — 2026-11-29
+
+- **投屏页绿色状态栏修复:** iCAR 03 的 `StatusBarWindowView` 是 `DISPLAY_OVERLAY`, `FLAG_FULLSCREEN` 压不住底色。投屏页原来继承 `AppTheme`, 系统重绘状态栏时按 `colorPrimary=brand_teal (#009688)` 画出 72px 绿条盖在投屏顶部, 久了 `StatusContentWindowView` 还会整屏铺开。现在投屏页用独立的 `ProjectionTheme` (透明 status/navigation bar), 代码里也显式设透明; 离开页面恢复 `da_background`, 桌面不留残留。
+
 # MiAuto 0.2.9.4 (iCAR03 fork) — 2026-11-28
 
 - **Home-screen actions reorganised (user request):** Settings, Check for updates and Car home now sit together in one equal-width row below the IP / phone-setup cards — no button stranded in the top-right or right half. Disconnect moved to its own row below (still shown only while connected).

@@ -12,12 +12,13 @@ This build is tailored for the **iCAR 03** head unit. See [iCAR 03 notes](#icar-
 
 ## Version
 
-Current release: **`0.2.9.4`** (`versionCode 49`), published from the `github` flavor as `com.miauto.app_0.2.9.4.apk`.
+Current release: **`0.2.9.5`** (`versionCode 50`), published from the `github` flavor as `com.miauto.app_0.2.9.5.apk`.
 
 Full history: [`CHANGELOG.md`](CHANGELOG.md).
 
 ### What's new
 
+- **0.2.9.5 — green status bar over projection fixed.** The projection page now uses a transparent system-bar theme; leaving it restores the normal skin colour.
 - **0.2.9.4 — home screen actions reorganised.** The three primary actions — **Settings**, **Check for updates**, **Car home** — now sit together in one equal-width row below the IP / phone-setup cards; none is stranded in the top-right or right half. The update checker has a first-class home-screen button.
 - **0.2.9.3 — hotspot tool v1.0 bundled.** The offline `com.icar03.hotspot` tool now ships with an "Open system hotspot settings" button, matching the one on MiAuto's home screen. Home layout follows a consistent spec (8 dp grid, full-width info cards, uniform control heights).
 - **0.2.9.2 — head-unit IP on screen, advisory hotspot notices, phone setup guide.** Home shows the current WiFi (station) IP with adb port `5555`. Hotspot notices are advisory only — no mode blocks the connection. Two phone guides (OPPO / generic and Xiaomi CarWith) were added, plus a warning in Connection setup for iCAR 03. The unused Diagnostics entry was removed.
@@ -56,7 +57,7 @@ In principle any Android phone can connect to this head unit. Normal first pairi
 
 ## Install / upgrade
 
-1. Download `com.miauto.app_0.2.9.4.apk` from [Releases](https://gitee.com/guo-zhc/MiAuto/releases).
+1. Download `com.miauto.app_0.2.9.5.apk` from [Releases](https://gitee.com/guo-zhc/MiAuto/releases).
 2. **Uninstall any older MiAuto version first.** Release builds are signed with the project key; self-built APKs or builds signed with a different key cannot upgrade over an installed release — Android will refuse with "app not installed". Uninstalling also avoids stale settings from older forks. Your phone pairing is re-created on first launch (the car advertises again automatically).
 3. Allow installation of APKs from unknown sources on the head unit, then install.
 4. Open MiAuto and set up while parked. Pick **Wi-Fi Direct** on iCAR 03.

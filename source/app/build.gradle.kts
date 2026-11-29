@@ -108,8 +108,8 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 49
-        versionName = "0.2.9.4"
+        versionCode = 50
+        versionName = "0.2.9.5"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "${applicationId}_${versionName}_floating" else "${applicationId}_${versionName}"

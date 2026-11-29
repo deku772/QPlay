@@ -579,6 +579,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
         AppLog.i("ICCOA projection: onDestroy ${Integer.toHexString(System.identityHashCode(this))}")
         // 兑底：极少数路径可能跳过 onPause（进程被杀前），这里再还原一次放行位（幂等）。
         runCatching { App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(false) }
+        runCatching { restoreSystemBarColors() }
         // 断掉占位图对缓存位图的引用：位图归 LastFrameCache 所有，会被 recycle()，
         // ImageView 若仍持有就会去画一张已回收的位图。
         hideLastFramePlaceholder(fade = false)
@@ -591,6 +592,8 @@ class IcocaProjectionActivity : AppCompatActivity() {
         isForeground = false
         // 页面不可见即撤掉占位图并断引用：会话可能在后台结束并 recycle 那张位图。
         hideLastFramePlaceholder(fade = false)
+        // 投屏页的透明 system bar 只在本页可见期间有效，回桌面要还原成皮肤色。
+        restoreSystemBarColors()
         super.onStop()
     }
 
@@ -609,6 +612,24 @@ class IcocaProjectionActivity : AppCompatActivity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
             )
+        // iCAR03 的状态栏窗口是 DISPLAY_OVERLAY 类型，沉浸式 flag 压不住它的底色。
+        // 不显式设透明的话，SystemUI 在切页重绘时会按 AppTheme 的 colorPrimary
+        // (brand_teal #009688) 画一条 72px 绿条盖在投屏顶部，久了还会整屏铺开。
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
+    }
+
+    /** 离开投屏页时把 system bar 还原成桌面皮肤色，避免透明/主题色残留到桌面。 */
+    private fun restoreSystemBarColors() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            val barColor = androidx.core.content.ContextCompat.getColor(this, R.color.da_background)
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.statusBarColor = barColor
+            window.navigationBarColor = barColor
+        }
     }
 
     companion object {
