@@ -27,7 +27,7 @@ object HotspotToolInstaller {
     const val PACKAGE = "com.icar03.hotspot"
 
     /** assets 内的 APK 路径与文件名（随 icar03-hotspot 发版同步更新；v1.4 侧栏加「语音唤醒」与「Root 权限」两页，热点逻辑不变）。 */
-    private const val ASSET_PATH = "hotspot/iCar03-HotspotControl-v1.4.apk"
+    private const val ASSET_PATH = "hotspot/iCar03-HotspotControl-v1.5.apk"
 
     private val main = Handler(Looper.getMainLooper())
 
