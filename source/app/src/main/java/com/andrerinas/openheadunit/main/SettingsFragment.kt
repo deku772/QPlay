@@ -54,6 +54,8 @@ import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -62,8 +64,10 @@ class SettingsFragment : Fragment() {
     private lateinit var settingsRecyclerView: RecyclerView
     private lateinit var settingsAdapter: SettingsAdapter
     private lateinit var toolbar: MaterialToolbar
-    private var saveButton: MaterialButton? = null
     private var resetButton: MaterialButton? = null
+
+    // Debounced auto-save job; cancelled on destroy to avoid leaks.
+    private var saveJob: Job? = null
 
     // Basic/Advanced tab + search state (Feature A)
     private enum class SettingsTier { BASIC, ADVANCED }
@@ -149,7 +153,6 @@ class SettingsFragment : Fragment() {
 
     private var requiresRestart = false
     private var hasChanges = false
-    private val SAVE_ITEM_ID = 1001
     private val RESET_ITEM_ID = 1002
     private var pendingStorageAction: (() -> Unit)? = null
 
@@ -372,34 +375,13 @@ class SettingsFragment : Fragment() {
         resetButton?.setOnClickListener {
             startResetSettings()
         }
-
-        // Add the Save item with custom layout
-        val saveItem = toolbar.menu.add(0, SAVE_ITEM_ID, 1, getString(R.string.save))
-        saveItem.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        saveItem.setActionView(R.layout.layout_save_button)
-
-        // Get the button from the action view
-        saveButton = saveItem.actionView?.findViewById(R.id.save_button_widget)
-        saveButton?.setOnClickListener {
-            saveSettings()
-        }
-
-        updateSaveButtonState()
     }
 
     private fun handleBackPress() {
-        if (hasChanges) {
-            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                .setTitle(R.string.unsaved_changes)
-                .setMessage(R.string.unsaved_changes_message)
-                .setPositiveButton(R.string.discard) { _, _ ->
-                    navigateBack()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
-        } else {
-            navigateBack()
-        }
+        // Auto-save: flush pending changes synchronously before leaving.
+        saveJob?.cancel()
+        saveSettings()
+        navigateBack()
     }
 
     private fun navigateBack() {
@@ -411,11 +393,6 @@ class SettingsFragment : Fragment() {
         } catch (e: Exception) {
             requireActivity().finish()
         }
-    }
-
-    private fun updateSaveButtonState() {
-        saveButton?.isEnabled = hasChanges
-        saveButton?.text = if (requiresRestart) getString(R.string.save_and_restart) else getString(R.string.save)
     }
 
     private fun saveSettings() {
@@ -542,7 +519,6 @@ class SettingsFragment : Fragment() {
         // Reset change tracking
         hasChanges = false
         requiresRestart = false
-        updateSaveButtonState()
         updateSettingsList()
 
         Toast.makeText(context, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
@@ -633,7 +609,14 @@ class SettingsFragment : Fragment() {
                           pendingInsetBottom != settings.insetBottom ||
                           pendingWifiConnectionMode != settings.wifiConnectionMode
 
-        updateSaveButtonState()
+        // Auto-save: debounce so rapid search/toggle/slider edits do not hammer the storage.
+        if (hasChanges) {
+            saveJob?.cancel()
+            saveJob = viewLifecycleOwner.lifecycleScope.launch {
+                delay(600)
+                saveSettings()
+            }
+        }
     }
 
     /** Reads a fault budget for the settings row, so 0 says what it means rather than showing "0". */
@@ -1995,15 +1978,6 @@ class SettingsFragment : Fragment() {
             }
         ))
 
-        // Add a dedicated Save button at the bottom if there are changes
-        if (hasChanges) {
-            items.add(SettingItem.ActionButton(
-                stableId = "bottomSaveButton",
-                textResId = if (requiresRestart) R.string.save_and_restart else R.string.save,
-                onClick = { saveSettings() }
-            ))
-        }
-
         fullSettingsList = items
         renderSettings(scrollState)
     }
@@ -2442,7 +2416,6 @@ class SettingsFragment : Fragment() {
                     hasChanges = false
                     requiresRestart = false
                     reloadPendingStateFromSettings()
-                    updateSaveButtonState()
                     updateSettingsList()
                     showResetSettingsConfirmation()
                 }
@@ -2503,7 +2476,6 @@ class SettingsFragment : Fragment() {
         hasChanges = false
         requiresRestart = false
         reloadPendingStateFromSettings()
-        updateSaveButtonState()
         updateSettingsList()
 
         Toast.makeText(ctx, R.string.settings_reset, Toast.LENGTH_LONG).show()
@@ -2522,7 +2494,6 @@ class SettingsFragment : Fragment() {
                     hasChanges = false
                     requiresRestart = false
                     reloadPendingStateFromSettings()
-                    updateSaveButtonState()
                     updateSettingsList()
                     showImportSettingsOptions()
                 }
@@ -2710,7 +2681,6 @@ class SettingsFragment : Fragment() {
         hasChanges = false
         requiresRestart = false
         reloadPendingStateFromSettings()
-        updateSaveButtonState()
         updateSettingsList()
 
         Toast.makeText(
@@ -3009,6 +2979,8 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         // 检查更新进度对话框兜底：nav pop / Activity 销毁时收口，防挂住界面
         updateController.release()
+        // 取消挂起的防抖保存，避免视图销毁后写入
+        saveJob?.cancel()
         super.onDestroyView()
     }
 
@@ -3245,8 +3217,4 @@ class SettingsFragment : Fragment() {
 
     /** 宿主 Context：视图已销毁（nav pop / Activity 销毁）后返回 null，控制器据此静默收口。 */
     private fun hostContext(): Context? = if (isAdded && view != null) context else null
-
-    companion object {
-        private val SAVE_ITEM_ID = 1001
-    }
 }

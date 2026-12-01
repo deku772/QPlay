@@ -1,6 +1,5 @@
 package com.andrerinas.openheadunit.main
 
-import android.app.AlertDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -20,7 +20,9 @@ import com.andrerinas.openheadunit.main.settings.AutoConnectTouchCallback
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.BuildConfig
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class AutoConnectFragment : Fragment() {
 
@@ -28,7 +30,9 @@ class AutoConnectFragment : Fragment() {
     private lateinit var toolbar: MaterialToolbar
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: AutoConnectAdapter
-    private var saveButton: MaterialButton? = null
+
+    // Debounced auto-save job; cancelled on destroy to avoid leaks.
+    private var saveJob: Job? = null
 
     // Snapshot of initial state for change detection
     private lateinit var initialOrder: List<String>
@@ -39,7 +43,6 @@ class AutoConnectFragment : Fragment() {
     private var hiddenMethodIds: List<String> = emptyList()
 
     private var hasChanges = false
-    private val SAVE_ITEM_ID = 1001
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return inflater.inflate(R.layout.fragment_auto_connect, container, false)
@@ -107,32 +110,13 @@ class AutoConnectFragment : Fragment() {
         toolbar.setNavigationOnClickListener {
             handleBackPress()
         }
-
-        val saveItem = toolbar.menu.add(0, SAVE_ITEM_ID, 0, getString(R.string.save))
-        saveItem.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        saveItem.setActionView(R.layout.layout_save_button)
-
-        saveButton = saveItem.actionView?.findViewById(R.id.save_button_widget)
-        saveButton?.setOnClickListener {
-            saveSettings()
-        }
-
-        updateSaveButtonState()
     }
 
     private fun handleBackPress() {
-        if (hasChanges) {
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.unsaved_changes)
-                .setMessage(R.string.unsaved_changes_message)
-                .setPositiveButton(R.string.discard) { _, _ ->
-                    navigateBack()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
-        } else {
-            navigateBack()
-        }
+        // Auto-save: flush pending changes synchronously before leaving.
+        saveJob?.cancel()
+        saveSettings()
+        navigateBack()
     }
 
     private fun navigateBack() {
@@ -153,12 +137,15 @@ class AutoConnectFragment : Fragment() {
         // Compare against the initial state minus the hidden (non-applicable) methods.
         hasChanges = currentOrder != initialOrder.filterNot { it in hiddenMethodIds } ||
             currentEnabled != initialEnabled.filterKeys { it !in hiddenMethodIds }
-        updateSaveButtonState()
-    }
 
-    private fun updateSaveButtonState() {
-        saveButton?.isEnabled = hasChanges
-        saveButton?.text = getString(R.string.save)
+        // Auto-save: debounce so rapid reordering/toggling does not hammer the storage.
+        if (hasChanges) {
+            saveJob?.cancel()
+            saveJob = viewLifecycleOwner.lifecycleScope.launch {
+                delay(600)
+                saveSettings()
+            }
+        }
     }
 
     private fun saveSettings() {
@@ -178,8 +165,12 @@ class AutoConnectFragment : Fragment() {
         initialEnabled = enabledStates.toMap()
 
         hasChanges = false
-        updateSaveButtonState()
 
         Toast.makeText(context, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroyView() {
+        saveJob?.cancel()
+        super.onDestroyView()
     }
 }

@@ -6,7 +6,7 @@ MiAuto turns a car head unit into an **ICCOA CarLink receiver**: it mirrors Xiao
 
 This repository is the **iCAR 03** head-unit edition.
 
-Current version: **0.3.4** (versionCode 58)
+Current version: **0.3.5** (versionCode 59)
 
 ## Download & install
 

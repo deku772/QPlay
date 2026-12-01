@@ -1,6 +1,5 @@
 package com.andrerinas.openheadunit.main
 
-import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
@@ -33,15 +32,20 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class DarkModeFragment : Fragment(), SensorEventListener {
     private lateinit var settings: Settings
     private lateinit var recyclerView: RecyclerView
     private lateinit var settingsAdapter: SettingsAdapter
     private lateinit var toolbar: MaterialToolbar
-    private var saveButton: MaterialButton? = null
+
+    // Debounced auto-save job; cancelled on destroy to avoid leaks.
+    private var saveJob: Job? = null
 
     // Pending dark mode settings
     private var pendingAppTheme: Settings.AppTheme? = null
@@ -101,7 +105,6 @@ class DarkModeFragment : Fragment(), SensorEventListener {
 
     private var requiresRestart = false
     private var hasChanges = false
-    private val SAVE_ITEM_ID = 1001
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return inflater.inflate(R.layout.fragment_dark_mode, container, false)
@@ -172,32 +175,13 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         toolbar.setNavigationOnClickListener {
             handleBackPress()
         }
-
-        val saveItem = toolbar.menu.add(0, SAVE_ITEM_ID, 0, getString(R.string.save))
-        saveItem.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        saveItem.setActionView(R.layout.layout_save_button)
-
-        saveButton = saveItem.actionView?.findViewById(R.id.save_button_widget)
-        saveButton?.setOnClickListener {
-            saveSettings()
-        }
-
-        updateSaveButtonState()
     }
 
     private fun handleBackPress() {
-        if (hasChanges) {
-            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                .setTitle(R.string.unsaved_changes)
-                .setMessage(R.string.unsaved_changes_message)
-                .setPositiveButton(R.string.discard) { _, _ ->
-                    navigateBack()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
-        } else {
-            navigateBack()
-        }
+        // Auto-save: flush pending changes synchronously before leaving.
+        saveJob?.cancel()
+        saveSettings()
+        navigateBack()
     }
 
     private fun navigateBack() {
@@ -209,11 +193,6 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         } catch (e: Exception) {
             requireActivity().finish()
         }
-    }
-
-    private fun updateSaveButtonState() {
-        saveButton?.isEnabled = hasChanges
-        saveButton?.text = if (requiresRestart) getString(R.string.save_and_restart) else getString(R.string.save)
     }
 
     private fun saveSettings() {
@@ -285,7 +264,6 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         // Reset change tracking
         hasChanges = false
         requiresRestart = false
-        updateSaveButtonState()
 
         Toast.makeText(context, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
 
@@ -321,7 +299,14 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         // View mode change requires restart
         requiresRestart = pendingViewMode != settings.viewMode
 
-        updateSaveButtonState()
+        // Auto-save: debounce (theme/sensor driven UI changes can fire rapidly).
+        if (hasChanges) {
+            saveJob?.cancel()
+            saveJob = viewLifecycleOwner.lifecycleScope.launch {
+                delay(2000)
+                saveSettings()
+            }
+        }
     }
 
     /**
@@ -1027,6 +1012,11 @@ class DarkModeFragment : Fragment(), SensorEventListener {
         sensorManager?.unregisterListener(this)
         try { context?.contentResolver?.unregisterContentObserver(brightnessObserver) } catch (_: Exception) {}
         refreshHandler.removeCallbacks(refreshRunnable)
+    }
+
+    override fun onDestroyView() {
+        saveJob?.cancel()
+        super.onDestroyView()
     }
 
     private fun readBrightness(): Int {

@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -20,6 +22,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.PermissionChecker
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
@@ -33,6 +36,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen OpenStreetMap picker (Leaflet in a WebView, tiles fetched over the
@@ -53,7 +59,10 @@ class MapPickerFragment : Fragment() {
 
     private lateinit var settings: Settings
     private lateinit var webView: WebView
-    private var saveButton: Button? = null
+    private var nameInput: TextInputEditText? = null
+
+    // Debounced auto-save job for the place name; cancelled on destroy to avoid leaks.
+    private var saveJob: Job? = null
 
     private var mode: String = MODE_GEOFENCE
     private var editingId: String? = null
@@ -116,20 +125,20 @@ class MapPickerFragment : Fragment() {
 
     private fun bindViews(view: View) {
         view.findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener {
-            findNavController().navigateUp()
+            // Auto-save: flush pending edits synchronously before leaving the screen.
+            save(nameInput?.text?.toString()?.trim().orEmpty())
         }
 
         webView = view.findViewById(R.id.map_web_view)
 
         val nameLayout = view.findViewById<TextInputLayout>(R.id.name_layout)
-        val nameInput = view.findViewById<TextInputEditText>(R.id.name_input)
+        nameInput = view.findViewById(R.id.name_input)
         val radiusRow = view.findViewById<View>(R.id.radius_row)
         val radiusLabel = view.findViewById<TextView>(R.id.radius_label)
         val radiusSlider = view.findViewById<Slider>(R.id.radius_slider)
         val darkSwitch = view.findViewById<Switch>(R.id.dark_switch)
         val useGpsButton = view.findViewById<Button>(R.id.use_gps_button)
         val deleteButton = view.findViewById<Button>(R.id.delete_button)
-        saveButton = view.findViewById(R.id.save_button)
 
         val isGeofence = mode == MODE_GEOFENCE
         val geofenceOnly = if (isGeofence) View.VISIBLE else View.GONE
@@ -144,7 +153,7 @@ class MapPickerFragment : Fragment() {
 
         if (isGeofence) {
             editingId?.let { id ->
-                settings.geofenceLocations.firstOrNull { it.id == id }?.let { nameInput.setText(it.name) }
+                settings.geofenceLocations.firstOrNull { it.id == id }?.let { nameInput?.setText(it.name) }
             }
             radiusSlider.value = currentRadius.coerceIn(radiusSlider.valueFrom, radiusSlider.valueTo)
             radiusLabel.text = getString(R.string.geofence_radius_summary, currentRadius.toInt())
@@ -156,12 +165,20 @@ class MapPickerFragment : Fragment() {
             darkSwitch.isChecked = forceNight
             darkSwitch.setOnCheckedChangeListener { _, checked -> forceNight = checked }
 
+            // Auto-save: debounced save of the place name while typing.
+            nameInput?.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    scheduleNameSave()
+                }
+            })
+
             deleteButton.visibility = if (editingId != null) View.VISIBLE else View.GONE
             deleteButton.setOnClickListener { deleteGeofence() }
         }
 
         useGpsButton.setOnClickListener { requestOrUseLocation() }
-        saveButton?.setOnClickListener { save(nameInput.text?.toString()?.trim().orEmpty()) }
     }
 
     /** Shows the "internet required" notice once (with a don't-show-again option). */
@@ -265,6 +282,15 @@ class MapPickerFragment : Fragment() {
         )
     }
 
+    /** Debounced auto-save of the place name while the user is typing. */
+    private fun scheduleNameSave() {
+        saveJob?.cancel()
+        saveJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(600)
+            save(nameInput?.text?.toString()?.trim().orEmpty())
+        }
+    }
+
     private fun save(name: String) {
         if (mode == MODE_POINT) {
             settings.fixedSunriseLatitude = currentLat
@@ -316,6 +342,8 @@ class MapPickerFragment : Fragment() {
             webView.removeJavascriptInterface("Android")
             webView.destroy()
         }
+        // Cancel any pending debounced name save to avoid writing after teardown.
+        saveJob?.cancel()
         super.onDestroyView()
     }
 

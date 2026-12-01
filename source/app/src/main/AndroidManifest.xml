@@ -199,6 +199,7 @@
             android:name=".icoca.IcocaProjectionActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboardHidden"
             android:exported="false"
+            android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:resizeableActivity="${windowResizeable}"
             android:taskAffinity="com.miauto.app.projection"

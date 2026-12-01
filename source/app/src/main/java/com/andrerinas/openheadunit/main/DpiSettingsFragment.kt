@@ -5,7 +5,6 @@ import android.os.Build
 import android.os.Bundle
 import android.util.DisplayMetrics
 import android.view.LayoutInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -13,6 +12,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
@@ -20,9 +20,10 @@ import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.SystemOptimizer
 import com.andrerinas.openheadunit.view.DpiPickerView
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.switchmaterial.SwitchMaterial
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Sub-screen to choose the Android Auto DPI with a slider, a live graphic and
@@ -38,7 +39,9 @@ class DpiSettingsFragment : Fragment() {
     private lateinit var autoSwitch: SwitchMaterial
     private lateinit var autoDesc: TextView
     private lateinit var overPanelWarning: TextView
-    private var saveButton: MaterialButton? = null
+
+    // Debounced auto-save job; cancelled on destroy to avoid leaks.
+    private var saveJob: Job? = null
 
     private var initialValue = 0
 
@@ -74,15 +77,13 @@ class DpiSettingsFragment : Fragment() {
         autoSwitch.setOnCheckedChangeListener { _, checked ->
             picker.visibility = if (checked) View.GONE else View.VISIBLE
             if (checked) picker.stopDemo() else picker.startDemo()
-            updateSaveButtonState()
+            scheduleAutoSave()
         }
-        picker.setOnDpiChanged { updateSaveButtonState() }
+        picker.setOnDpiChanged { scheduleAutoSave() }
 
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { handleBackPress() }
         })
-
-        updateSaveButtonState()
 
         // Show the animated demo right away when the picker is visible (Automatic off).
         if (!auto) picker.startDemo()
@@ -98,23 +99,25 @@ class DpiSettingsFragment : Fragment() {
         if (::picker.isInitialized && !autoSwitch.isChecked) picker.startDemo()
     }
 
+    override fun onDestroyView() {
+        saveJob?.cancel()
+        super.onDestroyView()
+    }
+
     private fun setupToolbar() {
         toolbar.setNavigationOnClickListener { handleBackPress() }
-        val saveItem = toolbar.menu.add(0, SAVE_ITEM_ID, 0, getString(R.string.save))
-        saveItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        saveItem.setActionView(R.layout.layout_save_button)
-        saveButton = saveItem.actionView?.findViewById(R.id.save_button_widget)
-        saveButton?.setOnClickListener { saveSettings() }
     }
 
     /** 0 = Automatic (device density), otherwise the chosen DPI. */
     private fun currentValue(): Int = if (autoSwitch.isChecked) 0 else picker.dpi
 
-    private fun updateSaveButtonState() {
-        val changed = currentValue() != initialValue
-        saveButton?.isEnabled = changed
-        // DPI only applies on the next Android Auto connection.
-        saveButton?.text = getString(if (changed) R.string.save_and_restart else R.string.save)
+    /** Auto-save: DPI is picked with a slider, so debounce longer than generic edits. */
+    private fun scheduleAutoSave() {
+        saveJob?.cancel()
+        saveJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(2000)
+            saveSettings()
+        }
     }
 
     private fun saveSettings() {
@@ -127,23 +130,16 @@ class DpiSettingsFragment : Fragment() {
         // Keep SettingsFragment's pending value in sync so it does not overwrite this on save.
         findNavController().previousBackStackEntry?.savedStateHandle?.set(KEY_DPI_RESULT, value)
         initialValue = value
-        updateSaveButtonState()
         Toast.makeText(requireContext(), R.string.settings_saved, Toast.LENGTH_SHORT).show()
     }
 
     private fun handleBackPress() {
-        // So the unsaved-changes prompt weighs the value the user typed, not the one it replaced.
+        // So the saved value weighs the value the user typed, not the one it replaced.
         picker.commitPendingInput()
-        if (currentValue() != initialValue) {
-            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                .setTitle(R.string.unsaved_changes)
-                .setMessage(R.string.unsaved_changes_message)
-                .setPositiveButton(R.string.discard) { _, _ -> findNavController().navigateUp() }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
-        } else {
-            findNavController().navigateUp()
-        }
+        // Auto-save: flush pending changes synchronously before leaving.
+        saveJob?.cancel()
+        saveSettings()
+        findNavController().navigateUp()
     }
 
     private fun detectedDensityDpi(): Int {
@@ -184,6 +180,5 @@ class DpiSettingsFragment : Fragment() {
 
     companion object {
         const val KEY_DPI_RESULT = "dpi_result"
-        private const val SAVE_ITEM_ID = 1001
     }
 }

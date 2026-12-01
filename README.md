@@ -6,7 +6,7 @@ MiAuto 是运行在**车机端**的 ICCOA CarLink 接收端：把小米 CarWith�
 
 本仓库是 **iCAR 03** 车机适配版。
 
-当前版本：**0.3.4**（versionCode 58）
+当前版本：**0.3.5**（versionCode 59）
 
 ## 下载与安装
 

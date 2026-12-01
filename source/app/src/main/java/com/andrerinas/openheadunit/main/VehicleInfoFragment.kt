@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -17,15 +18,19 @@ import com.andrerinas.openheadunit.main.settings.SettingItem
 import com.andrerinas.openheadunit.main.settings.SettingsAdapter
 import com.andrerinas.openheadunit.utils.Settings
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class VehicleInfoFragment : Fragment() {
     private lateinit var settings: Settings
     private lateinit var recyclerView: RecyclerView
     private lateinit var settingsAdapter: SettingsAdapter
     private lateinit var toolbar: MaterialToolbar
-    private var saveButton: MaterialButton? = null
+
+    // Debounced auto-save job; cancelled on destroy to avoid leaks.
+    private var saveJob: Job? = null
 
     private var pendingVehicleDisplayName: String? = null
     private var pendingVehicleMake: String? = null
@@ -37,7 +42,6 @@ class VehicleInfoFragment : Fragment() {
     private var pendingHeadUnitModel: String? = null
 
     private var hasChanges = false
-    private val SAVE_ITEM_ID = 1001
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return inflater.inflate(R.layout.fragment_vehicle_info, container, false)
@@ -73,36 +77,22 @@ class VehicleInfoFragment : Fragment() {
         setupToolbar()
     }
 
+    override fun onDestroyView() {
+        saveJob?.cancel()
+        super.onDestroyView()
+    }
+
     private fun setupToolbar() {
         toolbar.setNavigationOnClickListener {
             handleBackPress()
         }
-
-        val saveItem = toolbar.menu.add(0, SAVE_ITEM_ID, 0, getString(R.string.save))
-        saveItem.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        saveItem.setActionView(R.layout.layout_save_button)
-
-        saveButton = saveItem.actionView?.findViewById(R.id.save_button_widget)
-        saveButton?.setOnClickListener {
-            saveSettings()
-        }
-
-        updateSaveButtonState()
     }
 
     private fun handleBackPress() {
-        if (hasChanges) {
-            MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                .setTitle(R.string.unsaved_changes)
-                .setMessage(R.string.unsaved_changes_message)
-                .setPositiveButton(R.string.discard) { _, _ ->
-                    navigateBack()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
-        } else {
-            navigateBack()
-        }
+        // Auto-save: flush pending changes synchronously before leaving.
+        saveJob?.cancel()
+        saveSettings()
+        navigateBack()
     }
 
     private fun navigateBack() {
@@ -116,11 +106,6 @@ class VehicleInfoFragment : Fragment() {
         }
     }
 
-    private fun updateSaveButtonState() {
-        saveButton?.isEnabled = hasChanges
-        saveButton?.text = getString(R.string.save)
-    }
-
     private fun saveSettings() {
         pendingVehicleDisplayName?.let { settings.vehicleDisplayName = it }
         pendingVehicleMake?.let { settings.vehicleMake = it }
@@ -132,7 +117,6 @@ class VehicleInfoFragment : Fragment() {
         pendingHeadUnitModel?.let { settings.headUnitModel = it }
 
         hasChanges = false
-        updateSaveButtonState()
 
         Toast.makeText(context, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
     }
@@ -147,7 +131,14 @@ class VehicleInfoFragment : Fragment() {
                 pendingHeadUnitMake != settings.headUnitMake ||
                 pendingHeadUnitModel != settings.headUnitModel
 
-        updateSaveButtonState()
+        // Auto-save: debounce so rapid edits do not hammer the storage.
+        if (hasChanges) {
+            saveJob?.cancel()
+            saveJob = viewLifecycleOwner.lifecycleScope.launch {
+                delay(600)
+                saveSettings()
+            }
+        }
     }
 
     private fun updateSettingsList() {
