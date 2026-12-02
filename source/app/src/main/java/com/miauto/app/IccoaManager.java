@@ -1777,9 +1777,10 @@ public class IccoaManager {
     /**
      * 原生库自检 —— 只读，不改行为，纯粹为了让老车机上的失败原因一眼可见。
      *
-     * <p>SDK 的解码器 {@code libovmsink.so} 与 USB 通道 {@code libusbio.so} **只编了 arm64-v8a**。
-     * 32 位车机上这两个库不存在，SDK 初始化会失败，而失败点在 SDK 内部线程里、异常可能被吞掉，
-     * 车机上就只看到「App 正常打开、配对码不出现、手机扫不到」。这里提前把结论写进日志。
+     * <p>SDK 的解码器 {@code libovmsink.so} 与 USB 通道 {@code libusbio.so} 自 0.3.6 起
+     * 双 ABI 打包（arm64-v8a + armeabi-v7a，v7a 版取自 ICCOA 官方样本 1.5.3）。
+     * 两个 ABI 的库都 import {@code __register_atfork}（bionic API 23 才有）——Android 5.x
+     * 及以下 dlopen 必然失败，这里把系统版本和进程位数一并写进日志。
      */
     private void logNativeLibCheck() {
         try {
@@ -1794,10 +1795,16 @@ public class IccoaManager {
                     else if ("libusbio.so".equals(n)) usbio = true;
                 }
             }
-            log("原生库自检：nativeLibraryDir 内 " + count + " 个 .so，"
+            boolean is64 = isProcess64Bit();
+            log("原生库自检：Android " + android.os.Build.VERSION.RELEASE + "（API "
+                    + android.os.Build.VERSION.SDK_INT + "），进程 " + (is64 ? "64" : "32") + " 位，"
+                    + "nativeLibraryDir 内 " + count + " 个 .so，"
                     + "libovmsink.so=" + (sink ? "有" : "缺") + " libusbio.so=" + (usbio ? "有" : "缺"));
-            if (!sink) {
-                log("✗✗ 缺 libovmsink.so —— 本机装载的是 32 位/非 arm64 包（或安装时被裁掉了 arm64 原生库）。"
+            if (android.os.Build.VERSION.SDK_INT < MIN_SDK_FOR_NATIVE_LIBS) {
+                log("✗✗ Android < 6.0：ICCOA 原生库依赖 __register_atfork（API 23 起），本机无法加载 —— "
+                        + "投屏走不通；BLE 发现仍可靠兜底广播。");
+            } else if (!sink) {
+                log("✗✗ 缺 libovmsink.so —— 安装时原生库被裁掉或 APK 不含本机 ABI。"
                         + "SDK 初始化必然失败，投屏走不通；BLE 发现仍可靠兜底广播。");
             }
         } catch (Throwable t) {
@@ -1805,7 +1812,29 @@ public class IccoaManager {
         }
     }
 
+    /** ICCOA 原生库能 dlopen 的最低 API（{@code __register_atfork} 自 Android 6.0 起提供）。 */
+    private static final int MIN_SDK_FOR_NATIVE_LIBS = 23;
+
+    /**
+     * 本进程是否 64 位。API 23+ 用 {@code Process.is64Bit()}；更低版本没有 64 位车机，按 32 位算。
+     * 同一台 64 位车机上，装了 v7a 包时这里也是 false —— 它反映的是「进程实际跑的位数」。
+     */
+    private static boolean isProcess64Bit() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 23) return android.os.Process.is64Bit();
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
     private void initSdk(UCarConfig config) {
+        if (android.os.Build.VERSION.SDK_INT < MIN_SDK_FOR_NATIVE_LIBS) {
+            // 不去碰 adapter.init()：SDK 内部 System.loadLibrary 会在 5.x 上抛
+            // UnsatisfiedLinkError(__register_atfork)，且可能发生在 SDK 自己的线程里被吞掉。
+            log("✗ Android " + android.os.Build.VERSION.RELEASE + " < 6.0：跳过 SDK init —— 原生库无法加载，"
+                    + "需要 Android 6.0（API 23）及以上");
+            startFallbackRescue("Android < 6.0，原生库不可用");
+            return;
+        }
         boolean posted;
         try {
             posted = adapter.init(appCtx, config, new ICarInitCallback() {
@@ -1834,7 +1863,7 @@ public class IccoaManager {
                 }
             });
         } catch (Throwable t) {
-            // init() 里最可能是 UnsatisfiedLinkError（缺 arm64 原生库）或 SecurityException。
+            // init() 里最可能是 UnsatisfiedLinkError（原生库缺失 / 系统 < 6.0）或 SecurityException。
             log("✗ init() 抛异常: " + t);
             startFallbackRescue("SDK init 抛异常 " + t.getClass().getSimpleName());
             return;
@@ -3000,14 +3029,26 @@ public class IccoaManager {
                 .setSupportP2P(supportP2p)
                 .setSupportSoftAP(supportSoftAp)
                 .setSupportCamera(false)
-                .setSupportHevc(castHevc())          // iCAR03: 默认 H.265/HEVC，更省带宽
-                // iCAR03: 放开 5GHz 信道白名单（对齐 Carlink 默认集），P2P 建链不再被锁在 2.4G。
-                // 手机端会在列表内选最优信道；车机 Wi-Fi 不支持某信道时自动回退。
-                // 顺序即优先级：设置里开了「优先 149 信道」（askFiveGhzUpperBand）时 UNII-3 置前，
-                // 手机按表内顺序挑第一个可用的 —— 否则它总挑 36（实测落在 5180MHz），149 形同虚设。
-                .setAllowed5gChannels(preferUpper5g()
-                        ? new int[]{149, 153, 157, 161, 165, 36, 40, 44, 48}
-                        : new int[]{36, 40, 44, 48, 149, 153, 157, 161, 165})
+                .setSupportHevc(castHevc());         // iCAR03: 默认 H.265/HEVC，更省带宽
+        // 频段策略（0.3.6 起）：
+        //   · 64 位车机：维持 iCAR03 行为 —— 5GHz 信道白名单全开（对齐 Carlink 默认集），
+        //     P2P 建链不锁 2.4G，手机端在列表内选最优信道。
+        //   · 32 位车机（低端老平台）：**默认 2.4G**，不下发 5G 白名单（不设即 SDK 默认 2.4G，
+        //     即 0.2.1 之前的行为）。这类车机 Wi-Fi 多为 2.4G-only 或 5G 射频很弱，5G 建链
+        //     失败会反复重连。设置里开「优先 5 GHz」（ask-five-ghz）才放开 5G。
+        //   · 顺序即优先级：开了「优先 149 信道」（askFiveGhzUpperBand）时 UNII-3 置前 ——
+        //     手机按表内顺序挑第一个可用的，否则它总挑 36（实测落在 5180MHz）。
+        if (allow5gP2p()) {
+            int[] channels = preferUpper5g()
+                    ? new int[]{149, 153, 157, 161, 165, 36, 40, 44, 48}
+                    : new int[]{36, 40, 44, 48, 149, 153, 157, 161, 165};
+            cfgBuilder = cfgBuilder.setAllowed5gChannels(channels);
+            log("P2P 频段 = 5G 白名单开放（" + channels.length + " 信道"
+                    + (preferUpper5g() ? "，149 优先" : "，36 优先") + "）");
+        } else {
+            log("P2P 频段 = 仅 2.4G（32 位车机默认；设置开「优先 5 GHz」可放开）");
+        }
+        cfgBuilder = cfgBuilder
                 .setSupportMic(true)
                 .setUseCustomAudioRecord(false)
                 .setSupportStereoRecord(false)
@@ -3120,6 +3161,23 @@ public class IccoaManager {
         }
         log("投屏分辨率档 = " + (target == 2560 ? "2K" : "1080p") + "：画布 " + oldW + "x" + oldH
                 + " → " + screenW + "x" + screenH + "（等比缩放，手机按该档编码；改档需重连生效）");
+    }
+
+    /**
+     * 是否向 SDK 下发 5GHz 信道白名单（即是否允许 P2P 走 5G）。
+     *
+     * <p>64 位车机恒开（iCAR03 既有行为不变）；32 位车机默认关 —— 只在用户显式打开
+     * 「优先 5 GHz」（{@code ask-five-ghz}，与热点频段 / 仅5G 闸门同一个开关）时才放开。
+     * 热点（SoftAP）侧本来就按该开关选频段（见 {@code SoftApBandPolicy}，关 = 仅 2.4G），
+     * 这样 32 位车机上热点与 WLAN 直连默认都落在 2.4G。
+     */
+    private boolean allow5gP2p() {
+        if (isProcess64Bit()) return true;
+        try {
+            return new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhz();
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /**
