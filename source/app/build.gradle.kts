@@ -11,6 +11,8 @@ import java.util.zip.ZipOutputStream
 import java.io.FileOutputStream
 import java.io.BufferedOutputStream
 import java.io.File
+import java.util.zip.Adler32
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -108,8 +110,8 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 62
-        versionName = "0.3.8"
+        versionCode = 63
+        versionName = "0.3.9"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "${applicationId}_${versionName}_floating" else "${applicationId}_${versionName}"
@@ -382,7 +384,72 @@ dependencies {
 //   纯 java.util.zip 实现，不依赖外部脚本。
 // =====================================================================
 val sdkDex = file("libs/icar-sdk.dex")
-val sdkDexBytes: ByteArray = if (sdkDex.exists()) sdkDex.readBytes() else ByteArray(0)
+
+/**
+ * API < 26 兼容：SDK dex 的 CarVerificationData.build() 调用 java.util.Base64.getEncoder()/
+ * getDecoder()，API 24 老车机（实测 alps MT8665_65_P）因此 NoClassDefFoundError 崩溃。
+ * 不能靠 app 源码里定义 java.util.Base64 —— D8 认为与 compileSdk 的 android.jar 重复而丢弃。
+ * 这里对 SDK dex 的字符串池做**等长**替换，指向 app dex 里的 com.miauto.aB64x：
+ *   Ljava/util/Base64;         (18 B) -> Lcom/miauto/aB64x;         (18 B)
+ *   Ljava/util/Base64$Encoder; (26 B) -> Lcom/miauto/aB64x$Encoder; (26 B)
+ *   Ljava/util/Base64$Decoder; (26 B) -> Lcom/miauto/aB64x$Decoder; (26 B)
+ * 长度完全一致，DEX 所有偏移/校验和不变；类型描述符在 string_ids 里唯一，直接全局替换可行。
+ */
+fun patchSdkDexBase64(bytes: ByteArray): ByteArray {
+    val replacements = listOf(
+        "Ljava/util/Base64;\u0000" to "Lcom/miauto/aB64x;\u0000",
+        "Ljava/util/Base64\$Encoder;\u0000" to "Lcom/miauto/aB64x\$Encoder;\u0000",
+        "Ljava/util/Base64\$Decoder;\u0000" to "Lcom/miauto/aB64x\$Decoder;\u0000"
+    )
+    var out = bytes
+    replacements.forEach { (from, to) ->
+        require(from.length == to.length) { "DEX 替换必须等长: $from -> $to" }
+        val f = from.toByteArray(Charsets.UTF_8)
+        val t = to.toByteArray(Charsets.UTF_8)
+        // 只替换 MUTF-8 字符串池中「长度前缀 + 内容 + NUL」完整项，避免误伤别的字节序列。
+        var idx = 0
+        var count = 0
+        while (true) {
+            val pos = indexOfBytes(out, f, idx)
+            if (pos < 0) break
+            t.copyInto(out, pos)
+            count++
+            idx = pos + f.size
+        }
+        if (count == 0) throw GradleException("SDK dex 未找到预期描述符: $from（SDK 版本变了？）")
+    }
+    // DEX header 校验：signature = SHA1(byte[0x20:])，checksum = adler32(byte[0x0C:])。
+    // checksum 范围覆盖 signature 字段本身 —— 必须先写 signature 再算 checksum，顺序反了会校验失败。
+    val sha = MessageDigest.getInstance("SHA-1")
+    sha.update(out, 0x20, out.size - 0x20)
+    sha.digest().copyInto(out, 0x0C)
+    val adler = Adler32()
+    adler.update(out, 0x0C, out.size - 0x0C)
+    val cs = adler.value.toInt()
+    out[8] = (cs and 0xFF).toByte()
+    out[9] = ((cs ushr 8) and 0xFF).toByte()
+    out[10] = ((cs ushr 16) and 0xFF).toByte()
+    out[11] = ((cs ushr 24) and 0xFF).toByte()
+    // 自检：按 ART 的校验规则复算一遍，防止 header 顺序再写错导致老车机拒载 dex。
+    val check = Adler32()
+    check.update(out, 0x0C, out.size - 0x0C)
+    require(check.value.toInt() == cs) { "SDK dex checksum 自检失败" }
+    return out
+}
+
+fun indexOfBytes(haystack: ByteArray, needle: ByteArray, from: Int): Int {
+    if (needle.isEmpty()) return from
+    var i = from
+    while (i + needle.size <= haystack.size) {
+        var j = 0
+        while (j < needle.size && haystack[i + j] == needle[j]) j++
+        if (j == needle.size) return i
+        i++
+    }
+    return -1
+}
+
+val sdkDexBytes: ByteArray = if (sdkDex.exists()) patchSdkDexBase64(sdkDex.readBytes()) else ByteArray(0)
 // SDK 根目录探测顺序：ANDROID_HOME / ANDROID_SDK_ROOT 环境变量 → local.properties 的 sdk.dir
 // → 用户目录下默认的 Android/Sdk。
 // （Windows 侧原先在此硬编码回退到 C:/Users/Administrator/AppData/Local/Android/Sdk，
