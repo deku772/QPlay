@@ -33,9 +33,20 @@ class App : Application() {
         super.onCreate()
         instance = this
 
+        // 0.3.8：崩溃报告页跑在 :crash 独立进程。该进程只加载 Application 类，
+        // 绝不执行任何业务初始化，否则报告页自己也会被同一处崩溃拖死。
+        if (com.miauto.app.CrashCollector.isCrashReportProcess(this)) return
+
         // 0.3.7：崩溃兜底。必须在任何可能抛异常的启动代码之前装好，
         // 这样老车机「打开就闪退」时堆栈能落盘（外部 files/crash/），事后可取。
         com.miauto.app.CrashCollector.install(this)
+
+        // 0.3.8：连续崩溃（60s 内 >=2 次）→ 安全模式。
+        // 跳过所有「非启动必需」的初始化，保证 App 至少能打开、能截图反馈。
+        safeMode = com.miauto.app.CrashCollector.shouldEnterSafeMode(this)
+        if (safeMode) {
+            android.util.Log.w("MiAuto", "连续崩溃 -> 安全模式：跳过非必需初始化")
+        }
 
         // Enable vector drawable support on older Android versions
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
@@ -58,18 +69,21 @@ class App : Application() {
             // 0.3.7：createDeviceProtectedStorageContext() 是 API 24 独有的路径（见 Settings.kt），
             // 部分 MTK Android 7.0 ROM 上会抛异常。这 5 项只是「把设置同步到设备保护存储」
             // 的锦上添花，失败不该让整个 app 闪退 —— 逐个隔离，单项失败继续启动。
-            syncSafely("开机自启") { Settings.syncAutoStartOnBootToDeviceStorage(this, settings.autoStartOnBoot) }
-            syncSafely("USB 自启") { Settings.syncAutoStartOnUsbToDeviceStorage(this, settings.autoStartOnUsb) }
-            syncSafely("Wi-Fi 自启") { Settings.syncAutoStartOnWifiToDeviceStorage(this, settings.autoStartOnWifi) }
-            syncSafely("Wi-Fi SSID") { Settings.syncAutoStartWifiSsidToDeviceStorage(this, settings.autoStartWifiSsid) }
-            syncSafely("蓝牙白名单") { Settings.syncAutoStartBtMacsToDeviceStorage(this, settings.autoStartBluetoothDeviceMacs) }
+            // 0.3.8：安全模式下整段跳过（首启崩溃若在这 5 项里，不再重复触发）。
+            if (!safeMode) {
+                syncSafely("开机自启") { Settings.syncAutoStartOnBootToDeviceStorage(this, settings.autoStartOnBoot) }
+                syncSafely("USB 自启") { Settings.syncAutoStartOnUsbToDeviceStorage(this, settings.autoStartOnUsb) }
+                syncSafely("Wi-Fi 自启") { Settings.syncAutoStartOnWifiToDeviceStorage(this, settings.autoStartOnWifi) }
+                syncSafely("Wi-Fi SSID") { Settings.syncAutoStartWifiSsidToDeviceStorage(this, settings.autoStartWifiSsid) }
+                syncSafely("蓝牙白名单") { Settings.syncAutoStartBtMacsToDeviceStorage(this, settings.autoStartBluetoothDeviceMacs) }
 
-            // Apply app theme (runs the live manager when dynamic, or when a saved place
-            // can force the app theme even over a static base).
-            try {
-                AppThemeManager.reapply(this, settings)
-            } catch (t: Throwable) {
-                AppLog.w("主题初始化异常（忽略）: $t")
+                // Apply app theme (runs the live manager when dynamic, or when a saved place
+                // can force the app theme even over a static base).
+                try {
+                    AppThemeManager.reapply(this, settings)
+                } catch (t: Throwable) {
+                    AppLog.w("主题初始化异常（忽略）: $t")
+                }
             }
         } else {
             AppLog.init(null, this) // Initialize with default logging if locked
@@ -105,6 +119,14 @@ class App : Application() {
                 AppLog.w("更新检测：冷启动调度异常 ${e.javaClass.simpleName}: ${e.message}")
             }
         }, UPDATE_COLD_START_DELAY_MS)
+
+        // 稳定存活 5 秒视为启动成功，清掉连续崩溃计数；再崩按新的 1 次算。
+        Handler(Looper.getMainLooper()).postDelayed({
+            try {
+                com.miauto.app.CrashCollector.clearCrashCount(this)
+            } catch (ignored: Throwable) {
+            }
+        }, 5_000L)
     }
 
     /** 单项同步失败不影响启动；异常写 AppLog，同时落盘崩溃报告由 CrashCollector 兜底。 */
@@ -146,6 +168,10 @@ class App : Application() {
         @Volatile
         var instance: App? = null
             private set
+
+        /** 连续崩溃后的安全模式；其它组件可据此跳过重初始化。 */
+        @Volatile
+        var safeMode: Boolean = false
 
 
         fun get(context: Context): App {

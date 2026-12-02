@@ -142,6 +142,13 @@
         android:localeConfig="@xml/locales_config"
         android:resizeableActivity="${windowResizeable}"
         tools:ignore="GoogleAppIndexingWarning">
+
+        <!-- 崩溃报告页跑在独立进程：主进程闪退被杀后仍能显示堆栈，用户截图即可反馈。 -->
+        <activity
+            android:name="com.miauto.app.CrashReportActivity"
+            android:process=":crash"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <!--
             iCAR03 修复（2026-11-15）：WeCar ROM 对可缩放（resizable）的第三方应用默认塞进
             右半屏停靠窗口；声明 resizeableActivity=false 的应用（亿联 7.3、Carlink 2.0.0001
