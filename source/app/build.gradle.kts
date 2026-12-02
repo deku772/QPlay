@@ -110,8 +110,8 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 64
-        versionName = "0.3.10"
+        versionCode = 65
+        versionName = "0.3.11"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "${applicationId}_${versionName}_floating" else "${applicationId}_${versionName}"
@@ -449,7 +449,6 @@ fun indexOfBytes(haystack: ByteArray, needle: ByteArray, from: Int): Int {
     return -1
 }
 
-val sdkDexBytes: ByteArray = if (sdkDex.exists()) patchSdkDexBase64(sdkDex.readBytes()) else ByteArray(0)
 // SDK 根目录探测顺序：ANDROID_HOME / ANDROID_SDK_ROOT 环境变量 → local.properties 的 sdk.dir
 // → 用户目录下默认的 Android/Sdk。
 // （Windows 侧原先在此硬编码回退到 C:/Users/Administrator/AppData/Local/Android/Sdk，
@@ -478,6 +477,47 @@ val iccoaZipalignName = if (System.getProperty("os.name").lowercase().contains("
 val iccoaZipalign = iccoaBuildToolsDir.resolve(iccoaZipalignName)
 val iccoaApksignerJar = iccoaBuildToolsDir.resolve("lib/apksigner.jar")
 val iccoaDebugKeystore = file(System.getProperty("user.home")).resolve(".android/debug.keystore")
+
+/**
+ * 等长字符串替换后 string_ids 不再升序：'Lcom/miauto/aB64x;' ('c') 排在 'Ljava/util/Arrays;' ('j') 之前。
+ * ART 的 DexFileVerifier 强制 string_ids 升序，乱序 → 整个 classesN.dex 拒载 → SDK 全部类
+ * ClassNotFoundException（0.3.9/0.3.10 在所有机型上「打开就崩」的根因，0.3.7 无 patch 不受影响）。
+ * 字节级自检（checksum/signature/引用计数）验不出这种结构问题 —— 必须 D8 重写。
+ * D8 重写同时：重排全部 id 表并重算校验；对默认接口方法 desugar（--min-api 16），
+ * 顺带把 SDK dex 修好到 API 23 设备（default methods 原生支持是 API 24+）也能加载。
+ */
+fun rewriteWithD8(patched: ByteArray): ByteArray {
+    val d8Jar = iccoaBuildToolsDir.resolve("lib/d8.jar")
+    require(d8Jar.exists()) { "找不到 d8.jar: $d8Jar（需要 build-tools ≥ 24）" }
+    val javaBin = File(System.getProperty("java.home"), "bin").let { bin ->
+        listOf("java.exe", "java").map { File(bin, it) }.firstOrNull { it.exists() } ?: File(bin, "java")
+    }
+    val tmpDir = createTempDir("miauto-dex")
+    try {
+        val inDex = File(tmpDir, "patched.dex").apply { writeBytes(patched) }
+        val outDir = File(tmpDir, "out").apply { mkdirs() }
+        val proc = ProcessBuilder(
+            javaBin.absolutePath, "-cp", d8Jar.absolutePath, "com.android.tools.r8.D8",
+            "--release", "--min-api", "16", "--output", outDir.absolutePath, inDex.absolutePath,
+        ).redirectErrorStream(true).start()
+        val log = proc.inputStream.readBytes().toString(Charsets.UTF_8)
+        val code = proc.waitFor()
+        if (code != 0) throw GradleException("D8 重写 SDK dex 失败 (exit $code):\n$log")
+        val rewritten = File(outDir, "classes.dex").takeIf { it.exists() }?.readBytes()
+            ?: throw GradleException("D8 未产出 classes.dex:\n$log")
+        // 自检：旧引用必须清零，新引用必须存在（d8 成功 ≠ 替换成功，兜底防 SDK 换版）
+        if (indexOfBytes(rewritten, "Ljava/util/Base64".toByteArray(), 0) >= 0)
+            throw GradleException("D8 重写后仍存在 Ljava/util/Base64 引用")
+        if (indexOfBytes(rewritten, "Lcom/miauto/aB64x".toByteArray(), 0) < 0)
+            throw GradleException("D8 重写后丢失 com.miauto.aB64x 引用")
+        logger.lifecycle(">>> SDK dex D8 重写完成: ${patched.size}B -> ${rewritten.size}B")
+        return rewritten
+    } finally {
+        tmpDir.deleteRecursively()
+    }
+}
+
+val sdkDexBytes: ByteArray = if (sdkDex.exists()) rewriteWithD8(patchSdkDexBase64(sdkDex.readBytes())) else ByteArray(0)
 
 val injectIccoaDex = tasks.register("injectIccoaDex") {
     group = "build"
