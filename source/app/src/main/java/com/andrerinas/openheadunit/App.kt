@@ -33,13 +33,19 @@ class App : Application() {
         super.onCreate()
         instance = this
 
-
+        // 0.3.7：崩溃兜底。必须在任何可能抛异常的启动代码之前装好，
+        // 这样老车机「打开就闪退」时堆栈能落盘（外部 files/crash/），事后可取。
+        com.miauto.app.CrashCollector.install(this)
 
         // Enable vector drawable support on older Android versions
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
 
         // Root support
-        component.suExecutor.register()
+        try {
+            component.suExecutor.register()
+        } catch (t: Throwable) {
+            AppLog.w("Root 注册异常（忽略，不影响启动）: $t")
+        }
 
         if (isUserUnlocked()) {
             val settings = Settings(this) // Create a Settings instance
@@ -48,15 +54,23 @@ class App : Application() {
             // Sync auto-start settings to device-protected storage so that
             // BootCompleteReceiver and AutoStartReceiver can read them during
             // locked boot (before user unlock)
-            Settings.syncAutoStartOnBootToDeviceStorage(this, settings.autoStartOnBoot)
-            Settings.syncAutoStartOnUsbToDeviceStorage(this, settings.autoStartOnUsb)
-            Settings.syncAutoStartOnWifiToDeviceStorage(this, settings.autoStartOnWifi)
-            Settings.syncAutoStartWifiSsidToDeviceStorage(this, settings.autoStartWifiSsid)
-            Settings.syncAutoStartBtMacsToDeviceStorage(this, settings.autoStartBluetoothDeviceMacs)
+            //
+            // 0.3.7：createDeviceProtectedStorageContext() 是 API 24 独有的路径（见 Settings.kt），
+            // 部分 MTK Android 7.0 ROM 上会抛异常。这 5 项只是「把设置同步到设备保护存储」
+            // 的锦上添花，失败不该让整个 app 闪退 —— 逐个隔离，单项失败继续启动。
+            syncSafely("开机自启") { Settings.syncAutoStartOnBootToDeviceStorage(this, settings.autoStartOnBoot) }
+            syncSafely("USB 自启") { Settings.syncAutoStartOnUsbToDeviceStorage(this, settings.autoStartOnUsb) }
+            syncSafely("Wi-Fi 自启") { Settings.syncAutoStartOnWifiToDeviceStorage(this, settings.autoStartOnWifi) }
+            syncSafely("Wi-Fi SSID") { Settings.syncAutoStartWifiSsidToDeviceStorage(this, settings.autoStartWifiSsid) }
+            syncSafely("蓝牙白名单") { Settings.syncAutoStartBtMacsToDeviceStorage(this, settings.autoStartBluetoothDeviceMacs) }
 
             // Apply app theme (runs the live manager when dynamic, or when a saved place
             // can force the app theme even over a static base).
-            AppThemeManager.reapply(this, settings)
+            try {
+                AppThemeManager.reapply(this, settings)
+            } catch (t: Throwable) {
+                AppLog.w("主题初始化异常（忽略）: $t")
+            }
         } else {
             AppLog.init(null, this) // Initialize with default logging if locked
             AppLog.w("App started in Direct Boot mode (locked). Settings access deferred.")
@@ -75,7 +89,11 @@ class App : Application() {
         }
 
         // Register the main broadcast receiver safely for Android 14+ using ContextCompat
-        ContextCompat.registerReceiver(this, AapBroadcastReceiver(), AapBroadcastReceiver.filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        try {
+            ContextCompat.registerReceiver(this, AapBroadcastReceiver(), AapBroadcastReceiver.filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (t: Throwable) {
+            AppLog.w("广播注册异常（忽略）: $t")
+        }
 
         // 在线更新：冷启动后台延迟检测（避开启动关键路径）。总开关 miauto_update_check
         // 默认关，灰度期只有手动入口生效；开关打开且节流允许时才真正发起检测。
@@ -89,11 +107,27 @@ class App : Application() {
         }, UPDATE_COLD_START_DELAY_MS)
     }
 
+    /** 单项同步失败不影响启动；异常写 AppLog，同时落盘崩溃报告由 CrashCollector 兜底。 */
+    private fun syncSafely(label: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (t: Throwable) {
+            AppLog.w("设备保护存储同步[$label]失败（忽略）: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
     private fun isUserUnlocked(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val userManager = getSystemService(Context.USER_SERVICE) as UserManager
-            userManager.isUserUnlocked
-        } else {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val userManager = getSystemService(Context.USER_SERVICE) as UserManager
+                userManager.isUserUnlocked
+            } else {
+                true
+            }
+        } catch (t: Throwable) {
+            // 部分老 ROM 上 USER_SERVICE / isUserUnlocked 会抛异常；按「已解锁」继续，
+            // 设置读写走普通 prefs，功能降级但不闪退。
+            AppLog.w("isUserUnlocked 异常（按已解锁处理）: $t")
             true
         }
     }
