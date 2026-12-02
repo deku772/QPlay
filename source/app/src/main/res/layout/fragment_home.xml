@@ -112,6 +112,67 @@
                     android:orientation="vertical"
                     android:padding="24dp">
 
+                    <!-- 投屏模式选择（CarLink / CarLife / CarPlay） -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.1"
+                        android:text="@string/mode_selection_title"
+                        android:textColor="@color/da_accent"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:id="@+id/mode_toggle_group"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/mode_carlink"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/mode_carlink"
+                            android:textAllCaps="false"
+                            android:textSize="15sp"
+                            android:textColor="@color/da_text"
+                            android:backgroundTint="@color/da_surface"
+                            android:layout_marginEnd="4dp" />
+
+                        <Button
+                            android:id="@+id/mode_carlife"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/mode_carlife"
+                            android:textAllCaps="false"
+                            android:textSize="15sp"
+                            android:textColor="@color/da_text"
+                            android:backgroundTint="@color/da_surface"
+                            android:layout_marginEnd="4dp" />
+
+                        <Button
+                            android:id="@+id/mode_carplay"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="@string/mode_carplay"
+                            android:textAllCaps="false"
+                            android:textSize="15sp"
+                            android:textColor="@color/da_text"
+                            android:backgroundTint="@color/da_surface" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/mode_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/mode_carlink_desc"
+                        android:textColor="@color/da_muted"
+                        android:textSize="13sp" />
+
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

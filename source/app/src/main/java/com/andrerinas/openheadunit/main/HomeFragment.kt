@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -17,11 +18,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
+import com.andrerinas.openheadunit.carlife.CarLifeProjectionActivity
 import com.andrerinas.openheadunit.connection.IcocaBridge
 import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.OwnScreenStart
+import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.SystemHome
+import com.andrerinas.openheadunit.utils.Settings
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.miauto.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
@@ -51,6 +55,47 @@ class HomeFragment : Fragment() {
         super.onResume()
         // WiFi 站点 IP 可能在设置页/系统设置里变化，回到首页刷新一次（iCAR03，2026-11-28）。
         updateIpAddress()
+        setupModeSelection()
+    }
+
+    /** 三模式选择（CarLink / CarLife / CarPlay）：切换即持久化 + 更新提示文本。 */
+    private fun setupModeSelection() {
+        val currentMode = ProjectionMode.current(requireContext())
+        updateModeHint(currentMode)
+        highlightModeButton(currentMode)
+
+        view?.findViewById<Button>(R.id.mode_carlink)?.setOnClickListener { switchMode(ProjectionMode.CARLINK) }
+        view?.findViewById<Button>(R.id.mode_carlife)?.setOnClickListener { switchMode(ProjectionMode.CARLIFE) }
+        view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener { switchMode(ProjectionMode.CARPLAY) }
+    }
+
+    private fun switchMode(mode: ProjectionMode) {
+        ProjectionMode.save(requireContext(), mode)
+        updateModeHint(mode)
+        highlightModeButton(mode)
+        AppLog.i("HomeFragment: mode switched to $mode")
+    }
+
+    private fun highlightModeButton(mode: ProjectionMode) {
+        val ctx = requireContext()
+        view?.findViewById<Button>(R.id.mode_carlink)?.setBackgroundColor(
+            if (mode == ProjectionMode.CARLINK) ctx.getColor(com.andrerinas.openheadunit.R.color.da_accent) else ctx.getColor(com.andrerinas.openheadunit.R.color.da_surface)
+        )
+        view?.findViewById<Button>(R.id.mode_carlife)?.setBackgroundColor(
+            if (mode == ProjectionMode.CARLIFE) ctx.getColor(com.andrerinas.openheadunit.R.color.da_accent) else ctx.getColor(com.andrerinas.openheadunit.R.color.da_surface)
+        )
+        view?.findViewById<Button>(R.id.mode_carplay)?.setBackgroundColor(
+            if (mode == ProjectionMode.CARPLAY) ctx.getColor(com.andrerinas.openheadunit.R.color.da_accent) else ctx.getColor(com.andrerinas.openheadunit.R.color.da_surface)
+        )
+    }
+
+    private fun updateModeHint(mode: ProjectionMode) {
+        val hint = view?.findViewById<TextView>(R.id.mode_hint) ?: return
+        hint.text = when (mode) {
+            ProjectionMode.CARLINK -> getString(R.string.mode_carlink_desc)
+            ProjectionMode.CARLIFE -> getString(R.string.mode_carlife_desc)
+            ProjectionMode.CARPLAY -> getString(R.string.mode_carplay_desc)
+        }
     }
 
     override fun onDestroyView() {

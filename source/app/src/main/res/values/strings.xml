@@ -1157,4 +1157,15 @@
     <string name="device_info_share_failed">No app available to share</string>
     <string name="setup_developer_wechat">Developer WeChat: Mysaovo</string>
     <string name="device_info_refreshed">Refreshed</string>
+
+    <!-- 多模式投屏 -->
+    <string name="mode_selection_title">选择投屏模式</string>
+    <string name="mode_carlink">CarLink</string>
+    <string name="mode_carlink_desc">ICCOA 车联（小米/OPPO/vivo）</string>
+    <string name="mode_carlife">CarLife</string>
+    <string name="mode_carlife_desc">百度 CarLife（安卓手机）</string>
+    <string name="mode_carplay">CarPlay</string>
+    <string name="mode_carplay_desc">苹果 CarPlay（iPhone）</string>
+    <string name="carlife_connecting">正在连接百度 CarLife…</string>
+    <string name="carlife_no_device">等待手机 USB 连接…</string>
 </resources>

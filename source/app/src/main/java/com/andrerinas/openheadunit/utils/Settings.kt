@@ -57,6 +57,13 @@ class Settings(private val context: Context) {
             prefs.edit().putStringSet("allow-devices", devices).apply()
         }
 
+    /** 首页投屏模式（CarLink / CarLife / CarPlay），持久化跨重启保留。 */
+    var projectionMode: String
+        get() = prefs.getString("projection_mode", ProjectionMode.CARLINK.name)!!
+        set(value) {
+            prefs.edit().putString("projection_mode", value).apply()
+        }
+
     var networkAddresses: Set<String>
         get() = prefs.getStringSet("network-addresses", HashSet<String>())!!
         set(addrs) {
