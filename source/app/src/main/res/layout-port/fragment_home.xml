@@ -218,6 +218,17 @@
                     android:textColor="@color/da_muted"
                     android:textSize="14sp" />
 
+                <!-- 0.3.10：开发者微信，长按可复制 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="@string/setup_developer_wechat"
+                    android:textColor="@color/da_text"
+                    android:textIsSelectable="true"
+                    android:textSize="14sp" />
+
                 <!-- 车机 IP + adb 端口（iCAR03 设计规范 2026-11-28）：HomeFragment.updateIpAddress() 填值。
                      竖屏沿用单列，卡片 padding 与主卡一致 24dp、标签 12sp / 数值 26sp。 -->
                 <LinearLayout

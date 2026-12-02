@@ -1099,4 +1099,18 @@
     <string name="update_preparing">正在校验已下载的安装包…</string>
     <string name="about_intro">把小米 CarWith、OPPO Car+、vivo Jovi InCar 等 ICCOA CarLink 手机无线投屏到车机，手机端无需安装任何应用。</string>
     <string name="about_repo_link">MiAuto 仓库与下载</string>
+    <!-- 0.3.10：设置 → 信息 → 查看设备信息 -->
+    <string name="device_info">查看设备信息</string>
+    <string name="device_info_description">显示车机型号、Android 版本、ABI、原生库与最近崩溃记录</string>
+    <string name="device_info_instructions">把下面的内容截图、复制或分享发给开发者，用于排查兼容问题。</string>
+    <string name="device_info_copy">复制全部</string>
+    <string name="device_info_share">分享</string>
+    <string name="device_info_refresh">刷新</string>
+    <string name="device_info_copied">已复制，直接粘贴发送即可</string>
+    <string name="device_info_copy_failed">剪贴板不可用</string>
+    <string name="device_info_share_title">分享设备信息</string>
+    <string name="device_info_share_subject">MiAuto 设备信息</string>
+    <string name="device_info_share_failed">没有可用的分享应用</string>
+    <string name="device_info_refreshed">已刷新</string>
+    <string name="setup_developer_wechat">开发者微信：Mysaovo</string>
 </resources>

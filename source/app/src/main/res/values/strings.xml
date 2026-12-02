@@ -1143,4 +1143,18 @@
     <string name="update_preparing">Verifying the package already downloaded…</string>
     <string name="about_intro">Mirror Xiaomi CarWith, OPPO Car+, vivo Jovi InCar and other ICCOA CarLink phones to the head unit. Nothing needs to be installed on the phone.</string>
     <string name="about_repo_link">MiAuto repository and releases</string>
+    <!-- 0.3.10: view device info from Settings -> Info -->
+    <string name="device_info">Device info</string>
+    <string name="device_info_description">Show head unit model, Android version, ABI, native libs and last crash report</string>
+    <string name="device_info_instructions">Screenshot, copy or share everything below and send it to the developer.</string>
+    <string name="device_info_copy">Copy all</string>
+    <string name="device_info_share">Share</string>
+    <string name="device_info_refresh">Refresh</string>
+    <string name="device_info_copied">Copied — paste it into the chat</string>
+    <string name="device_info_copy_failed">Clipboard unavailable</string>
+    <string name="device_info_share_title">Share device info</string>
+    <string name="device_info_share_subject">MiAuto device info</string>
+    <string name="device_info_share_failed">No app available to share</string>
+    <string name="setup_developer_wechat">Developer WeChat: Mysaovo</string>
+    <string name="device_info_refreshed">Refreshed</string>
 </resources>

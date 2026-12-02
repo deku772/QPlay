@@ -84,7 +84,7 @@ class SettingsFragment : Fragment() {
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "screenOrientation", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
         "steeringWheelKeys",
-        "keymap", "checkUpdate", "about"
+        "keymap", "checkUpdate", "deviceInfo", "about"
     )
 
     // Local state to hold changes before saving
@@ -1964,6 +1964,22 @@ class SettingsFragment : Fragment() {
             onClick = { updateController.start() }
         ))
 
+        // 0.3.10：设备信息 —— 车机用户遇到「装得上但打开就崩溃」时，直接在这一页
+        // 截图/复制/分享设备画像 + 原生库实况 + 兼容性结论 + 最近崩溃堆栈给开发者，
+        // 不需要 adb、不需要文件管理器。放进 Basic tab，保证用户找得到。
+        items.add(SettingItem.SettingEntry(
+            stableId = "deviceInfo",
+            nameResId = R.string.device_info,
+            value = getString(R.string.device_info_description),
+            searchKeywords = "设备信息 车机 型号 Android 版本 ABI 原生库 崩溃 device info",
+            onClick = {
+                try {
+                    findNavController().navigate(R.id.action_settingsFragment_to_deviceInfoFragment)
+                } catch (e: Exception) {
+                    // Failover
+                }
+            }
+        ))
 
         items.add(SettingItem.SettingEntry(
             stableId = "about",

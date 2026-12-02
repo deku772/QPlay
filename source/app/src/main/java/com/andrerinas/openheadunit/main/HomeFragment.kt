@@ -59,7 +59,7 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
     }
 
-    /** 赞赏二维码放大弹窗：二维码小图在卡片里点开看，方便手机扫。 */
+    /** 赞赏二维码放大弹窗：二维码小图在卡片里点开看，方便手机扫；下方附开发者微信。 */
     private fun showRewardDialog() {
         val size = (resources.displayMetrics.widthPixels * 0.55f).toInt()
         val pad = size / 24
@@ -70,8 +70,23 @@ class HomeFragment : Fragment() {
             setPadding(pad, pad, pad, pad)
             layoutParams = ViewGroup.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+        // 0.3.10：赞助码下面直接给开发者微信，方便用户扫码后加好友反馈问题。
+        val wechat = TextView(requireContext()).apply {
+            text = getString(R.string.setup_developer_wechat)
+            textSize = 16f
+            setTextColor(ContextCompat.getColor(requireContext(), R.color.da_text))
+            gravity = android.view.Gravity.CENTER
+            setTextIsSelectable(true) // 长按可复制微信号
+            setPadding(pad, 0, pad, pad)
+        }
+        val container = android.widget.LinearLayout(requireContext()).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            addView(image)
+            addView(wechat)
+        }
         MaterialAlertDialogBuilder(requireContext())
-            .setView(image)
+            .setView(container)
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
