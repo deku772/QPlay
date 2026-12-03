@@ -4,7 +4,11 @@ import android.content.Context
 import android.net.wifi.WifiManager
 import java.lang.reflect.Proxy
 import java.util.concurrent.Executors
-import java.util.function.Consumer
+
+/** API 1+ 可加载的日志回调。不能用 java.util.function.Consumer：它从 API 24 才存在。 */
+fun interface LogSink {
+    fun accept(message: String)
+}
 
 /**
  * 热点客户端列表监听（接入看门狗补偿的**权威**取证通道，选项 T2-A）。
@@ -26,7 +30,7 @@ import java.util.function.Consumer
  */
 class SoftApClientWatcher(
     private val context: Context,
-    private val log: Consumer<String>,
+    private val log: LogSink,
     private val onClients: (Int, String) -> Unit,
 ) {
 

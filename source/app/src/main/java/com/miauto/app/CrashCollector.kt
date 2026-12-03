@@ -116,7 +116,14 @@ object CrashCollector {
         sb.append("abi       : ").append(Build.SUPPORTED_ABIS.joinToString(",")).append('\n')
         sb.append("process64 : ").append(if (Build.VERSION.SDK_INT >= 23) android.os.Process.is64Bit() else false).append('\n')
         sb.append("thread    : ").append(thread.name).append('\n')
+        val version = try {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            "${info.versionName} (${info.versionCode})"
+        } catch (t: Throwable) {
+            "unknown"
+        }
         sb.append("app       : com.miauto.app\n")
+        sb.append("version   : ").append(version).append('\n')
         sb.append("\n--- stack trace ---\n")
         sb.append(sw.toString())
 

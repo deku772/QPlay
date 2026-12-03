@@ -42,9 +42,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class ApReuseMaintenance(
     private val context: Context,
-    // 用 Consumer 而非 Kotlin 函数类型：IccoaManager（Java）用 this::log 传入，void 返回
-    // 只匹配 Consumer.accept，匹配不了要求返回 kotlin.Unit 的 (String) -> Unit。
-    private val log: java.util.function.Consumer<String>,
+    // 自定义 LogSink：java.util.function.Consumer 从 API 24 才存在，API 22 类加载会失败。
+    private val log: LogSink,
 ) {
 
     private val executor = Executors.newSingleThreadExecutor { r ->
