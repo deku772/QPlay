@@ -91,6 +91,17 @@ object CarPlayRuntime {
     private var retryCount = 0
 
     /**
+     * 重试线程的世代号。
+     *
+     * [scheduleRetry] 起的是独立线程，睡到点后无条件调 [start]。用户点「断开连接」时
+     * [stop] 只拆了 controller，**排队的重试线程照样会把会话重新拉起来** —— 2026-12-03
+     * 实测：23:54:49 点断开，23:54:54 又出现 bring-up generation=1。所以每次
+     * start()/stop() 都递增世代号，重试线程醒来先核对，过期就放弃。
+     */
+    @Volatile
+    private var retryGeneration = 0
+
+    /**
      * 自动重试（独立线程，不挂主线程 Handler）。
      *
      * 早先版本用 `Handler.postDelayed` —— 实测在 MediaCodec / Wi-Fi P2P 组管理占用主线程时
@@ -103,10 +114,17 @@ object CarPlayRuntime {
             Log.w(TAG, "无法重试：lastContext 已清空")
             return
         }
+        val generation = retryGeneration
         Thread({
             try {
                 Thread.sleep(delayMillis)
             } catch (_: InterruptedException) {
+                return@Thread
+            }
+            // 睡醒先看世代号：中途 stop() 过（用户点了断开）或已被新一轮 start() 接管，
+            // 都不能再自己把会话拉起来。
+            if (generation != retryGeneration) {
+                Log.i(TAG, "丢弃过期的自动重试（会话已被停止或重启）")
                 return@Thread
             }
             if (_state.value.connected || everRendered) return@Thread
@@ -152,6 +170,8 @@ object CarPlayRuntime {
         lastWidth = width
         lastHeight = height
         lastContext = app
+        // 新一轮会话开始：让此前排队的所有重试线程失效，避免两条链路互相拆台。
+        retryGeneration++
         if (manual) {
             retryCount = 0
             everConnected = false
@@ -369,6 +389,8 @@ object CarPlayRuntime {
     }
 
     fun stop() {
+        // 关键：先让排队的自动重试线程失效，否则 stop 之后 5 秒会话又会被拉起来。
+        retryGeneration++
         retryCount = 0
         attachedSurface = null
         // 故意不清 lastContext：那是 applicationContext，进程级生命周期，留着没有泄漏风险；

@@ -814,6 +814,16 @@ class HomeFragment : Fragment() {
         // CarLife / CarPlay 档：会话状态覆盖上面按模式写死的文案（按钮文案 / 状态行）。
         if (currentMode == ProjectionMode.CARLIFE) renderCarLifeSessionUi()
         if (currentMode == ProjectionMode.CARPLAY) renderCarPlaySessionUi()
+
+        // 两颗按钮都没东西可显示时整行收起，避免留一条 64dp 的空行。
+        run {
+            val v = view ?: return@run
+            val row = v.findViewById<View>(R.id.link_action_row)
+            val cb = v.findViewById<View>(R.id.connect_button)
+            val db = v.findViewById<View>(R.id.disconnect_button)
+            row?.visibility = if (cb?.visibility == View.VISIBLE || db?.visibility == View.VISIBLE)
+                View.VISIBLE else View.GONE
+        }
     }
 
     /**

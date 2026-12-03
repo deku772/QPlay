@@ -170,6 +170,50 @@
                 android:textColor="@color/da_muted"
                 android:textSize="13sp" />
 
+            <!-- 打开投屏 / 断开连接：同一行各占一半，样式统一（2026-12-03 用户要求）。
+                 2026-12-04 实测：这行原来排在赞赏码后面，竖屏 1080x2340 时被顶到首屏之外，
+                 用户根本看不到「打开投屏」，必须下滑才出现 —— 移到模式选择正下方，任何高度都首屏可见。 -->
+            <!-- 打开投屏 / 断开连接：同一行各占一半，样式统一（2026-12-03 用户要求） -->
+            <LinearLayout
+                android:id="@+id/link_action_row"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:layout_marginTop="14dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/connect_button"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/da_reconnect"
+                    android:textAllCaps="false"
+                    android:textColor="@color/da_background"
+                    android:textSize="18sp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/da_accent"
+                    app:cornerRadius="20dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/disconnect_button"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/shortcut_disconnect_title"
+                    android:textAllCaps="false"
+                    android:textColor="@color/da_background"
+                    android:textSize="18sp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/da_accent"
+                    app:cornerRadius="20dp" />
+            </LinearLayout>
+
             <!-- ── 连接方式（无线 / 有线），CarLink 专属 ── -->
             <LinearLayout
                 android:id="@+id/block_link_mode"
@@ -461,47 +505,6 @@
                         android:textIsSelectable="true"
                         android:textSize="14sp" />
                 </LinearLayout>
-            </LinearLayout>
-
-            <!-- 打开投屏 / 断开连接：同一行各占一半，样式统一（2026-12-03 用户要求） -->
-            <LinearLayout
-                android:id="@+id/link_action_row"
-                android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:layout_marginTop="14dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/connect_button"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:text="@string/da_reconnect"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_background"
-                    android:textSize="18sp"
-                    android:visibility="gone"
-                    app:backgroundTint="@color/da_accent"
-                    app:cornerRadius="20dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/disconnect_button"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:text="@string/shortcut_disconnect_title"
-                    android:textAllCaps="false"
-                    android:textColor="@color/da_background"
-                    android:textSize="18sp"
-                    android:visibility="gone"
-                    app:backgroundTint="@color/da_accent"
-                    app:cornerRadius="20dp" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
