@@ -41,13 +41,18 @@ class AboutFragment : Fragment() {
         // 上游致谢、许可证全文与更新日志不再堆在这里（0.2.9.6 用户要求精简）。
         val contentText = view.findViewById<TextView>(R.id.about_content_text)
         val sb = StringBuilder()
-        sb.append("<h3>MiAuto v")
+        sb.append("<h3>QPlay v")
             .append(com.andrerinas.openheadunit.BuildConfig.VERSION_NAME)
             .append("</h3>")
         sb.append(getString(R.string.about_intro))
         sb.append("<br/><br/>")
         sb.append("<a href=\"").append(REPO_URL).append("\">")
         sb.append(getString(R.string.about_repo_link)).append("</a>")
+        // 0.5.0: 致谢与捐助名单（用户要求：参考项目写仓库或名称，捐赠者名字刻在名单上）。
+        sb.append("<br/><br/><b>").append(getString(R.string.about_thanks_title)).append("</b><br/>")
+        sb.append(getString(R.string.about_thanks_body))
+        sb.append("<br/><br/><b>").append(getString(R.string.about_donors_title)).append("</b><br/>")
+        sb.append(getString(R.string.about_donors_body).replace("##DONORS##", ""))
         contentText.text = fromHtml(sb.toString())
         contentText.movementMethod = android.text.method.LinkMovementMethod.getInstance()
     }

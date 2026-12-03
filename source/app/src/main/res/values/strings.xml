@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Menu</string>
     <string name="settings">Settings</string>
 
@@ -183,7 +183,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Self Mode</string>
     <string name="to_android_auto">To Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Remove</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -499,14 +499,14 @@
     <!-- Info Settings -->
     <string name="category_info">Info</string>
     <string name="about">About &amp; Support</string>
-    <string name="about_description">Get more information about MiAuto</string>
+    <string name="about_description">Get more information about QPlay</string>
 
     <!-- Update check (com.miauto.app.update) -->
     <string name="check_update">Check for updates</string>
     <string name="check_update_desc">Latest release on Gitee</string>
     <string name="update_available_value">New version %1$s</string>
     <string name="update_checking">Checking for updates…</string>
-    <string name="update_up_to_date">MiAuto is up to date</string>
+    <string name="update_up_to_date">QPlay is up to date</string>
     <string name="update_check_failed">Update check failed. Please try again later.</string>
     <string name="update_cast_active">Projection is in progress. Updates wait until the session ends.</string>
     <string name="update_dialog_title">New version %1$s</string>
@@ -518,11 +518,11 @@
     <string name="update_installing">Installing…</string>
     <string name="update_download_failed">Download failed. Please try again later.</string>
     <string name="update_checksum_failed">The downloaded file failed its SHA-256 check and was discarded.</string>
-    <string name="update_signature_mismatch">The downloaded package is not signed by the MiAuto release key. Installation cancelled.</string>
+    <string name="update_signature_mismatch">The downloaded package is not signed by the QPlay release key. Installation cancelled.</string>
     <string name="update_silent_ok">Installed. Reopen the app to use the new version.</string>
     <string name="update_shell_failed">Privileged install failed (%1$s). Falling back to the system installer.</string>
     <string name="update_no_privileged">No root or Shizuku access — opening the system installer.</string>
-    <string name="update_unknown_sources_guide">MiAuto needs permission to install unknown apps. Please allow it on the next screen.</string>
+    <string name="update_unknown_sources_guide">QPlay needs permission to install unknown apps. Please allow it on the next screen.</string>
 
     <!-- Support / report a problem screen -->
     <string name="support">Report a problem</string>
@@ -543,11 +543,11 @@
     <string name="support_rules_english_title" translatable="false">All posts in English</string>
     <string name="support_rules_english_desc">Please always write your issue in English. It is the one language the maintainer and most people helping here share, and a thread in many languages just turns into a little Tower of Babel where nobody can help anyone. No one judges you, your level of English or the way you write, so do not worry about mistakes. If it helps, a translator like Google Translate or DeepL, or an AI like ChatGPT or Claude, can write and tidy up your message in English for you.</string>
     <string name="support_rules_device_title">Say what runs the app</string>
-    <string name="support_rules_device_desc">The Android version of the device running MiAuto (your head unit or screen), and its brand and model if you know them.</string>
+    <string name="support_rules_device_desc">The Android version of the device running QPlay (your head unit or screen), and its brand and model if you know them.</string>
     <string name="support_rules_connection_title">Say how you connect</string>
     <string name="support_rules_connection_desc">Bluetooth pairing with Wi-Fi Direct or a local hotspot, or USB. If it is wireless, add the phone model you connect from.</string>
     <string name="support_rules_appversion_title">Include the app version</string>
-    <string name="support_rules_appversion_desc">The MiAuto version, shown on the About screen.</string>
+    <string name="support_rules_appversion_desc">The QPlay version, shown on the About screen.</string>
     <string name="support_rules_logs_title">Attach logs, right after it happens</string>
     <string name="support_rules_logs_desc">Switch Settings to the Advanced tab, turn on Debug Mode in the Debug section, reproduce the problem, then tap Export Logs right after so the log covers the moment it broke and not just the start. Attach that file to your issue.</string>
     <string name="support_rules_search_title">No duplicates</string>
@@ -559,7 +559,7 @@
     <string name="support_rules_oneissue_title">One problem per issue</string>
     <string name="support_rules_oneissue_desc">Keep each issue to a single problem so it can be tracked and fixed. Open separate issues for unrelated problems.</string>
     <string name="version">Version</string>
-    <string name="about_title">About MiAuto</string>
+    <string name="about_title">About QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -997,13 +997,13 @@
     <string name="orient_reconnect_later">Keep current connection</string>
     <string name="orient_reconnect_done">Disconnected — reconnect to project in the new orientation</string>
     <string name="setup_configure_hotspot">2 · Set up the car hotspot</string>
-    <string name="setup_hotspot_instructions">Turn the hotspot on in the car settings. Use the hotspot control tool to pin its name and password, so it stays on with the same name after a reboot. Do not join it manually on the phone - MiAuto sends the details over Bluetooth when you connect. The car can stay offline: the phone switches to mobile data automatically. After changing these details, save and restart the app.</string>
+    <string name="setup_hotspot_instructions">Turn the hotspot on in the car settings. Use the hotspot control tool to pin its name and password, so it stays on with the same name after a reboot. Do not join it manually on the phone - QPlay sends the details over Bluetooth when you connect. The car can stay offline: the phone switches to mobile data automatically. After changing these details, save and restart the app.</string>
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>
     <string name="setup_hotspot_off">Car hotspot is off · Turn it on before connecting.</string>
     <string name="setup_hotspot_unknown">Hotspot status unavailable · Check it in car settings.</string>
     <string name="hotspot_gate_title">Car hotspot is off</string>
-    <string name="hotspot_gate_msg_off">The mode is Car hotspot, but the car hotspot is off. Turn it on in system settings (pin it with the hotspot control tool if possible), come back and tap Connect. The phone does not join it manually - CarWith does that. MiAuto never switches the hotspot itself.</string>
-    <string name="hotspot_gate_msg_unknown">The hotspot state can’t be read on this car. If the hotspot is really off, your phone won’t be able to join the car’s network and projection will fail. Check it in system settings, then come back to MiAuto.</string>
+    <string name="hotspot_gate_msg_off">The mode is Car hotspot, but the car hotspot is off. Turn it on in system settings (pin it with the hotspot control tool if possible), come back and tap Connect. The phone does not join it manually - CarWith does that. QPlay never switches the hotspot itself.</string>
+    <string name="hotspot_gate_msg_unknown">The hotspot state can’t be read on this car. If the hotspot is really off, your phone won’t be able to join the car’s network and projection will fail. Check it in system settings, then come back to QPlay.</string>
     <string name="hotspot_gate_open_settings">Open hotspot settings</string>
     <string name="hotspot_gate_continue">Continue anyway</string>
     <string name="hotspot_gate_detected">Car hotspot detected — starting the link</string>
@@ -1013,9 +1013,9 @@
     <string name="setup_read_working">Reading from the car hotspot page…</string>
     <string name="setup_read_ok_a11y">Read from the car: %1$s (fields auto-filled)</string>
     <string name="setup_read_fail_a11y">Could not read the hotspot name (page layout differs — see log)</string>
-    <string name="setup_read_need_a11y">System API blocked. Enable the MiAuto accessibility helper (settings opened) to auto-read the page.</string>
-    <string name="hotspot_a11y_label">MiAuto hotspot helper</string>
-    <string name="hotspot_a11y_description">Automates reading and editing the car hotspot name and password on the system settings page, so they can be managed from inside MiAuto.</string>
+    <string name="setup_read_need_a11y">System API blocked. Enable the QPlay accessibility helper (settings opened) to auto-read the page.</string>
+    <string name="hotspot_a11y_label">QPlay hotspot helper</string>
+    <string name="hotspot_a11y_description">Automates reading and editing the car hotspot name and password on the system settings page, so they can be managed from inside QPlay.</string>
     <string name="setup_save_and_use_hotspot">Save hotspot details and use this mode</string>
     <string name="setup_hotspot_pending">Finish setup - save the hotspot details (or use the saved ones) to use this mode.</string>
     <string name="setup_select_mode">2 · Select a setup above</string>
@@ -1025,12 +1025,12 @@
     <string name="setup_p2p_hotspot_conflict_hint">The built-in car hotspot is currently ON. It occupies the wireless radio and can make Wi-Fi Direct pairing fail (error 10003/10008). The app cannot turn it off itself — please switch it off in system settings, then connect.</string>
     <string name="setup_p2p_turn_off_hotspot">Turn off the car hotspot (open system settings)</string>
     <string name="setup_pair_and_connect">3 · Pair and connect</string>
-    <string name="setup_pair_instructions">Keep Bluetooth and Wi-Fi on your Android phone. Pair with the car’s Bluetooth. Return to MiAuto, tap Connect phone and select your phone. Accept the CarWith prompts on the phone. A car internet plan is not required; mobile data depends on your phone’s network settings.</string>
+    <string name="setup_pair_instructions">Keep Bluetooth and Wi-Fi on your Android phone. Pair with the car’s Bluetooth. Return to QPlay, tap Connect phone and select your phone. Accept the CarWith prompts on the phone. A car internet plan is not required; mobile data depends on your phone’s network settings.</string>
     <string name="setup_open_bluetooth_settings">Open Bluetooth settings</string>
     <string name="setup_review_app_permissions">Review app permissions</string>
-    <string name="setup_done_return_to_diauto">Done · Return to MiAuto</string>
+    <string name="setup_done_return_to_diauto">Done · Return to QPlay</string>
     <string name="setup_prefer_a_cable">Prefer a cable?</string>
-    <string name="setup_usb_instructions">Use a USB data cable and the car’s USB data port. Unlock your phone and tap Connect with USB on MiAuto’s home screen. No hotspot setup is needed.</string>
+    <string name="setup_usb_instructions">Use a USB data cable and the car’s USB data port. Unlock your phone and tap Connect with USB on QPlay’s home screen. No hotspot setup is needed.</string>
     <string name="setup_hotspot_copy_hint">Copy the name and password from the car’s hotspot settings. Saving here does not change the car’s hotspot.</string>
     <string name="setup_hotspot_name">Hotspot name</string>
     <string name="setup_hotspot_password">Hotspot password</string>
@@ -1138,11 +1138,18 @@
     <string name="cluster_map_trigger_navigation">Nav only</string>
 
     <string name="setup_use_saved_hotspot">Use saved hotspot “%1$s”</string>
-    <string name="setup_reward_caption">Scan with WeChat to support MiAuto</string>
+    <string name="setup_reward_caption">Scan with WeChat to support QPlay</string>
     <string name="setup_reward_qr_desc">WeChat reward QR code</string>
     <string name="update_preparing">Verifying the package already downloaded…</string>
     <string name="about_intro">Mirror Xiaomi CarWith, OPPO Car+, vivo Jovi InCar and other ICCOA CarLink phones to the head unit. Nothing needs to be installed on the phone.</string>
-    <string name="about_repo_link">MiAuto repository and releases</string>
+    <string name="about_repo_link">QPlay repository and releases</string>
+
+    <!-- 0.5.0: rename to QPlay + credits and donation wall -->
+    <string name="about_thanks_title">Credits</string>
+    <string name="about_thanks_body">This app stands on other people\'s work.&lt;br/&gt;Open-source projects:&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt; (andrerinas) - the upstream this fork grew from;&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt; (fython, GPL-3.0) - the CarPlay / AirPlay stack;&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt; - CarPlay / MFi reference implementation;&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt; - CarPlay runtime port;&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt; (AndyShaman) - BYD HUD reference.&lt;br/&gt;&lt;br/&gt;SDKs and libraries: ICCOA CarLink SDK (Xiaomi CarWith), Baidu CarLife SDK, BouncyCastle, jMDNS, EasyLogger, AndroidX and Material Components.&lt;br/&gt;&lt;br/&gt;CarPlay is provided by an open-source implementation. It does not use Apple MFi certified hardware; use it at your own risk.</string>
+    <string name="about_donors_title">Donation wall</string>
+    <string name="about_donors_body">No donations yet. Every donor\'s name will be engraved here.##DONORS##</string>
+
     <!-- 0.3.10: view device info from Settings -> Info -->
     <string name="device_info">Device info</string>
     <string name="device_info_description">Show head unit model, Android version, ABI, native libs and last crash report</string>
@@ -1153,7 +1160,7 @@
     <string name="device_info_copied">Copied — paste it into the chat</string>
     <string name="device_info_copy_failed">Clipboard unavailable</string>
     <string name="device_info_share_title">Share device info</string>
-    <string name="device_info_share_subject">MiAuto device info</string>
+    <string name="device_info_share_subject">QPlay device info</string>
     <string name="device_info_share_failed">No app available to share</string>
     <string name="setup_developer_wechat">Developer WeChat: Mysaovo</string>
     <string name="device_info_refreshed">Refreshed</string>

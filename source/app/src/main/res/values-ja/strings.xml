@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">メニュー</string>
     <string name="settings">設定</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">セルフモード</string>
     <string name="to_android_auto">To Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">取り除く</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -278,9 +278,9 @@
     <!-- Info Settings -->
     <string name="category_info">情報</string>
     <string name="about">アプリとサポート</string>
-    <string name="about_description">MiAutoの多くの情報をゲットする</string>
+    <string name="about_description">QPlayの多くの情報をゲットする</string>
     <string name="version">バージョン</string>
-    <string name="about_title">MiAutoについて</string>
+    <string name="about_title">QPlayについて</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -761,7 +761,7 @@
     <string name="support_rules_connection_title">接続方法を書いてください</string>
     <string name="support_rules_connection_desc">USBケーブル、USBワイヤレスアダプター、WiFi Direct、WiFi（headunit server）、またはSelf Mode。ワイヤレスの場合はアダプターやドングルのモデルも書いてください。</string>
     <string name="support_rules_appversion_title">アプリのバージョンを記載してください</string>
-    <string name="support_rules_appversion_desc">MiAutoのバージョンは、アプリとサポート画面に表示されています。</string>
+    <string name="support_rules_appversion_desc">QPlayのバージョンは、アプリとサポート画面に表示されています。</string>
     <string name="support_rules_logs_title">発生直後にログを添付してください</string>
     <string name="support_rules_logs_desc">設定の「詳細」タブを開き、「デバッグ」セクションで「デバッグモード」をオンにして問題を再現した後、すぐに「ログをエクスポート」をタップしてください。問題が発生した瞬間を含むログが取得できます。そのファイルをissueに添付してください。</string>
     <string name="support_rules_search_title">重複なし</string>

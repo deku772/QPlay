@@ -6,16 +6,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 
 /**
- * 「返回车机」—— 真的回到车机（车厂）的桌面，而不是停在 MiAuto 自己的页面上。
+ * 「返回车机」—— 真的回到车机（车厂）的桌面，而不是停在 QPlay 自己的页面上。
  *
- * <p>原来这个按钮用的是 `Activity.moveTaskToBack(true)`：它只是把 MiAuto 的任务挪到后台，
- * 露出「上一个是谁就显示谁」—— 如果 MiAuto 是被自己的服务/开机广播拉起来的（开机自启、
- * 蓝牙/ WiFi 自启都很常见），任务栈里只有 MiAuto，退到后台后用户看到的还是 MiAuto 的
+ * <p>原来这个按钮用的是 `Activity.moveTaskToBack(true)`：它只是把 QPlay 的任务挪到后台，
+ * 露出「上一个是谁就显示谁」—— 如果 QPlay 是被自己的服务/开机广播拉起来的（开机自启、
+ * 蓝牙/ WiFi 自启都很常见），任务栈里只有 QPlay，退到后台后用户看到的还是 QPlay 的
  * 上一个内部页面，或者干脆一片空白。用户的原话就是「返回车机按钮没真正返回系统主页面」。
  *
  * <p>正确做法是显式发一个 `ACTION_MAIN` + `CATEGORY_HOME` 的意图，让系统去找**默认桌面**。
- * 一个必须处理的边界：有些车机把第三方 App（甚至 MiAuto 自己）设成了默认桌面 —— 这时
- * HOME 意图会解析回 MiAuto，点了等于没动。所以先看解析结果，若指向自己就退回
+ * 一个必须处理的边界：有些车机把第三方 App（甚至 QPlay 自己）设成了默认桌面 —— 这时
+ * HOME 意图会解析回 QPlay，点了等于没动。所以先看解析结果，若指向自己就退回
  * `moveTaskToBack`，至少保证按钮不会「点了没反应」。
  */
 object SystemHome {
@@ -39,7 +39,7 @@ object SystemHome {
 
         val target = resolved?.activityInfo?.packageName
         if (target == context.packageName) {
-            // MiAuto *is* the launcher here, so firing HOME would resolve right back into ourselves
+            // QPlay *is* the launcher here, so firing HOME would resolve right back into ourselves
             // and the button would look dead. Falling back instead.
             AppLog.i("SystemHome: HOME resolves to ourselves ($target) — falling back to moveTaskToBack")
             (context as? Activity)?.moveTaskToBack(true)

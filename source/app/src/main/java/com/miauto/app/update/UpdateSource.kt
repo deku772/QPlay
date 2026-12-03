@@ -90,8 +90,8 @@ internal object HttpSupport {
  * 页面服务端渲染、版本数据直接在 DOM 里（`window.gon` 不含 release 列表），
  * 用窄正则宽捕获所有 `releases/download/{tag}/{file}.apk` 候选，再在代码层精确过滤：
  *
- *  1. **首选精确匹配**：文件名恰为 `MiAuto-{tag去v}.apk`（由 tag 推导期望文件名，
- *     天然排除源码包 `v*.zip`/`v*.tar.gz` 与 debug 包 `MiAuto-*-debug.apk`）；
+ *  1. **首选精确匹配**：文件名恰为 `QPlay-{tag去v}.apk`（由 tag 推导期望文件名，
+ *     天然排除源码包 `v*.zip`/`v*.tar.gz` 与 debug 包 `QPlay-*-debug.apk`）；
  *  2. 无精确匹配时，取第一个不以 `-debug.apk` 结尾的 `.apk` 候选（兼容未来附件名微调，记 WARN）；
  *  3. 多个精确匹配按 [VersionComparator] 取 max（不信任 DOM 顺序）。
  *
@@ -130,7 +130,7 @@ class GiteeHtmlSource(
             )
         }
 
-        // 首选：文件名恰为 MiAuto-{tag去v}.apk 的精确匹配
+        // 首选：文件名恰为 QPlay-{tag去v}.apk 的精确匹配
         val exact = candidates
             .filter { it.file == it.expectedName() && VersionComparator.isValid(it.tag) }
             .distinctBy { it.tag }
@@ -151,7 +151,7 @@ class GiteeHtmlSource(
         }
         if (secondary != null) {
             warn(
-                "更新检测[html]：无精确匹配（期望文件名 MiAuto-{tag去v}.apk），" +
+                "更新检测[html]：无精确匹配（期望文件名 QPlay-{tag去v}.apk），" +
                     "次选候选 ${secondary.file}（tag ${secondary.tag}）"
             )
             return secondary.toRelease()
@@ -166,8 +166,8 @@ class GiteeHtmlSource(
 
     private data class Candidate(val tag: String, val file: String, val url: String) {
 
-        /** 由 tag 推导期望附件名：`MiAuto-{tag去v}.apk`（发版硬约束，见方案 §7）。 */
-        fun expectedName(): String = "MiAuto-" + tag.removePrefix("v") + ".apk"
+        /** 由 tag 推导期望附件名：`QPlay-{tag去v}.apk`（发版硬约束，见方案 §7）。 */
+        fun expectedName(): String = "QPlay-" + tag.removePrefix("v") + ".apk"
 
         fun toRelease(): RemoteRelease = RemoteRelease(
             versionName = tag.removePrefix("v"),
@@ -200,9 +200,9 @@ class GiteeHtmlSource(
  * **不用 `/releases/latest`**：其语义是「最近创建」而非「版本最高」，未来若发过后移修复版会漏掉真正的新版。
  *
  * 资产过滤必须精确：`assets[]` 会自动混入源码包（`v*.zip`、`v*.tar.gz`），
- * 且发布流程在 `release-output/` 存在 `MiAuto-<v>-debug.apk` 时会一并上传 ——
+ * 且发布流程在 `release-output/` 存在 `QPlay-<v>-debug.apk` 时会一并上传 ——
  * 只按 `.apk` 后缀过滤会选中 debug 包（装上是另一个 App）。规则：取
- * `name == "MiAuto-" + tagName去v前缀 + ".apk"` 的精确匹配项。
+ * `name == "QPlay-" + tagName去v前缀 + ".apk"` 的精确匹配项。
  */
 class GiteeApiSource(
     private val log: (String) -> Unit = { AppLog.i(it) }
@@ -223,7 +223,7 @@ class GiteeApiSource(
             if (arr.length() < PAGE_SIZE) break
         }
         if (found.isEmpty()) {
-            log("更新检测[api]：$MAX_PAGES 页内无可用资产（精确文件名 MiAuto-{tag去v}.apk 未命中）")
+            log("更新检测[api]：$MAX_PAGES 页内无可用资产（精确文件名 QPlay-{tag去v}.apk 未命中）")
             return null
         }
         val best = VersionComparator.max(found)
@@ -238,7 +238,7 @@ class GiteeApiSource(
             val obj = arr.optJSONObject(i) ?: continue
             val tag = obj.optString("tag_name").takeIf { it.isNotEmpty() } ?: continue
             if (!VersionComparator.isValid(tag)) continue
-            val expected = "MiAuto-" + tag.removePrefix("v") + ".apk"
+            val expected = "QPlay-" + tag.removePrefix("v") + ".apk"
             val assets = obj.optJSONArray("assets") ?: continue
             var url: String? = null
             for (j in 0 until assets.length()) {

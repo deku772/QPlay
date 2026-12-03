@@ -7,7 +7,7 @@ import android.content.res.Configuration
 /**
  * 「旋转显示」的统一落点（2026-12-03 用户要求）。
  *
- * 方向这件事在 MiAuto 里是两份数据，必须一起改：
+ * 方向这件事在 QPlay 里是两份数据，必须一起改：
  *  1. [Settings.homeOrientation] —— App 界面自己横还是竖（首页 / 投屏页）；
  *  2. [Settings.screenOrientation] —— 交给 SDK 的协商画布上报序（见 `ScreenSizePolicy`）。
  *

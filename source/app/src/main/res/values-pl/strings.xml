@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Menu</string>
     <string name="settings">Ustawienia</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Tryb samodzielny</string>
     <string name="to_android_auto">Do Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Usuń</string>
     <string name="usb">USB</string>
     <string name="wifi">Wi-Fi</string>
@@ -255,9 +255,9 @@
     <!-- Info Settings -->
     <string name="category_info">Informacje</string>
     <string name="about">O aplikacji i Wsparcie</string>
-    <string name="about_description">Uzyskaj więcej informacji o MiAuto</string>
+    <string name="about_description">Uzyskaj więcej informacji o QPlay</string>
     <string name="version">Wersja</string>
-    <string name="about_title">O MiAuto</string>
+    <string name="about_title">O QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -779,7 +779,7 @@
     <string name="support_rules_connection_title">Napisz, jak się łączysz</string>
     <string name="support_rules_connection_desc">Kabel USB, bezprzewodowy adapter USB, WiFi Direct, WiFi (headunit server) lub Self Mode. Jeśli połączenie jest bezprzewodowe, podaj model adaptera lub klucza.</string>
     <string name="support_rules_appversion_title">Podaj wersję aplikacji</string>
-    <string name="support_rules_appversion_desc">Wersja MiAuto widoczna na ekranie O aplikacji i Wsparcie.</string>
+    <string name="support_rules_appversion_desc">Wersja QPlay widoczna na ekranie O aplikacji i Wsparcie.</string>
     <string name="support_rules_logs_title">Dołącz logi, zaraz po wystąpieniu problemu</string>
     <string name="support_rules_logs_desc">Przejdź do karty Zaawansowane w Ustawieniach, włącz Tryb debugowania w sekcji Debugowanie, odtwórz problem, a potem od razu naciśnij Eksportuj logi, żeby log obejmował moment awarii, a nie tylko start. Dołącz ten plik do zgłoszenia.</string>
     <string name="support_rules_search_title">Bez duplikatów</string>

@@ -18,7 +18,7 @@ import com.andrerinas.openheadunit.utils.AppLog
  * 2. **WeCar 兜底** —— 本车 `WifiServiceImpl` 对这两个 API 加了签名级权限，反射必被拒
  *    （icar03-hotspot 实测 `setWifiApConfiguration` 被签名权限挡、`getWifiApConfiguration`
  *    返回不可用）。此时由 [HotspotA11yService] 打开系统热点页自动抓取/填写后返回，
- *    用户全程停留在 MiAuto 的操作流里，不要求手动操作系统设置。
+ *    用户全程停留在 QPlay 的操作流里，不要求手动操作系统设置。
  *
  * 读写结果统一回调给连接设置页（ConnectionSetupFragment），凭据最终落到
  * `settings.hotspotSsid/Password` + [ApReusePrefs]（同一份）。

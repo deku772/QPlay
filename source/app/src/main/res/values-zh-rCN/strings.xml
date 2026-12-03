@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">菜单</string>
     <string name="settings">设置</string>
     <string name="title_activity_settings">设置行为</string>
@@ -11,7 +11,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">自我模式</string>
     <string name="to_android_auto">到 Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">移除</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -264,9 +264,9 @@
     <!-- Info Settings -->
     <string name="category_info">信息</string>
     <string name="about">关于 &amp; 支持</string>
-    <string name="about_description">取得更多信息关于 MiAuto</string>
+    <string name="about_description">取得更多信息关于 QPlay</string>
     <string name="version">版本</string>
-    <string name="about_title">关于 MiAuto</string>
+    <string name="about_title">关于 QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -790,11 +790,11 @@
     <string name="support_rules_button">回报须知</string>
     <string name="support_rules_english_desc">请务必以英文描述您的问题。英文是维护者与大多数协助者共同使用的语言，若讨论串混杂多种语言，很快就会变成一座巴别塔，让大家都无法互相帮忙。不必担心英文程度或拼字，没有人会在意。如果有需要，可以用 Google Translate 或 DeepL 这类翻译工具，或是 ChatGPT 或 Claude 这类 AI，帮您把问题写成英文或润饰一下。</string>
     <string name="support_rules_device_title">说明运行应用程序的设备</string>
-    <string name="support_rules_device_desc">运行 MiAuto 的设备（您的车机或屏幕）所使用的 Android 版本，以及品牌和型号（如果知道的话）。</string>
+    <string name="support_rules_device_desc">运行 QPlay 的设备（您的车机或屏幕）所使用的 Android 版本，以及品牌和型号（如果知道的话）。</string>
     <string name="support_rules_connection_title">说明连接方式</string>
     <string name="support_rules_connection_desc">蓝牙配对配合 Wi-Fi Direct 或本机热点，或 USB。若为无线连接，请附上您所连接手机的型号。</string>
     <string name="support_rules_appversion_title">附上应用程序版本</string>
-    <string name="support_rules_appversion_desc">MiAuto 的版本号，可在关于画面中查看。</string>
+    <string name="support_rules_appversion_desc">QPlay 的版本号，可在关于画面中查看。</string>
     <string name="support_rules_logs_title">在问题发生后立即附上日志</string>
     <string name="support_rules_logs_desc">请进入设置，切换到高端分页，在调试区段打开调试模式，重现问题，然后立即点击导出日志，确保日志涵盖问题发生的当下而非仅有启动时的纪录。请将该文件附至您的 Issue。</string>
     <string name="support_rules_search_title">不要重复回报</string>
@@ -910,13 +910,13 @@
     <string name="orient_reconnect_later">保持当前连接</string>
     <string name="orient_reconnect_done">已断开，重新连接后按新方向投屏</string>
     <string name="setup_configure_hotspot">2 · 设置车载热点</string>
-    <string name="setup_hotspot_instructions">在车机系统设置中打开热点；建议用「热点控制工具」把热点固定为固定名称和密码，避免车机重启后热点关闭或改名。手机不用手动加入热点：连接时 MiAuto 会通过蓝牙把信息发给 CarWith。车机没有网络也能正常投屏，手机会自动改用移动数据。之后若修改名称或密码，请保存并重启应用。</string>
+    <string name="setup_hotspot_instructions">在车机系统设置中打开热点；建议用「热点控制工具」把热点固定为固定名称和密码，避免车机重启后热点关闭或改名。手机不用手动加入热点：连接时 QPlay 会通过蓝牙把信息发给 CarWith。车机没有网络也能正常投屏，手机会自动改用移动数据。之后若修改名称或密码，请保存并重启应用。</string>
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>
     <string name="setup_hotspot_off">车载热点已关闭 · 请在连接前开启。</string>
     <string name="setup_hotspot_unknown">无法获取热点状态 · 请在车辆设置中检查。</string>
     <string name="hotspot_gate_title">车载热点未开启</string>
-    <string name="hotspot_gate_msg_off">当前是「车载热点」连接方式，但车机热点还没打开。请先在系统设置里打开热点（建议用热点控制工具固定热点），再回来点「连接」。手机不用手动加入热点，CarWith 会自动连接；MiAuto 不会替你开关热点。</string>
-    <string name="hotspot_gate_msg_unknown">无法读取车机热点状态。若热点确实未开启，手机将无法加入车机网络、投屏会失败。请到系统设置中确认热点已打开，再返回 MiAuto。</string>
+    <string name="hotspot_gate_msg_off">当前是「车载热点」连接方式，但车机热点还没打开。请先在系统设置里打开热点（建议用热点控制工具固定热点），再回来点「连接」。手机不用手动加入热点，CarWith 会自动连接；QPlay 不会替你开关热点。</string>
+    <string name="hotspot_gate_msg_unknown">无法读取车机热点状态。若热点确实未开启，手机将无法加入车机网络、投屏会失败。请到系统设置中确认热点已打开，再返回 QPlay。</string>
     <string name="hotspot_gate_open_settings">前往打开车载热点</string>
     <string name="hotspot_gate_continue">仍然继续</string>
     <string name="hotspot_gate_detected">已检测到车载热点，正在启动互联</string>
@@ -926,9 +926,9 @@
     <string name="setup_read_working">正在从车机热点页读取…</string>
     <string name="setup_read_ok_a11y">已从车机读取：%1$s（已自动填入）</string>
     <string name="setup_read_fail_a11y">未能读到热点名称（页面结构不同于预期，详见日志）</string>
-    <string name="setup_read_need_a11y">系统 API 被拒。请启用 MiAuto 热点读写助手（已打开系统设置）以自动读取。</string>
-    <string name="hotspot_a11y_label">MiAuto 热点读写助手</string>
-    <string name="hotspot_a11y_description">在系统热点设置页上自动读取和填写热点名称与密码，让这些信息可以在 MiAuto 内直接管理。</string>
+    <string name="setup_read_need_a11y">系统 API 被拒。请启用 QPlay 热点读写助手（已打开系统设置）以自动读取。</string>
+    <string name="hotspot_a11y_label">QPlay 热点读写助手</string>
+    <string name="hotspot_a11y_description">在系统热点设置页上自动读取和填写热点名称与密码，让这些信息可以在 QPlay 内直接管理。</string>
     <string name="setup_save_and_use_hotspot">保存热点信息并使用此模式</string>
     <string name="setup_hotspot_pending">完成设置 · 保存热点信息（或直接使用已保存的热点）即可启用此模式。</string>
     <string name="setup_select_mode">2 · 选择上方的连接方式</string>
@@ -938,12 +938,12 @@
     <string name="setup_p2p_hotspot_conflict_hint">检测到车载热点已开启：热点会占用无线射频，可能导致 Wi-Fi 直连建链失败（错误码 10003/10008）。应用无法自行关闭热点，请先到系统设置手动关闭后再发起连接。</string>
     <string name="setup_p2p_turn_off_hotspot">前往系统设置关闭车载热点</string>
     <string name="setup_pair_and_connect">3 · 配对并连接</string>
-    <string name="setup_pair_instructions">保持 Android 手机的蓝牙和 Wi-Fi 开启，与车辆蓝牙配对。返回 MiAuto，点击连接手机并选择手机。在手机上接受 CarWith 提示。不需要车辆流量套餐；移动数据取决于手机的网络设置。</string>
+    <string name="setup_pair_instructions">保持 Android 手机的蓝牙和 Wi-Fi 开启，与车辆蓝牙配对。返回 QPlay，点击连接手机并选择手机。在手机上接受 CarWith 提示。不需要车辆流量套餐；移动数据取决于手机的网络设置。</string>
     <string name="setup_open_bluetooth_settings">打开蓝牙设置</string>
     <string name="setup_review_app_permissions">检查应用权限</string>
-    <string name="setup_done_return_to_diauto">完成 · 返回 MiAuto</string>
+    <string name="setup_done_return_to_diauto">完成 · 返回 QPlay</string>
     <string name="setup_prefer_a_cable">更喜欢有线连接？</string>
-    <string name="setup_usb_instructions">使用 USB 数据线和车辆的数据 USB 接口。解锁手机，在 MiAuto 主屏幕点击通过 USB 连接。无需设置热点。</string>
+    <string name="setup_usb_instructions">使用 USB 数据线和车辆的数据 USB 接口。解锁手机，在 QPlay 主屏幕点击通过 USB 连接。无需设置热点。</string>
     <string name="setup_hotspot_copy_hint">从车辆热点设置中复制名称和密码。在此保存不会更改车载热点设置。</string>
     <string name="setup_hotspot_name">热点名称</string>
     <string name="setup_hotspot_password">热点密码</string>
@@ -1082,11 +1082,11 @@
     <string name="update_installing">正在安装…</string>
     <string name="update_download_failed">下载失败，请稍后重试</string>
     <string name="update_checksum_failed">下载文件 SHA-256 校验未通过，已丢弃</string>
-    <string name="update_signature_mismatch">下载包并非 MiAuto 发布密钥签名，已取消安装</string>
+    <string name="update_signature_mismatch">下载包并非 QPlay 发布密钥签名，已取消安装</string>
     <string name="update_silent_ok">安装完成，重新打开应用即可使用新版本</string>
     <string name="update_shell_failed">静默安装失败（%1$s），将改用系统安装界面</string>
     <string name="update_no_privileged">无 root / Shizuku 权限，将拉起系统安装界面</string>
-    <string name="update_unknown_sources_guide">MiAuto 需要「允许安装未知应用」权限，请在下一页允许</string>
+    <string name="update_unknown_sources_guide">QPlay 需要「允许安装未知应用」权限，请在下一页允许</string>
 
     <!-- 5 GHz 开关（显示与性能 → 高端）：AA / ICCOA 共用的唯一 5G 入口 -->
     <string name="ask_five_ghz">请求 5 GHz</string>
@@ -1094,11 +1094,18 @@
     <string name="ask_five_ghz_upper">使用 5 GHz 高频段</string>
     <string name="ask_five_ghz_upper_description">请求信道 149 而非 36，仅作用于有信道选择的 5G 请求：Wi-Fi Direct（Android 9 及更早）与 CarWith 建组前偏置。车载热点与 Android 10+ 的频段请求只选频段、不选信道，不受本项影响。需先开启「请求 5 GHz」，仅当信道 36 不可用时尝试。</string>
     <string name="setup_use_saved_hotspot">使用已保存的热点「%1$s」</string>
-    <string name="setup_reward_caption">微信扫码赞赏 · 支持 MiAuto 持续更新</string>
+    <string name="setup_reward_caption">微信扫码赞赏 · 支持 QPlay 持续更新</string>
     <string name="setup_reward_qr_desc">微信赞赏二维码</string>
     <string name="update_preparing">正在校验已下载的安装包…</string>
     <string name="about_intro">把小米 CarWith、OPPO Car+、vivo Jovi InCar 等 ICCOA CarLink 手机无线投屏到车机，手机端无需安装任何应用。</string>
-    <string name="about_repo_link">MiAuto 仓库与下载</string>
+    <string name="about_repo_link">QPlay 仓库与下载</string>
+
+    <!-- 0.5.0：改名 QPlay + 致谢与捐助名单 -->
+    <string name="about_thanks_title">致谢</string>
+    <string name="about_thanks_body">本应用站在许多人的肩膀上。&lt;br/&gt;参考与借用的开源项目：&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt;（andrerinas）——本 fork 的上游；&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt;（fython，GPL-3.0）——CarPlay / AirPlay 协议栈；&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt;——CarPlay / MFi 参考实现；&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt;——CarPlay 运行时移植；&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt;（AndyShaman）——比亚迪 HUD 参考。&lt;br/&gt;&lt;br/&gt;SDK 与基础库：ICCOA CarLink SDK（小米 CarWith）、百度 CarLife SDK、BouncyCastle、jMDNS、EasyLogger、AndroidX 与 Material Components。&lt;br/&gt;&lt;br/&gt;CarPlay 由开源实现提供，未使用 Apple MFi 认证硬件，使用风险自负。</string>
+    <string name="about_donors_title">捐助名单</string>
+    <string name="about_donors_body">目前还没有收到捐赠。以后每一笔捐赠，捐助者的名字都会刻在这里。##DONORS##</string>
+
     <!-- 0.3.10：设置 → 信息 → 查看设备信息 -->
     <string name="device_info">查看设备信息</string>
     <string name="device_info_description">显示车机型号、Android 版本、ABI、原生库与最近崩溃记录</string>
@@ -1109,7 +1116,7 @@
     <string name="device_info_copied">已复制，直接粘贴发送即可</string>
     <string name="device_info_copy_failed">剪贴板不可用</string>
     <string name="device_info_share_title">分享设备信息</string>
-    <string name="device_info_share_subject">MiAuto 设备信息</string>
+    <string name="device_info_share_subject">QPlay 设备信息</string>
     <string name="device_info_share_failed">没有可用的分享应用</string>
     <string name="device_info_refreshed">已刷新</string>
     <string name="setup_developer_wechat">开发者微信：Mysaovo</string>

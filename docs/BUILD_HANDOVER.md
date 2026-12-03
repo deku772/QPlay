@@ -1,4 +1,4 @@
-# MiAuto 构建与发布移交文档
+# QPlay 构建与发布移交文档
 
 > 目的：任何接手的人/AI 不用再问，照此文档从零构建、签名、发布。
 > 最后更新：2026-12-02（v0.3.12，versionCode 66）
@@ -18,11 +18,11 @@
 
 ## 2. 仓库结构
 
-- 仓库根：`D:/projects/ICAR03/repos/MiAuto`，git remote `deku` = `gitee.com/deku772/MiAuto`（master）。
+- 仓库根：`D:/projects/ICAR03/repos/QPlay`，git remote `deku` = `gitee.com/deku772/MiAuto`（master）。
 - `source/` = app 工程（Gradle/Kotlin DSL）；`source/app/libs/icar-sdk.dex` = ICCOA CarLink SDK dex（随仓库走）。
 - `docs/releases/v<版本>.md` = 发行说明（create_release.py 会读取）。
 - `releases/` = 每版 APK 的 `.sha256` 文件。
-- 构建产物与日志归档在 `D:/projects/ICAR03/miauto/`：`MiAuto-<版本>.apk(+.sha256)`、`build-<版本>.log`、`_cache/`。
+- 构建产物与日志归档在 `D:/projects/ICAR03/miauto/`：`QPlay-<版本>.apk(+.sha256)`、`build-<版本>.log`、`_cache/`。
 
 ## 3. 签名体系（关键）
 
@@ -40,7 +40,7 @@
 ## 4. 构建
 
 ```bash
-cd D:/projects/ICAR03/repos/MiAuto/source
+cd D:/projects/ICAR03/repos/QPlay/source
 # 版本号改在 app/build.gradle.kts: versionCode（单调 +1）/ versionName
 ./gradlew assembleGithubRelease --no-daemon
 # 产物：app/build/outputs/apk/github/release/com.miauto.app_<versionName>.apk
@@ -94,17 +94,17 @@ grep -ao "aB64x" classesN.dex | wc -l                                   # 必须
 ## 6. 发布到 Gitee
 
 ```bash
-cd D:/projects/ICAR03/repos/MiAuto
+cd D:/projects/ICAR03/repos/QPlay
 git add -A && git commit -m "v<版本>: 摘要"
 git push deku master && git tag v<版本> && git push deku v<版本>
 
-# sha256 文件（create_release.py 要求 releases/MiAuto-<版本>.apk.sha256）
-cp <apk> D:/projects/ICAR03/miauto/MiAuto-<版本>.apk
-sha256sum D:/projects/ICAR03/miauto/MiAuto-<版本>.apk | awk '{print $1}' > releases/MiAuto-<版本>.apk.sha256
+# sha256 文件（create_release.py 要求 releases/QPlay-<版本>.apk.sha256）
+cp <apk> D:/projects/ICAR03/miauto/QPlay-<版本>.apk
+sha256sum D:/projects/ICAR03/miauto/QPlay-<版本>.apk | awk '{print $1}' > releases/QPlay-<版本>.apk.sha256
 
 export GITEE_TOKEN=$(grep "gitee.com" ~/.git-credentials | head -1 | sed -E 's|^https://[^:]+:([^@]+)@.*$|\1|')
 # （token = ~/.git-credentials 里 deku772@gitee.com 的密码段；不要写进任何文件）
-export MIAUTO_OUT_DIR=D:/projects/ICAR03/miauto
+export QPlay_OUT_DIR=D:/projects/ICAR03/miauto
 python tools/create_release.py --repo deku772/MiAuto --version <版本>
 # 脚本流程：校验 sha256 → 建 Release → 传附件；完成后再 curl 下载回读 sha256 比对
 ```

@@ -34,7 +34,7 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * MiAuto 车机端 ICCOA CarLink（小米 CarWith）SDK 生命周期管理器。
+ * QPlay 车机端 ICCOA CarLink（小米 CarWith）SDK 生命周期管理器。
  *
  * <p>本类只管 SDK：初始化 / 广播 / 投屏 Surface / 回调转发。UI 与 BYD 输出通过
  * {@link Listener} 解耦（由 Activity 或 {@code IccoaNavigationBridge} 实现）。
@@ -46,7 +46,7 @@ import java.util.Set;
  */
 public class IccoaManager {
 
-    private static final String TAG = "MiAuto/ICCOA";
+    private static final String TAG = "QPlay/ICCOA";
 
     /** 事件回调。由 UI / 导航桥接实现。 */
     public interface Listener {
@@ -276,7 +276,7 @@ public class IccoaManager {
     /**
      * 「仅 5G」的本地快照（实际生效值，开关源见 {@link #refreshFiveGhzOnly()}）。
      *
-     * <p>这条路的 P2P 组由小米 UCar SDK 建（内部 "set channel to 0" 自动选），MiAuto 不能直接
+     * <p>这条路的 P2P 组由小米 UCar SDK 建（内部 "set channel to 0" 自动选），QPlay 不能直接
      * 指定频段。开关打开后只做两件尽力而为的事：建组前用隐藏 setWifiP2pChannels 把整机 P2P 工作
      * 信道限制到 5G；组建起后读 p2p0 实际频率，落在 2.4G 就停机并提示。默认关。
      *
@@ -456,7 +456,7 @@ public class IccoaManager {
     // ==================================================================
 
     /**
-     * MiAuto 自持的媒体焦点请求（API 26+ 的 {@code AudioFocusRequest}；低版本走旧 API，仅存监听器）。
+     * QPlay 自持的媒体焦点请求（API 26+ 的 {@code AudioFocusRequest}；低版本走旧 API，仅存监听器）。
      *
      * <p>与 SDK 的 {@code AudioPlayerMgr} 是两份独立申请：它只在手机端真的发声时请求、放完就
      * 归还；本应用这份专门填「手机静默期」的空档（见 {@link #holdMediaFocusForSilence}）。
@@ -1431,7 +1431,7 @@ public class IccoaManager {
     /**
      * 把车机的物理按键回传给手机（上一曲/下一曲/播放暂停/返回/方向键）。
      *
-     * <p>MiAuto 运行期只有 ICCOA，没有 Android Auto 传输，所以方向盘按键必须走这条通道：
+     * <p>QPlay 运行期只有 ICCOA，没有 Android Auto 传输，所以方向盘按键必须走这条通道：
      * {@code UCarAdapter#sendKeyEvent} → {@code ControlManager#sendKeyEventToPhone()}
      * （走数据通道，不是 UIBC 触摸那条 JSON 通道）。
      *
@@ -2126,7 +2126,7 @@ public class IccoaManager {
      * 用户主动断开（投屏页的「断开连接」）：拆会话 + **停机**，不再自动重连。
      *
      * <p><b>为什么不是「只拆会话、继续广播」</b>（旧行为）：车机一继续广播，手机端 CarWith 就会把
-     * 这台熟悉的 MiAutoCar 自动连回来 —— 用户按了「断开」，几秒后投屏画面又顶上来，等于按钮没生效。
+     * 这台熟悉的 QPlayCar 自动连回来 —— 用户按了「断开」，几秒后投屏画面又顶上来，等于按钮没生效。
      * 现在把 SDK 广播、兜底广播、配对码看门狗、协商自救计时器全部停掉，并关掉 USB 自动发现，
      * 车机安静下来；要重连必须由人在主页按「连接」（{@link #resumeLink()}）。
      *
@@ -2489,7 +2489,7 @@ public class IccoaManager {
     /**
      * 启用 USB（AOA）有线通道。
      *
-     * <p>SDK 自带 USB 有线连接能力（{@code enableUsbDeviceDetection}），但 MiAuto 从没打开过它。
+     * <p>SDK 自带 USB 有线连接能力（{@code enableUsbDeviceDetection}），但 QPlay 从没打开过它。
      * 对蓝牙栈老旧、BLE 广播发不出去的车机，有线是唯一稳的路径：手机插车机 USB 数据口即可，
      * 完全绕开 BLE 发现。SDK 内部会自己处理 AOA 模式切换与鉴权（PIN 由 carId 派生）。
      */

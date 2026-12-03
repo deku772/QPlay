@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Menu</string>
     <string name="settings">Nastavení</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Self Mode</string>
     <string name="to_android_auto">Do Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Odstranit</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -255,9 +255,9 @@
     <!-- Info Settings -->
     <string name="category_info">Informace</string>
     <string name="about">O aplikaci a podpora</string>
-    <string name="about_description">Získat více informací o MiAuto</string>
+    <string name="about_description">Získat více informací o QPlay</string>
     <string name="version">Verze</string>
-    <string name="about_title">O aplikaci MiAuto</string>
+    <string name="about_title">O aplikaci QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -779,7 +779,7 @@
     <string name="support_rules_connection_title">Řekněte, jak se připojujete</string>
     <string name="support_rules_connection_desc">USB kabel, bezdrátový USB adaptér, WiFi Direct, WiFi (headunit server) nebo Self Mode. Pokud jde o bezdrátové připojení, uveďte model adaptéru nebo donglu.</string>
     <string name="support_rules_appversion_title">Uveďte verzi aplikace</string>
-    <string name="support_rules_appversion_desc">Verzi MiAuto najdete na obrazovce O aplikaci a podpora.</string>
+    <string name="support_rules_appversion_desc">Verzi QPlay najdete na obrazovce O aplikaci a podpora.</string>
     <string name="support_rules_logs_title">Přiložte protokoly, hned po tom, co se to stane</string>
     <string name="support_rules_logs_desc">V Nastavení přejděte na záložku Pokročilé, v sekci Ladění zapněte Režim ladění, zopakujte problém a hned poté klepněte na Exportovat protokoly, aby protokol zachytil okamžik selhání, a ne jen start. Přiložte tento soubor k hlášení.</string>
     <string name="support_rules_search_title">Žádné duplicity</string>

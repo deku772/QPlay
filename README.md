@@ -1,8 +1,8 @@
-# MiAuto
+# QPlay
 
 [English](README.en.md)
 
-MiAuto 是运行在**车机端**的 ICCOA CarLink 接收端：把小米 CarWith、OPPO Car+、vivo Jovi InCar 等支持 ICCOA 的手机投屏到车机。手机端无需安装应用，车机也无需 root、刷机或额外硬件。
+QPlay 是运行在**车机端**的 ICCOA CarLink 接收端：把小米 CarWith、OPPO Car+、vivo Jovi InCar 等支持 ICCOA 的手机投屏到车机。手机端无需安装应用，车机也无需 root、刷机或额外硬件。
 
 本仓库是 **iCAR 03** 车机适配版。
 
@@ -28,7 +28,7 @@ MiAuto 是运行在**车机端**的 ICCOA CarLink 接收端：把小米 CarWith�
 - 用内置的「热点控制工具」（v1.4）一键开启并**固定**热点，车机重启后会自动把名称密码写回；车机 Wi-Fi 与热点可以同时工作，开热点不会断网。
 - 车机没有网络也没关系，手机会自动使用移动数据。
 - 注意：OPPO 等部分手机的 Car+ 在连接时会关闭 Wi-Fi，只能使用「Wi-Fi 直连」，请不要选这一项。
-- MiAuto 不会替你开关热点，热点始终由你控制。
+- QPlay 不会替你开关热点，热点始终由你控制。
 
 ### USB 有线
 

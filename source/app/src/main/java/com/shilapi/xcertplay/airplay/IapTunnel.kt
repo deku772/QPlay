@@ -45,7 +45,7 @@ class IapTunnel(
         val bound = bindAny()
         servers += bound
         listener.onDebug("AirPlay iAP tunnel listener bound=${bound.localSocketAddress}")
-        // MiAuto：一个 [::] 套接字就是双栈（IPV6_V6ONLY=0），IPv4 的 iPhone 也接得住。
+        // QPlay：一个 [::] 套接字就是双栈（IPV6_V6ONLY=0），IPv4 的 iPhone 也接得住。
         // 原先先绑 0.0.0.0 再补绑 :: 必然 EADDRINUSE，隧道只剩 IPv4 一条腿，
         // 而 OpenXPlay-Relay 的参考实现就是只听 "::"。所以这里不再补第二个监听。
         servers.forEach { server ->

@@ -7,7 +7,7 @@ CarPlay 接收端协议栈 — 来源与授权声明
     上游 xcertplay — https://github.com/5415/xcertplay
     License: GNU General Public License v3.0
 
-MiAuto 整体以 GNU AGPL-3.0 发布。GPL-3.0 代码并入 AGPL-3.0 工程是允许的
+QPlay 整体以 GNU AGPL-3.0 发布。GPL-3.0 代码并入 AGPL-3.0 工程是允许的
 （AGPL 是 GPL 的超集），前提是保留原始版权声明与同样以 GPL/AGPL 开放本工程源码。
 
 引入范围（2026-12-03）：
@@ -21,7 +21,7 @@ MiAuto 整体以 GNU AGPL-3.0 发布。GPL-3.0 代码并入 AGPL-3.0 工程是�
 
 关于 assets/offline-mfi/ 的凭据
 --------------------------------
-这两个文件不是 MiAuto 自己的 MFi 授权，而是 DiPlay 公开发行版 APK 中携带的
+这两个文件不是 QPlay 自己的 MFi 授权，而是 DiPlay 公开发行版 APK 中携带的
 实验性配件身份（上游说明原文：「APK 内含从公开 Carlinkit 固件恢复的实验性配件
 身份，私钥可被提取，未来 iOS 更新后的兼容性未定」）。
 

@@ -40,7 +40,7 @@ import android.os.Bundle
 /**
  * 前台保活服务（ICCOA-only 版本）。
  *
- * MiAuto 的手机端协议已换成 ICCOA CarLink（小米 CarWith），Android Auto 的连接、无线、USB、
+ * QPlay 的手机端协议已换成 ICCOA CarLink（小米 CarWith），Android Auto 的连接、无线、USB、
  * MediaSession 等机制已整体移除。本服务保留的是与协议无关的壳：
  *
  * - 前台通知（保活）

@@ -1195,7 +1195,7 @@ class CarPlayController(
         val generation = wirelessGeneration.get()
         debugLog("wireless iAP2 tunnel control starting")
 
-        // 2026-12-03 回退 MiAuto 的「隧道一建成就关蓝牙」补丁：
+        // 2026-12-03 回退 QPlay 的「隧道一建成就关蓝牙」补丁：
         //   抓包（tcpdump -i p2p0）实证：iPhone 收到 SETUP type=130 应答后 8 ms 就回空 TEARDOWN，
         //   期间从未向 dataPort 发过 SYN，也没发过 disableBluetooth 命令。关不关蓝牙它都拆，
         //   而提前关 RFCOMM 反而会让「iPhone 自己回来重连」这条路断掉。

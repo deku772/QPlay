@@ -14,7 +14,7 @@ import android.view.KeyEvent
 /**
  * ICCOA-only key return channel and connection-state shell.
  *
- * MiAuto replaced the phone protocol with ICCOA CarLink (Xiaomi CarWith), so the Android Auto
+ * QPlay replaced the phone protocol with ICCOA CarLink (Xiaomi CarWith), so the Android Auto
  * transport this class used to own (USB/wireless connect, SSL handshake, AapTransport read loop)
  * has been removed entirely. What survives here is what the ICCOA path still needs:
  *
@@ -102,7 +102,7 @@ class CommManager(
      *         framework have it - Back must still close the mirror when no session exists.
      */
     fun sendKey(keyCode: Int, isPress: Boolean, downTime: Long? = null, source: String = "unknown"): Boolean {
-        // MiAuto runs ICCOA only. The gate asks the ICCOA session directly; the AA
+        // QPlay runs ICCOA only. The gate asks the ICCOA session directly; the AA
         // TransportStarted check below can no longer be true and is kept only to preserve
         // the original gate shape ("either link up").
         val icocaUp = runCatching { App.provide(context).icocaBridge.isSessionUp }.getOrDefault(false)

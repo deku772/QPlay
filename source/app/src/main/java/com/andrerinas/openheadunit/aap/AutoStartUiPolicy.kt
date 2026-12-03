@@ -21,7 +21,7 @@ package com.andrerinas.openheadunit.aap
  * Raising the activity is not a no-op. Home screen and mirror are single instances in **separate
  * tasks** (see `taskAffinity` in the manifest), so bringing `MainActivity` forward covers the mirror
  * without touching it: the driver watching a projection lands on the standby screen mid-scene, and if
- * they were in some other head-unit app entirely, MiAuto walks in front of that. `MainActivity` then
+ * they were in some other head-unit app entirely, QPlay walks in front of that. `MainActivity` then
  * re-checks the Android Auto path only — which never reports connected in an ICCOA-only build — so
  * nothing pulls the mirror back and the standby screen is where they stay. The relaunch goes through
  * `onNewIntent`, which used to log nothing at all, which is why these jumps read as "the app moved on

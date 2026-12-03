@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicReference
  * WeCar ROM 的 `getWifiApConfiguration` / `setWifiApConfiguration` 被签名权限挡死，
  * 第三方反射进不去（[CarHotspotConfig] 先试，失败才到这）。系统热点设置页是唯一
  * 读写入口，于是用无障碍自动化替代人手：**打开页面 → 抓取/填写 → 自动返回**。
- * 用户在 MiAuto 里点一个按钮，中间的页面跳转自动完成。
+ * 用户在 QPlay 里点一个按钮，中间的页面跳转自动完成。
  *
  * ## 工作流
  *

@@ -43,7 +43,7 @@ import java.util.Random;
  */
 final class FallbackBleAdvertiser {
 
-    private static final String TAG = "MiAuto/FallbackBle";
+    private static final String TAG = "QPlay/FallbackBle";
 
     // ---- 与 SDK 逐字节对齐的广播参数（见 BleAdvertisementBuilder）----
     private static final ParcelUuid ADV_SERVICE_UUID =
@@ -345,8 +345,8 @@ final class FallbackBleAdvertiser {
      *
      * <p>SDK 侧链路：{@code UCarConnectProxy.readCarName()} →
      * {@code new CarVerifier(context, "ccd.data").getDevice().getShortName()}，
-     * 而上游 MiAuto 的 SDK 构建把 {@code Device.getShortName()} / {@code getPName()} 改成了常量
-     * {@code "MiAutoCar"}（SDK 日志里 {@code carName: MiAutoCar} 即此值）。
+     * 而上游 QPlay 的 SDK 构建把 {@code Device.getShortName()} / {@code getPName()} 改成了常量
+     * {@code "QPlayCar"}（SDK 日志里 {@code carName: QPlayCar} 即此值）。
      *
      * <p><b>为什么不能直接用证书的 {@code short_name}</b>：ccd.data 是 demo 证书，其
      * {@code short_name} 为 {@code 测0试1车2机3}，与 SDK 实际广播的名字不同。而兜底广播恰恰是
@@ -355,7 +355,7 @@ final class FallbackBleAdvertiser {
      *
      * <p>反射是安全的：{@code icar-sdk.dex} 是打包完成后注入的，R8 看不到它的实现，
      * 因此 SDK 的类名/方法名不会被混淆。三条退路依次为
-     * SDK 取值链 → 证书 short_name → 常量 {@code MiAutoCar}。
+     * SDK 取值链 → 证书 short_name → 常量 {@code QPlayCar}。
      */
     private String resolveCarName(CarCert cert) {
         try {
@@ -410,7 +410,7 @@ final class FallbackBleAdvertiser {
     private static final class CarCert {
         String modelId = "00010001";     // vendor_id + product_id
         String vendorData = DEFAULT_VENDOR_DATA;
-        String shortName = "MiAutoCar";
+        String shortName = "QPlayCar";
     }
 
     private CarCert readCert() {

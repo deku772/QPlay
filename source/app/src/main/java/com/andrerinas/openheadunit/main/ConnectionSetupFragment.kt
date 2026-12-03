@@ -120,7 +120,7 @@ class ConnectionSetupFragment : Fragment() {
 
                 // 「自动开启热点」开关已移除（2026-10-30）：热点开关的所有权交还用户。
                 // 该开关从来没有实现过（代码里没有任何 setWifiApEnabled/startTethering 调用），
-                // 摆在这里只会让人以为 MiAuto 会替自己开关热点；而一旦真的去接管，AP 复用判定
+                // 摆在这里只会让人以为 QPlay 会替自己开关热点；而一旦真的去接管，AP 复用判定
                 // 失败时 SDK 会先 stopTethering 把用户刚打开的热点关掉（实测 caller:com.miauto.app）。
 
                 // --- AP 通道复用不再单设任何入口（2026-10-24 用户决策）---
@@ -305,7 +305,7 @@ class ConnectionSetupFragment : Fragment() {
         }
     }
 
-    /** 读取到的凭据写进本地（MiAuto 的连接凭据 + ICCOA AP 复用注入共用这一份）。 */
+    /** 读取到的凭据写进本地（QPlay 的连接凭据 + ICCOA AP 复用注入共用这一份）。 */
     private fun applyReadCredentials(ssid: String, pass: String) {
         settings.hotspotSsid = ssid
         settings.hotspotPassword = pass

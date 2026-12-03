@@ -29,7 +29,7 @@ import java.util.Locale
  */
 object CrashCollector {
 
-    private const val TAG = "MiAutoCrash"
+    private const val TAG = "QPlayCrash"
     private const val DIR = "crash"
     private const val PREFIX = "crash-"
     private const val MAX_FILES = 5
@@ -109,7 +109,7 @@ object CrashCollector {
         PrintWriter(sw).use { throwable.printStackTrace(it) }
 
         val sb = StringBuilder()
-        sb.append("MiAuto crash report\n")
+        sb.append("QPlay crash report\n")
         sb.append("time      : ").append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(now)).append('\n')
         sb.append("device    : ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
         sb.append("android   : ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")

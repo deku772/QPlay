@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * ICCOA（小米 UCar）路的「仅 5G」闸门。
  *
- * <p>这条路的 P2P 组是 UCar SDK 建的，MiAuto 拿不到建组参数，也调用不到它内部那句
+ * <p>这条路的 P2P 组是 UCar SDK 建的，QPlay 拿不到建组参数，也调用不到它内部那句
  * 「set channel to 0」。能做的是两件尽力而为的事：
  *
  * <ol>

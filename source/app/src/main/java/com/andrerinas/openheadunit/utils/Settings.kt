@@ -809,7 +809,7 @@ class Settings(private val context: Context) {
     /**
      * iCAR03 方控：投屏期间用前台 MediaSession 接管方向盘媒体键并转发到手机
      * （SteeringWheelKeyForwarder）。默认开——WeCar ROM 把方控媒体键派给系统里
-     * 最近活跃的 MediaSession，而 MiAuto 在 ICCOA-only 清理后已不再持有任何
+     * 最近活跃的 MediaSession，而 QPlay 在 ICCOA-only 清理后已不再持有任何
      * MediaSession，不接管就等于没有方控。
      */
     var steeringWheelMediaKeys: Boolean

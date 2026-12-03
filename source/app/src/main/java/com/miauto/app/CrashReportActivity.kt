@@ -33,7 +33,7 @@ class CrashReportActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "MiAuto 崩溃报告\n（请对整个屏幕截图发给开发者）"
+            text = "QPlay 崩溃报告\n（请对整个屏幕截图发给开发者）"
             textSize = 22f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
@@ -67,7 +67,7 @@ class CrashReportActivity : Activity() {
             setPadding(0, 24, 0, 0)
         }
         val restart = Button(this).apply {
-            text = "重启 MiAuto"
+            text = "重启 QPlay"
             isAllCaps = false
             setOnClickListener { relaunchApp() }
         }

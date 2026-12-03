@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MiAuto standby screen — SINGLE layout for both orientations.
+  QPlay standby screen — SINGLE layout for both orientations.
 
   历史问题（2026-12-03 修）：此前 `layout/` 与 `layout-port/` 各有一份 fragment_home.xml，
   竖屏那份长期没跟上，缺少 mode_toggle_group / link_mode_tabs / cast_resolution_tabs /

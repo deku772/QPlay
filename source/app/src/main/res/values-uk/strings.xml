@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Меню</string>
     <string name="settings">Налаштування</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Самостійний режим</string>
     <string name="to_android_auto">В Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Видалити</string>
     <string name="usb">USB</string>
     <string name="wifi">Wi-Fi</string>
@@ -255,9 +255,9 @@
     <!-- Info Settings -->
     <string name="category_info">Інформація</string>
     <string name="about">Про застосунок і підтримка</string>
-    <string name="about_description">Отримати більше інформації про MiAuto</string>
+    <string name="about_description">Отримати більше інформації про QPlay</string>
     <string name="version">Версія</string>
-    <string name="about_title">Про MiAuto</string>
+    <string name="about_title">Про QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -781,7 +781,7 @@
     <string name="support_rules_connection_title">Вкажіть спосіб підключення</string>
     <string name="support_rules_connection_desc">USB-кабель, USB бездротовий адаптер, WiFi Direct, WiFi (headunit server) або Self Mode. Якщо бездротовий — вкажіть модель адаптера чи донгла.</string>
     <string name="support_rules_appversion_title">Вкажіть версію застосунку</string>
-    <string name="support_rules_appversion_desc">Версію MiAuto, яку вказано на екрані «Про застосунок і підтримка».</string>
+    <string name="support_rules_appversion_desc">Версію QPlay, яку вказано на екрані «Про застосунок і підтримка».</string>
     <string name="support_rules_logs_title">Додайте логи одразу після того, як сталася проблема</string>
     <string name="support_rules_logs_desc">Перейдіть до Налаштувань на вкладку Додатково, увімкніть Режим налагодження в розділі Налагодження, відтворіть проблему, а потім одразу натисніть «Експортувати журнал подій» — щоб лог охопив саме той момент, а не лише запуск. Прикріпіть цей файл до свого звернення.</string>
     <string name="support_rules_search_title">Без дублікатів</string>

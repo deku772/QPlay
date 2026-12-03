@@ -49,7 +49,7 @@ class SoftApClientWatcher(
                 when (method.name) {
                     "equals" -> (args?.getOrNull(0) === proxy)
                     "hashCode" -> System.identityHashCode(proxy)
-                    "toString" -> "MiAutoSoftApCallback"
+                    "toString" -> "QPlaySoftApCallback"
                     "onConnectedClientsChanged" -> handleClients(args)
                     else -> null
                 }

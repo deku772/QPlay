@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Bridges the MiAuto ICCOA CarLink SDK (a plain Java facade, [IccoaManager]) into DiAuto's
+ * Bridges the QPlay ICCOA CarLink SDK (a plain Java facade, [IccoaManager]) into DiAuto's
  * reactive architecture.
  *
  * DiAuto drives every consumer from a single `StateFlow` (see `CommManager.connectionState`);
@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.update
  * the two: it implements [IccoaManager.Listener], folds the raw callbacks into one observable
  * [state], and exposes the navigation stream the BYD cluster / HUD outputs consume.
  *
- * MiAuto is ICCOA-only — there is no Android Auto path at runtime — so this bridge (not
+ * QPlay is ICCOA-only — there is no Android Auto path at runtime — so this bridge (not
  * `CommManager`) is the source of truth for both the home screen and the projection activity.
  */
 class IcocaBridge(context: Context) : IccoaManager.Listener {
@@ -74,7 +74,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
          *
          * 为什么不自动起链：一旦起链，SDK 就会去接管热点（`createSoftAp` 判定不可复用时走
          * recreate，先 `stopTethering` 把用户刚打开的热点关掉）。热点开关的所有权交还用户，
-         * MiAuto 只在其上建链，绝不替用户开/关。
+         * QPlay 只在其上建链，绝不替用户开/关。
          */
         HotspotReady,
 
@@ -158,7 +158,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         onHotspotRestored = {
             // **只刷新界面状态，绝不自动起链**：一起链 SDK 就会接管热点，不可复用时
             // `stopTethering()` 把用户刚打开的热点直接关掉（实机日志：caller:com.miauto.app）。
-            // 热点开关归用户，MiAuto 只在他点「连接」之后才广播。
+            // 热点开关归用户，QPlay 只在他点「连接」之后才广播。
             // 刷新必须以「SDK 是否真的广播过」为准（见 refreshHotspotReadiness）：否则一条
             // 兜底广播就能把界面写成「广播中」并收掉「连接」按钮，用户从设置回来无按钮可点。
             refreshHotspotReadiness()
@@ -399,7 +399,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      * True while a phone session is established.
      *
      * Anything that would put another screen on top of a running projection has to check this. The
-     * equivalent Android Auto guard, `CommManager.isConnected`, cannot stand in for it: MiAuto ships
+     * equivalent Android Auto guard, `CommManager.isConnected`, cannot stand in for it: QPlay ships
      * as an ICCOA-only build, so that one reads false for the entire drive and every "are we
      * projecting?" check built on it silently never fires.
      *
@@ -467,7 +467,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     /**
      * 车机物理按键 → 手机（ICCOA 的按键回传通道）。会话没建立时返回 false，交给调用方按老路处理。
      *
-     * MiAuto 运行期没有 AA 传输，方向盘按键只能走 ICCOA 这条通道，故 `CommManager` 把按键投到这里。
+     * QPlay 运行期没有 AA 传输，方向盘按键只能走 ICCOA 这条通道，故 `CommManager` 把按键投到这里。
      */
     fun forwardKey(keyCode: Int, isPress: Boolean): Boolean =
         manager.sendKeyToPhone(keyCode, isPress)

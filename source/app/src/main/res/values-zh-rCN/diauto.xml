@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="da_brand">MiAuto</string>
-    <string name="da_tagline">MiAutoCar · 车机端</string>
+    <string name="da_brand">QPlay</string>
+    <string name="da_tagline">QPlayCar · 车机端</string>
     <string name="da_headline">手机内容，尽在车机大屏。</string>
     <string name="da_description">把手机投屏到这块车机屏幕或仪表盘/HUD。\n在手机上打开小米 CarWith、OPPO Car+ 车联或 vivo Jovi InCar，选择本车机即可开始。</string>
     <string name="da_connect">开始配对</string>
@@ -42,7 +42,7 @@
     <string name="link_mode_wireless">无线</string>
     <string name="link_mode_usb">USB 有线</string>
     <string name="link_mode_usb_hint">USB 有线模式：车机已停止无线广播，用数据线连接手机与车机数据口，插线即连、拔线即停。</string>
-    <string name="da_wireless">MIAUTO CARLINK · CARWITH / CAR+ / JOVI</string>
+    <string name="da_wireless">QPlay CARLINK · CARWITH / CAR+ / JOVI</string>
     <string name="da_usb">通过蓝牙配对</string>
     <string name="da_usb_hint">请先在手机的蓝牙设置中与本车机配对。</string>
     <string name="da_settings">设置</string>
@@ -58,7 +58,7 @@
     <string name="da_waiting_hotspot">等待开启车载热点</string>
     <string name="da_waiting_hotspot_hint">车机还没有开始广播：当前是「车载热点」方式，但热点尚未开启。请到系统设置打开并固定热点，返回后点「连接」继续。</string>
     <string name="da_hotspot_ready">车载热点已就绪</string>
-    <string name="da_hotspot_ready_hint">热点已开启，点「连接」开始广播。MiAuto 不会自行开关热点。</string>
+    <string name="da_hotspot_ready_hint">热点已开启，点「连接」开始广播。QPlay 不会自行开关热点。</string>
     <string name="da_pair">配对手机</string>
     <string name="da_no_paired">请先将手机与车辆配对，完成后返回此处。</string>
     <string name="da_bluetooth_off">请在车辆设置中开启蓝牙以连接手机。</string>
@@ -72,16 +72,16 @@
     <string name="da_display_hint">画面尺寸、帧率和音频设置。</string>
     <string name="da_permissions">权限</string>
     <string name="da_permissions_hint">检查蓝牙、麦克风和位置信息权限。</string>
-    <string name="da_about">关于 MiAuto</string>
+    <string name="da_about">关于 QPlay</string>
     <string name="da_about_hint">版本、仓库与下载地址。</string>
     <string name="da_saved_hint">视频设置更改将在下次连接时生效。</string>
     <string name="da_settings_subtitle">调整显示、声音和连接。</string>
     <string name="da_bluetooth_music">通过车辆蓝牙播放音乐</string>
-    <string name="da_bluetooth_music_hint">让音乐通过车辆蓝牙播放器播放。MiAuto 不改变其音频焦点；导航和助手音频仍可使用。更改后请重新连接。</string>
+    <string name="da_bluetooth_music_hint">让音乐通过车辆蓝牙播放器播放。QPlay 不改变其音频焦点；导航和助手音频仍可使用。更改后请重新连接。</string>
     <string name="cast_fps_quick">投屏帧率</string>
     <string name="cast_fps_30">30 帧</string>
     <string name="cast_fps_60">60 帧</string>
-    <string name="da_legal">MiAuto 是独立的第三方开源项目，以 DiAuto Pro 与 Open Headunit 为基座，与比亚迪（BYD）、ICCOA、Google、小米、OPPO、vivo 及其商标持有者均无任何隶属、授权或合作关系。ICCOA CarLink 是由小米、OPPO、vivo 联合发起的车内互联标准；小米 CarWith、OPPO Car+ 车联与 vivo Jovi InCar 是它在手机侧的三个前端，MiAuto 则是它在车机侧的独立接收端。文中提及的名称与商标归各自所有者所有。本项目仅供学习与技术交流使用，请勿用于商业用途；使用所产生的一切后果由使用者自行承担。</string>
+    <string name="da_legal">QPlay 是独立的第三方开源项目，以 DiAuto Pro 与 Open Headunit 为基座，与比亚迪（BYD）、ICCOA、Google、小米、OPPO、vivo 及其商标持有者均无任何隶属、授权或合作关系。ICCOA CarLink 是由小米、OPPO、vivo 联合发起的车内互联标准；小米 CarWith、OPPO Car+ 车联与 vivo Jovi InCar 是它在手机侧的三个前端，QPlay 则是它在车机侧的独立接收端。文中提及的名称与商标归各自所有者所有。本项目仅供学习与技术交流使用，请勿用于商业用途；使用所产生的一切后果由使用者自行承担。</string>
     <string name="hotspot_ap_off_notice">车载热点模式：热点尚未开启。请先打开并固定车机热点（系统设置或热点控制工具），再回来连接。</string>
     <string name="hotspot_ap_unknown_notice">车载热点模式：本车机读不到热点状态。请到系统设置确认热点已打开并固定。</string>
     <string name="hotspot_usb_notice">USB 有线模式：无需车机热点，插线即连，最稳定。</string>

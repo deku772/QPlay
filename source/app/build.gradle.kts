@@ -106,12 +106,12 @@ android {
     }
 
     defaultConfig {
-        // MiAuto installs as its own package so it can sit alongside DiAuto / DiPlay.
+        // QPlay installs as its own package so it can sit alongside DiAuto / DiPlay.
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 71
-        versionName = "0.4.0"
+        versionCode = 72
+        versionName = "0.5.0"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "${applicationId}_${versionName}_floating" else "${applicationId}_${versionName}"
@@ -125,9 +125,9 @@ android {
         // Store available locales in BuildConfig for runtime access
         // This is scanned at build time from values-XX directories
         buildConfigField("String", "AVAILABLE_LOCALES", "\"${availableLocales.joinToString(",")}\"")
-        // MiAuto replaces the phone protocol with ICCOA CarLink (Xiaomi CarWith), so the Android
+        // QPlay replaces the phone protocol with ICCOA CarLink (Xiaomi CarWith), so the Android
         // Auto half of the codebase is dead weight at runtime. This flag lets the shared code —
-        // chiefly AapService, which MiAuto keeps only as the foreground keep-alive — skip the
+        // chiefly AapService, which QPlay keeps only as the foreground keep-alive — skip the
         // AA-only side effects: the car-mode UI switch, the media-key hijack, and the one that
         // actually breaks the link, grabbing the WiFi Direct group and local hotspot that the
         // ICCOA SDK needs for its own data channel.

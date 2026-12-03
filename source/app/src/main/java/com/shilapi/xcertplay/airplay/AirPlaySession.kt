@@ -570,7 +570,7 @@ class AirPlaySession(
         debugLog(
             "airplay TEARDOWN types=$types activeBefore=$activeStreams " +
                 "body=${request.body.size} bytes payload=$decodedBody" +
-                // MiAuto：距最后一次 streams SETUP 应答过了多久 —— 用来区分
+                // QPlay：距最后一次 streams SETUP 应答过了多久 —— 用来区分
                 // 「iPhone 建完隧道立刻反悔」（几毫秒，iPhone 侧策略问题）
                 // 和「隧道用了一会儿才断」（几百毫秒以上，传输/解密问题）。
                 if (lastStreamsSetupNanos == 0L) "" else " sinceStreamsSetupMs=" +

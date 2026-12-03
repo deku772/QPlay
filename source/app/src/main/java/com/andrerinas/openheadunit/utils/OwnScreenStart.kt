@@ -7,7 +7,7 @@ import android.content.Intent
  * 在自己应用内部「切屏」而不重建目标页 —— 移植自 DiPlay 的 `OwnScreenStart` 用法
  * （`CarPlayHostActivity.showDiPlayHome()` ↔ `DiPlayActivity.openProjection()`）。
  *
- * <p><b>为什么需要它</b>：投屏页和 MiAuto 首页必须是**两个任务**（投屏页声明了独立的
+ * <p><b>为什么需要它</b>：投屏页和 QPlay 首页必须是**两个任务**（投屏页声明了独立的
  * {@code taskAffinity}），否则首页以 `singleTask` 启动时会把栈上的投屏页清掉 —— 那样每次从投屏
  * 页回首页再点图标，都是一次「销毁 + 重建 + 重新绑定 Surface」，画面要等关键帧，中间必然出现一段
  * 空白。带上 {@link Intent#FLAG_ACTIVITY_REORDER_TO_FRONT} 之后：
@@ -22,7 +22,7 @@ import android.content.Intent
  */
 object OwnScreenStart {
 
-    private const val TAG = "MiAuto/Screen"
+    private const val TAG = "QPlay/Screen"
 
     /**
      * @return true 表示已经成功发起跳转

@@ -167,7 +167,7 @@ class MainActivity : BaseActivity() {
             }
         }
 
-        // MiAuto: bring up the ICCOA CarLink (Xiaomi CarWith) link.
+        // QPlay: bring up the ICCOA CarLink (Xiaomi CarWith) link.
         //
         // 广播前的两道闸：**连接方式 + 车载热点**在 SDK 侧统一判（`IccoaManager` 每次发声前都问
         // `canAdvertise()`，所以首次启动、手动连接、手动刷新、30 秒空转重播、兜底广播一个都漏不
@@ -264,7 +264,7 @@ class MainActivity : BaseActivity() {
      * Reopens the mirror when the app is brought back from the car's home screen mid-session.
      *
      * The mirror is a full-screen activity; leaving it with "Car home" sends the system home intent
-     * and keeps the ICCOA session running. Tapping the MiAuto icon afterwards has to land on the
+     * and keeps the ICCOA session running. Tapping the QPlay icon afterwards has to land on the
      * mirror again — otherwise the driver is dropped on the standby screen even though their phone
      * is still projecting, and the only hint would be a contextual "Open projection" button.
      *
@@ -370,7 +370,7 @@ class MainActivity : BaseActivity() {
     /**
      * 主屏「连接」按钮（[IcocaBridge.Phase.HotspotReady] 阶段）：热点已就绪，现在才起链。
      *
-     * 这是热点模式下**唯一**会拉起 SDK 广播的用户动作 —— 在此之前 MiAuto 不碰热点、不广播。
+     * 这是热点模式下**唯一**会拉起 SDK 广播的用户动作 —— 在此之前 QPlay 不碰热点、不广播。
      */
     fun startLinkFromReady() {
         val bridge = App.provide(this).icocaBridge
@@ -404,7 +404,7 @@ class MainActivity : BaseActivity() {
      * **Opens on a transition, never on a re-subscription.** [IcocaBridge.state] is a StateFlow, so
      * every time this screen comes back to the foreground the collector immediately receives the
      * *current* value again. Treating that as "just connected" is what made the car's Back key
-     * bounce: pressing Back brought MiAuto home forward, the collector saw `Connected` and
+     * bounce: pressing Back brought QPlay home forward, the collector saw `Connected` and
      * immediately re-opened the mirror, so the driver could never get out of it. A previous-phase
      * field plus a first-emission baseline keeps the auto-open tied to the actual connect moment.
      */
@@ -889,7 +889,7 @@ class MainActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Every spontaneous "MiAuto came to the front on its own" arrives through here, and until now
+        // Every spontaneous "QPlay came to the front on its own" arrives through here, and until now
         // it logged nothing at all — a singleTask relaunch is invisible in a report, which is exactly
         // why the Bluetooth auto-start jumps were so hard to attribute. `onCreate` logs a launch
         // source, but a relaunch never reaches `onCreate`.
@@ -1035,7 +1035,7 @@ class MainActivity : BaseActivity() {
     }
 
     fun checkSetupFlow() {
-        // MiAuto deliberately does not run DiAuto's Android Auto setup wizard. There is nothing to
+        // QPlay deliberately does not run DiAuto's Android Auto setup wizard. There is nothing to
         // configure on the car side: the ICCOA link advertises itself over BLE and the phone does
         // all the work, so a wizard walking the user through hotspots, USB ports and "Connect
         // phone" would be actively misleading. Permissions are the only prerequisite, so this is

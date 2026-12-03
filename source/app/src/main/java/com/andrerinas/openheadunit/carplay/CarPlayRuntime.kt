@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  *   1. 把 assets 里的 Apple 配件身份装成软件 MFi 认证器（[CarPlayMfi]）；
  *   2. 组装 `CarPlayController` —— 传 Surface 解码后端与状态回调；
- *   3. 把状态、触摸、连接结果翻译成 MiAuto 侧能直接显示的 [State]。
+ *   3. 把状态、触摸、连接结果翻译成 QPlay 侧能直接显示的 [State]。
  *
  * ## 链路（无线）
  *
@@ -264,9 +264,9 @@ object CarPlayRuntime {
             // iPhone 会以 STA 身份加入这个组，之后 mDNS 发现 + RTSP 建流。
             wirelessHotspotMode = WirelessHotspotMode.WIFI_P2P,
             identification = Iap2IdentificationConfig(
-                name = "MiAuto",
-                modelIdentifier = "MiAuto1,1",
-                manufacturer = "MiAuto",
+                name = "QPlay",
+                modelIdentifier = "QPlay1,1",
+                manufacturer = "QPlay",
                 serialNumber = identity.pairingId.replace("-", "").take(12).uppercase(),
                 firmwareVersion = "1.0.0",
                 hardwareVersion = "1.0",
@@ -274,12 +274,12 @@ object CarPlayRuntime {
                 language = "zh",
                 wireless = Iap2WirelessIdentification(btMac, ssid),
             ),
-            label = "MiAuto",
-            hostName = "MiAuto",
+            label = "QPlay",
+            hostName = "QPlay",
         )
 
         val airPlayConfig = AirPlayConfig(
-            deviceName = "MiAuto",
+            deviceName = "QPlay",
             deviceId = identity.pairingId.replace("-", "").take(12).uppercase(),
             btMac = btMac,
             // 2026-12-03：对齐上游 DiPlay 的真实 AirPlay 版本号。
@@ -403,7 +403,7 @@ object CarPlayRuntime {
             // 不依赖 status.automaticRetry —— RFCOMM 被安卓机占住这条路径它给的是 false，
             // 但 iPhone 一配对成功就该重来，所以这里自己判。
             // 上限 8 次：手机一直不配合时不能无限刷日志和抢 Wi-Fi。
-            // MiAuto 修正：原先还要求 `!connected`，但 iPhone 拆会话的顺序是
+            // QPlay 修正：原先还要求 `!connected`，但 iPhone 拆会话的顺序是
             // 「Failed 状态先到 → 会话结束事件后到」，Failed 那一刻 connected 还是 true，
             // 于是永远排不上重试，界面停在「会话已结束，等待重新连接」成了死胡同
             // （2026-12-03 实测）。现在只看「没出过画面」，重试线程到点自己再判 connected。
@@ -446,10 +446,10 @@ object CarPlayRuntime {
         raw.contains("iAP tunnel is closed", true) || raw.contains("iAP2 tunnel", true) ->
             "iPhone 建好 Wi-Fi 隧道后又主动拆掉了会话（车机侧抓包确认 iPhone 没连隧道端口就撤了，" +
                 "属于手机侧没放行）。请：① iPhone 解锁亮屏再试；② iPhone 设置 → 通用 → CarPlay 车载，" +
-                "找到 MiAuto，确认开关打开，或「忘记此车」后重连；③ 设置 → 蓝牙里忽略 MiAuto 后重新配对，" +
+                "找到 QPlay，确认开关打开，或「忘记此车」后重连；③ 设置 → 蓝牙里忽略 QPlay 后重新配对，" +
                 "留意手机上是否弹出「允许使用 CarPlay」"
         raw.contains("closed before tunnel iAP2 ready", true) ->
-            "iPhone 在 Wi-Fi 控制通道就绪前断开了蓝牙。确认 iPhone 解锁亮屏，并在 设置 → 通用 → CarPlay 车载 里允许 MiAuto"
+            "iPhone 在 Wi-Fi 控制通道就绪前断开了蓝牙。确认 iPhone 解锁亮屏，并在 设置 → 通用 → CarPlay 车载 里允许 QPlay"
         raw.contains("First TCP", true) || raw.contains("first tcp", true) ->
             "iPhone 没有发起 AirPlay 连接。确认 iPhone 已加入上面的热点、蓝牙保持开启"
         else -> raw
@@ -480,7 +480,7 @@ object CarPlayRuntime {
     private const val DEFAULT_BT_MAC = "02:00:00:00:00:02"
 
     /** WIFI_P2P 建组后真实 SSID 由系统给，这里只是 identification 的占位值。 */
-    private const val DEFAULT_SSID = "MiAuto-CarPlay"
+    private const val DEFAULT_SSID = "QPlay-CarPlay"
 
     private const val MAX_RETRY = 8
     private const val RETRY_DELAY_MS = 5000L

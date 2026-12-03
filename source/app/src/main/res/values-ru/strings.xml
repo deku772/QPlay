@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Меню</string>
     <string name="settings">Настройки</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Автономный режим</string>
     <string name="to_android_auto">В Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Удалить</string>
     <string name="usb">USB</string>
     <string name="wifi">Wi‑Fi</string>
@@ -258,9 +258,9 @@
     <!-- Info Settings -->
     <string name="category_info">Информация</string>
     <string name="about">Справка и поддержка</string>
-    <string name="about_description">Узнать больше о MiAuto</string>
+    <string name="about_description">Узнать больше о QPlay</string>
     <string name="version">Версия</string>
-    <string name="about_title">О MiAuto</string>
+    <string name="about_title">О QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -779,7 +779,7 @@
     <string name="support_rules_connection_title">Укажите способ подключения</string>
     <string name="support_rules_connection_desc">USB-кабель, USB-беспроводной адаптер, WiFi Direct, WiFi (headunit server) или Self Mode. Если беспроводное — добавьте модель адаптера или донгла.</string>
     <string name="support_rules_appversion_title">Укажите версию приложения</string>
-    <string name="support_rules_appversion_desc">Версию MiAuto, которая отображается на экране «Справка и поддержка».</string>
+    <string name="support_rules_appversion_desc">Версию QPlay, которая отображается на экране «Справка и поддержка».</string>
     <string name="support_rules_logs_title">Прикрепите логи сразу после проблемы</string>
     <string name="support_rules_logs_desc">Перейдите в настройки на вкладку «Расширенные», включите «Режим отладки» в разделе «Отладка», воспроизведите проблему, затем сразу нажмите «Выгрузка логов», чтобы лог охватил момент сбоя, а не только запуск. Прикрепите этот файл к обращению.</string>
     <string name="support_rules_search_title">Без дублей</string>
@@ -886,13 +886,13 @@
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">Другой вариант · Включите Wi-Fi автомобиля. На частоте 2,4 ГГц возможны прерывания.</string>
     <string name="setup_configure_hotspot">2 · Настройте точку доступа автомобиля</string>
-    <string name="setup_hotspot_instructions">Включите точку доступа в настройках автомобиля и по возможности выберите 5 ГГц. Точно скопируйте имя и пароль. Не выключайте точку доступа при подключении. Подключать телефон к ней вручную не нужно: MiAuto передаст данные по Bluetooth после нажатия «Подключить телефон».</string>
+    <string name="setup_hotspot_instructions">Включите точку доступа в настройках автомобиля и по возможности выберите 5 ГГц. Точно скопируйте имя и пароль. Не выключайте точку доступа при подключении. Подключать телефон к ней вручную не нужно: QPlay передаст данные по Bluetooth после нажатия «Подключить телефон».</string>
     <string name="setup_hotspot_on">Точка доступа включена · Проверьте, что выбрано 5 ГГц.</string>
     <string name="setup_hotspot_off">Точка доступа выключена · Включите её перед подключением.</string>
     <string name="setup_hotspot_unknown">Состояние точки доступа недоступно · Проверьте настройки автомобиля.</string>
     <string name="hotspot_gate_title">Точка доступа автомобиля выключена</string>
-    <string name="hotspot_gate_msg_off">Выбран режим «Точка доступа автомобиля»: телефон должен подключиться к точке доступа самого автомобиля. Включите её в настройках системы, вернитесь и нажмите «Подключить» — MiAuto никогда не включает и не выключает её сам.</string>
-    <string name="hotspot_gate_msg_unknown">Не удаётся прочитать состояние точки доступа на этом автомобиле. Если она выключена, телефон не сможет подключиться к сети автомобиля и проекция не запустится. Проверьте это в настройках системы и вернитесь в MiAuto.</string>
+    <string name="hotspot_gate_msg_off">Выбран режим «Точка доступа автомобиля»: телефон должен подключиться к точке доступа самого автомобиля. Включите её в настройках системы, вернитесь и нажмите «Подключить» — QPlay никогда не включает и не выключает её сам.</string>
+    <string name="hotspot_gate_msg_unknown">Не удаётся прочитать состояние точки доступа на этом автомобиле. Если она выключена, телефон не сможет подключиться к сети автомобиля и проекция не запустится. Проверьте это в настройках системы и вернитесь в QPlay.</string>
     <string name="hotspot_gate_open_settings">Открыть настройки точки доступа</string>
     <string name="hotspot_gate_continue">Всё равно продолжить</string>
     <string name="hotspot_gate_detected">Точка доступа обнаружена — запускаем соединение</string>
@@ -904,12 +904,12 @@
     <string name="setup_prepare_car">2 · Подготовьте автомобиль</string>
     <string name="setup_wifi_direct_instructions">Включите Wi-Fi автомобиля. Разрешите доступ к местоположению и устройствам поблизости и включите геолокацию по запросу Android. При прерываниях попробуйте точку доступа автомобиля на 5 ГГц.</string>
     <string name="setup_pair_and_connect">3 · Выполните сопряжение и подключитесь</string>
-    <string name="setup_pair_instructions">Оставьте Bluetooth и Wi-Fi телефона включёнными. Выполните сопряжение с автомобилем. Вернитесь в MiAuto, нажмите «Подключить телефон» и выберите телефон. Примите запросы CarWith на телефоне. Интернет-тариф для автомобиля не нужен; мобильные данные зависят от сетевых настроек телефона.</string>
+    <string name="setup_pair_instructions">Оставьте Bluetooth и Wi-Fi телефона включёнными. Выполните сопряжение с автомобилем. Вернитесь в QPlay, нажмите «Подключить телефон» и выберите телефон. Примите запросы CarWith на телефоне. Интернет-тариф для автомобиля не нужен; мобильные данные зависят от сетевых настроек телефона.</string>
     <string name="setup_open_bluetooth_settings">Открыть настройки Bluetooth</string>
     <string name="setup_review_app_permissions">Проверить разрешения приложения</string>
-    <string name="setup_done_return_to_diauto">Готово · Вернуться в MiAuto</string>
+    <string name="setup_done_return_to_diauto">Готово · Вернуться в QPlay</string>
     <string name="setup_prefer_a_cable">Предпочитаете кабель?</string>
-    <string name="setup_usb_instructions">Используйте USB-кабель и USB-порт автомобиля с передачей данных. Разблокируйте телефон и нажмите «Подключить по USB» на главном экране MiAuto. Настраивать точку доступа не нужно.</string>
+    <string name="setup_usb_instructions">Используйте USB-кабель и USB-порт автомобиля с передачей данных. Разблокируйте телефон и нажмите «Подключить по USB» на главном экране QPlay. Настраивать точку доступа не нужно.</string>
     <string name="setup_hotspot_copy_hint">Скопируйте имя и пароль из настроек точки доступа автомобиля. Сохранение здесь не меняет её настройки.</string>
     <string name="setup_hotspot_name">Имя точки доступа</string>
     <string name="setup_hotspot_password">Пароль точки доступа</string>

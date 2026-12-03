@@ -8,7 +8,7 @@
          Nothing interactive sits on top of it on purpose: the page is a full-screen mirror, and an
          overlay control would both swallow touches in its own bounds and leak the taps landing
          just outside it to the phone. Leaving is done with the phone's Home (car home) or the car's
-         Back key (MiAuto home); disconnecting lives on the standby screen. -->
+         Back key (QPlay home); disconnecting lives on the standby screen. -->
     <SurfaceView
         android:id="@+id/icoca_surface"
         android:layout_width="match_parent"

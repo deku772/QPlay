@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">მენიუ</string>
     <string name="settings">პარამეტრები</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">ავტონომიური რეჟიმი</string>
     <string name="to_android_auto">Android Auto-ზე გადასვლა</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">წაშლა</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -289,9 +289,9 @@
 
     <string name="category_info">ინფორმაცია</string>
     <string name="about">შესახებ &amp; მხარდაჭერა</string>
-    <string name="about_description">მიიღეთ მეტი ინფორმაცია MiAuto-ის შესახებ</string>
+    <string name="about_description">მიიღეთ მეტი ინფორმაცია QPlay-ის შესახებ</string>
     <string name="version">ვერსია</string>
-    <string name="about_title">MiAuto-ის შესახებ</string>
+    <string name="about_title">QPlay-ის შესახებ</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <string name="disclaimer_title">უსაფრთხოება &amp; პასუხისმგებლობა</string>
@@ -682,7 +682,7 @@
     <string name="support_rules_connection_title">მიუთითეთ, როგორ უკავშირდებით</string>
     <string name="support_rules_connection_desc">USB კაბელი, USB უსადენო ადაპტერი, WiFi Direct, WiFi (headunit server) ან Self Mode. თუ კავშირი უსადენოა, დაამატეთ ადაპტერის ან დონგლის მოდელი.</string>
     <string name="support_rules_appversion_title">მიუთითეთ აპის ვერსია</string>
-    <string name="support_rules_appversion_desc">MiAuto-ის ვერსია, რომელიც ნაჩვენებია შესახებ ეკრანზე.</string>
+    <string name="support_rules_appversion_desc">QPlay-ის ვერსია, რომელიც ნაჩვენებია შესახებ ეკრანზე.</string>
     <string name="support_rules_logs_title">მიამაგრეთ ლოგი — პრობლემის შემდეგ დაუყოვნებლივ</string>
     <string name="support_rules_logs_desc">გახსენით პარამეტრები, გადადით დამატებითი ჩანართზე, ჩართეთ გამართვის რეჟიმი გამართვა განყოფილებაში, გაიმეორეთ პრობლემა, შემდეგ დაუყოვნებლივ შეეხეთ ლოგების ექსპორტი, რათა ლოგი მოიცავდეს შეცდომის მომენტს და არა მხოლოდ გაშვებას. მიამაგრეთ ეს ფაილი საკითხს.</string>
     <string name="support_rules_search_title">დუბლიკატები არ გახსნათ</string>

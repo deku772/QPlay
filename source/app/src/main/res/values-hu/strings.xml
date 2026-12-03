@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Menü</string>
     <string name="settings">Beállítások</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Önálló mód</string>
     <string name="to_android_auto">Android Auto-ba</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Eltávolít</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -254,9 +254,9 @@
     <!-- Info Settings -->
     <string name="category_info">Információ</string>
     <string name="about">Rólunk &amp; támogatás</string>
-    <string name="about_description">További információk a MiAuto-ról.</string>
+    <string name="about_description">További információk a QPlay-ról.</string>
     <string name="version">Verzió</string>
-    <string name="about_title">MiAuto-ról</string>
+    <string name="about_title">QPlay-ról</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -753,7 +753,7 @@
     <string name="support_rules_connection_title">Mondd el, hogyan csatlakozol</string>
     <string name="support_rules_connection_desc">USB-kábellel, USB-s vezeték nélküli adapterrel, WiFi Direct-tel, WiFi-n (fejegység szerver) vagy Self Mode-ban. Ha vezeték nélküli, add meg az adapter vagy dongle modelljét is.</string>
     <string name="support_rules_appversion_title">Add meg az alkalmazás verzióját</string>
-    <string name="support_rules_appversion_desc">A MiAuto verziószámát a Rólunk képernyőn találod.</string>
+    <string name="support_rules_appversion_desc">A QPlay verziószámát a Rólunk képernyőn találod.</string>
     <string name="support_rules_logs_title">Csatold a naplókat, rögtön a hiba után</string>
     <string name="support_rules_logs_desc">Menj a Beállítások Speciális fülére, kapcsold be a Hibakeresési módot a Hibakeresés részben, idézd elő a problémát, majd közvetlenül utána koppints a Naplók exportálása gombra, hogy a napló tartalmazza a hibás pillanatot, ne csak az indítást. Ezt a fájlt csatold a hibajegyedhez.</string>
     <string name="support_rules_search_title">Nincs kettőzés</string>

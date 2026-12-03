@@ -20,12 +20,12 @@ import kotlinx.coroutines.launch
  *
  * WeCar ROM（Android 12 派生）把方向盘上的媒体键优先派给系统里"最近活跃的
  * MediaSession"，而不是投屏 Activity 的 [KeyEvent] 通道，也不再兜底发
- * `ACTION_MEDIA_BUTTON` 广播。MiAuto 的 AA 遗产 `AapService` 曾经持有的 MediaSession
+ * `ACTION_MEDIA_BUTTON` 广播。QPlay 的 AA 遗产 `AapService` 曾经持有的 MediaSession
  * 在 ICCOA-only 清理中被整体移除（见 AapService 头注释），于是方向盘按键落进了
  * 空档：谁都不接，手机端播放器一动不动——"切歌控制不了歌词"就是这个空档。
  *
  * Carlink（com.syncore.carlink）正是靠它应用层 MediaMgr 维护的 MediaSession 拿到
- * 方控事件的；本类给 MiAuto 补上同一条通道。
+ * 方控事件的；本类给 QPlay 补上同一条通道。
  *
  * ## 工作方式
  *
@@ -86,7 +86,7 @@ class SteeringWheelKeyForwarder(
 
     private fun createSession() {
         try {
-            val s = android.media.session.MediaSession(appContext, "MiAutoSteeringWheel")
+            val s = android.media.session.MediaSession(appContext, "QPlaySteeringWheel")
             @Suppress("DEPRECATION") // API 26+ 忽略，但 21..25 需要它才会收到媒体键
             s.setFlags(
                 android.media.session.MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or

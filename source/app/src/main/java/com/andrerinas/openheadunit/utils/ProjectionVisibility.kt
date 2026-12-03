@@ -19,7 +19,7 @@ import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
  *    strands the projection, because nothing brings it back.
  *
  * `CommManager.isConnected` is deliberately not part of this and must not be used as a stand-in:
- * MiAuto ships as an ICCOA-only build, so it reports false for an entire drive, and every guard built
+ * QPlay ships as an ICCOA-only build, so it reports false for an entire drive, and every guard built
  * on it silently never fires. That is exactly how the auto-start receivers ended up covering the
  * mirror twice over.
  *

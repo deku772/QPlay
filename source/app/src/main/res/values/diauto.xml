@@ -4,7 +4,7 @@
       换肤令牌 · 浅色（默认 / 白天）
       ================================================================
       本文件只放「白天」值；夜间值在 values-night/diauto.xml，两边键名必须一一对应。
-      界面里所有 MiAuto 皮肤色一律引用 da_*，不得再写死 hex —— 写死一处，
+      界面里所有 QPlay 皮肤色一律引用 da_*，不得再写死 hex —— 写死一处，
       这个页面就永远不跟着深浅色切换（正是上一版「首页恒深色」的成因）。
 
       语义：
@@ -32,8 +32,8 @@
     <color name="update_badge">#D92D20</color>
     <!-- 状态色：热点冲突警告（iCAR03，2026-11-17）——热点与 Wi-Fi Direct 抢射频，开着必连不上。 -->
     <color name="da_warn">#D92D20</color>
-    <string name="da_brand">MiAuto</string>
-    <string name="da_tagline">MIAUTOCAR · HEAD UNIT</string>
+    <string name="da_brand">QPlay</string>
+    <string name="da_tagline">QPlayCAR · HEAD UNIT</string>
     <string name="da_headline">Your phone, on your car screen.</string>
     <string name="da_description">Mirror your phone to this screen or to the cluster / HUD.\nOpen Xiaomi CarWith, OPPO Car+ or vivo Jovi InCar on your phone and pick this car to start.</string>
     <string name="da_connect">Start pairing</string>
@@ -74,7 +74,7 @@
     <string name="link_mode_wireless">Wireless</string>
     <string name="link_mode_usb">USB cable</string>
     <string name="link_mode_usb_hint">USB fallback is on: connect a data cable between the phone and the car’s data port and the wired link starts by itself — no pairing code. Wireless keeps running in parallel.</string>
-    <string name="da_wireless">MIAUTO CARLINK · CARWITH / CAR+ / JOVI</string>
+    <string name="da_wireless">QPlay CARLINK · CARWITH / CAR+ / JOVI</string>
     <string name="da_usb">Pair via Bluetooth</string>
     <string name="da_usb_hint">Pair this car in your phone’s Bluetooth settings first.</string>
     <string name="da_settings">Settings</string>
@@ -90,7 +90,7 @@
     <string name="da_waiting_hotspot">Waiting for the car hotspot</string>
     <string name="da_waiting_hotspot_hint">The car is not advertising yet: Car hotspot mode is selected but the hotspot is off. Turn it on (and pin it) in system settings, come back and tap Connect.</string>
     <string name="da_hotspot_ready">Car hotspot ready</string>
-    <string name="da_hotspot_ready_hint">The car hotspot is on. Tap Connect to start advertising — MiAuto never switches the hotspot on or off.</string>
+    <string name="da_hotspot_ready_hint">The car hotspot is on. Tap Connect to start advertising — QPlay never switches the hotspot on or off.</string>
     <string name="da_pair">Pair a phone</string>
     <string name="da_no_paired">Pair your phone with the car first. Return here when pairing is complete.</string>
     <string name="da_bluetooth_off">Turn on Bluetooth in the car’s settings to connect your phone.</string>
@@ -104,16 +104,16 @@
     <string name="da_display_hint">Picture size, frame rate and audio settings.</string>
     <string name="da_permissions">Permissions</string>
     <string name="da_permissions_hint">Check Bluetooth, microphone and location access.</string>
-    <string name="da_about">About MiAuto</string>
+    <string name="da_about">About QPlay</string>
     <string name="da_about_hint">Version, repository and downloads.</string>
     <string name="da_saved_hint">Changes to video settings apply on your next connection.</string>
     <string name="da_settings_subtitle">Tune your display, sound and connection.</string>
     <string name="da_bluetooth_music">Music through car Bluetooth</string>
-    <string name="da_bluetooth_music_hint">Keep music with the car’s Bluetooth player. MiAuto leaves its audio focus alone; navigation and assistant audio remain available. Reconnect after changing this.</string>
+    <string name="da_bluetooth_music_hint">Keep music with the car’s Bluetooth player. QPlay leaves its audio focus alone; navigation and assistant audio remain available. Reconnect after changing this.</string>
     <string name="cast_fps_quick">Cast FPS</string>
     <string name="cast_fps_30">30 fps</string>
     <string name="cast_fps_60">60 fps</string>
-    <string name="da_legal">MiAuto is an independent third-party open-source project, built on DiAuto Pro and Open Headunit. It is not affiliated with, authorized by or endorsed by BYD, ICCOA, Google, Xiaomi, OPPO, vivo or their trademark owners. ICCOA CarLink is an in-car connectivity standard jointly initiated by Xiaomi, OPPO and vivo; Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar are its three phone-side front ends, and MiAuto is an independent receiver for it on the car side. All names and trademarks belong to their respective owners. This project is provided for learning and technical exchange only. Do not use it commercially. You are responsible for any consequences of its use.</string>
+    <string name="da_legal">QPlay is an independent third-party open-source project, built on DiAuto Pro and Open Headunit. It is not affiliated with, authorized by or endorsed by BYD, ICCOA, Google, Xiaomi, OPPO, vivo or their trademark owners. ICCOA CarLink is an in-car connectivity standard jointly initiated by Xiaomi, OPPO and vivo; Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar are its three phone-side front ends, and QPlay is an independent receiver for it on the car side. All names and trademarks belong to their respective owners. This project is provided for learning and technical exchange only. Do not use it commercially. You are responsible for any consequences of its use.</string>
     <string name="hotspot_ap_off_notice">Car hotspot mode: the hotspot is OFF. Turn it on and pin it (system settings or the hotspot control tool), then come back to connect.</string>
     <string name="hotspot_ap_unknown_notice">Car hotspot mode: this head unit does not report the hotspot state. Please confirm it is ON and pinned in system settings.</string>
     <string name="hotspot_usb_notice">USB cable mode: the car hotspot is not needed. Plug in to connect - the most stable mode.</string>

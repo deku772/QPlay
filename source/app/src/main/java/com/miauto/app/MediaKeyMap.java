@@ -4,10 +4,10 @@ package com.miauto.app;
  * 车机物理按键（Android {@code KeyEvent} keyCode）→ ICCOA UIBC 键值
  * （{@code UCarCommon.KeyCodeType} 的 int 值）的纯映射。
  *
- * <p><b>为什么需要这一层</b>：方向盘上一曲/下一曲在 MiAuto 里从来没到过手机。
+ * <p><b>为什么需要这一层</b>：方向盘上一曲/下一曲在 QPlay 里从来没到过手机。
  * 按键从 {@code CarKeyReceiver} 进来，最终落到 {@code CommManager.sendKey()}，而那里第一行是
  * {@code if (_connectionState.value !is TransportStarted) return} —— 判断的是 Android Auto 的
- * 传输状态。MiAuto 运行期只跑 ICCOA（{@code BuildConfig.ICCOA_ONLY=true}），AA 传输永远不存在，
+ * 传输状态。QPlay 运行期只跑 ICCOA（{@code BuildConfig.ICCOA_ONLY=true}），AA 传输永远不存在，
  * 于是每一颗按键都在这里被静默丢弃。要接上，就得把 Android 键码翻成 ICCOA 的反控键码。
  *
  * <p>两套键码大部分数值相同（NEXT 87 / PREVIOUS 88 / PLAY 126 / PAUSE 127 / BACK 4 /

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Menu</string>
     <string name="settings">Impostazioni</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Modalità Self</string>
     <string name="to_android_auto">A Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Rimuovi</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -278,9 +278,9 @@
     <!-- Info Settings -->
     <string name="category_info">Informazioni</string>
     <string name="about">Informazioni e Supporto</string>
-    <string name="about_description">Ottieni maggiori informazioni su MiAuto</string>
+    <string name="about_description">Ottieni maggiori informazioni su QPlay</string>
     <string name="version">Versione</string>
-    <string name="about_title">Informazioni su MiAuto</string>
+    <string name="about_title">Informazioni su QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -757,7 +757,7 @@
     <string name="support_rules_connection_title">Di\' come ti connetti</string>
     <string name="support_rules_connection_desc">Cavo USB, adattatore wireless USB, WiFi Direct, WiFi (headunit server) o Self Mode. Se è wireless, aggiungi il modello dell\'adattatore o dongle.</string>
     <string name="support_rules_appversion_title">Includi la versione dell\'app</string>
-    <string name="support_rules_appversion_desc">La versione di MiAuto, mostrata nella schermata Informazioni e Supporto.</string>
+    <string name="support_rules_appversion_desc">La versione di QPlay, mostrata nella schermata Informazioni e Supporto.</string>
     <string name="support_rules_logs_title">Allega i log, subito dopo che accade</string>
     <string name="support_rules_logs_desc">Vai nella scheda Avanzate delle Impostazioni, attiva la Modalità Debug nella sezione Debug, riproduci il problema, poi tocca Esporta Log subito dopo, in modo che il log copra il momento in cui si è rotto e non solo l\'avvio. Allega quel file alla segnalazione.</string>
     <string name="support_rules_search_title">Nessun duplicato</string>

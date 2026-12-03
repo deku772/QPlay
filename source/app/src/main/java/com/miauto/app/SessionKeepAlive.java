@@ -52,7 +52,7 @@ final class SessionKeepAlive {
                     int mode = android.os.Build.VERSION.SDK_INT >= 29
                             ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY   // 专为音视频低延迟设计
                             : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
-                    wifiLock = wm.createWifiLock(mode, "MiAuto:ICCOA");
+                    wifiLock = wm.createWifiLock(mode, "QPlay:ICCOA");
                 }
             }
             if (wifiLock != null && !wifiLock.isHeld()) {
@@ -68,7 +68,7 @@ final class SessionKeepAlive {
             if (cpuLock == null) {
                 PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
                 if (pm != null) {
-                    cpuLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MiAuto:ICCOA:Session");
+                    cpuLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QPlay:ICCOA:Session");
                     cpuLock.setReferenceCounted(false);
                 }
             }

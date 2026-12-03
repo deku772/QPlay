@@ -34,11 +34,11 @@ import kotlinx.coroutines.launch
  *
  * There is no button on this screen, and that is deliberate: a full-screen mirror must not carry an
  * affordance that can swallow mirror taps. Leaving the mirror is done with the car's Back key
- * (to MiAuto's home) or the phone's own Home ([IcocaBridge.carHomeRequested]); disconnecting lives
+ * (to QPlay's home) or the phone's own Home ([IcocaBridge.carHomeRequested]); disconnecting lives
  * on the standby screen.
  *
  * It does not reuse `AapProjectionActivity`: that one is wired into the Android Auto session, and
- * MiAuto never opens an AA session, so all of its branches would be unreachable.
+ * QPlay never opens an AA session, so all of its branches would be unreachable.
  */
 class IcocaProjectionActivity : AppCompatActivity() {
 
@@ -267,11 +267,11 @@ class IcocaProjectionActivity : AppCompatActivity() {
             armResumeState()
         }
 
-        // Back = 离开投屏回到 MiAuto 首页（那里才有连接状态与「断开连接」）。
+        // Back = 离开投屏回到 QPlay 首页（那里才有连接状态与「断开连接」）。
         // 不下发给手机：司机按车机返回键的预期是退出投屏。
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                AppLog.i("ICCOA projection: back pressed — MiAuto home (activity kept)")
+                AppLog.i("ICCOA projection: back pressed — QPlay home (activity kept)")
                 // 本页独占任务（见清单），因此只是被 stop：实例、Surface 与解码器都留着，回来即恢复。
                 OwnScreenStart.start(
                     this@IcocaProjectionActivity,
@@ -348,7 +348,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // iCAR03 方控排查：按下即记录原始键码（含未在转发白名单内的），上车用
-        // `adb logcat -s MiAuto` 一眼看出 WeCar ROM 到底发了什么键码。
+        // `adb logcat -s QPlay` 一眼看出 WeCar ROM 到底发了什么键码。
         if (event.action == KeyEvent.ACTION_DOWN) {
             AppLog.i(
                 "Projection raw key: code=${event.keyCode} repeat=${event.repeatCount} " +

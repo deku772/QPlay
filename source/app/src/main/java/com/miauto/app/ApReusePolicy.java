@@ -42,7 +42,7 @@ final class ApReusePolicy {
 
     // ---- 偏好键（方案 D0.3 / D-A4；UI 接线在 D-A4，常量先于此固化，防止键名漂移） ----
 
-    /** 所有 MiAuto 偏好共用的存储文件（与 {@code transport} / {@code cast_fps} 同处）。 */
+    /** 所有 QPlay 偏好共用的存储文件（与 {@code transport} / {@code cast_fps} 同处）。 */
     static final String PREF_FILE = "mi_auto_lowend";
     /** AP 复用总开关，默认 {@code true}（读写默认值统一在 {@code ApReusePrefs.flag}）。 */
     static final String PREF_FLAG = "ap_reuse";

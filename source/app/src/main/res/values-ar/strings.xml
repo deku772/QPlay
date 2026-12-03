@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">القائمة</string>
     <string name="settings">الإعدادات</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">الوضع الذاتي</string>
     <string name="to_android_auto">إلى Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">إزالة</string>
     <string name="usb">USB</string>
     <string name="wifi">واي فاي</string>
@@ -255,9 +255,9 @@
     <!-- Info Settings -->
     <string name="category_info">المعلومات</string>
     <string name="about">حول &amp; الدعم</string>
-    <string name="about_description">الحصول على مزيد من المعلومات حول MiAuto</string>
+    <string name="about_description">الحصول على مزيد من المعلومات حول QPlay</string>
     <string name="version">الإصدار</string>
-    <string name="about_title">حول MiAuto</string>
+    <string name="about_title">حول QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -755,7 +755,7 @@
     <string name="support_rules_connection_title">اذكر طريقة الاتصال</string>
     <string name="support_rules_connection_desc">كابل USB، أو محول USB لاسلكي، أو WiFi Direct، أو WiFi (خادم وحدة الرأس)، أو Self Mode. إن كان الاتصال لاسلكيًا، أضف طراز المحول أو الدونغل.</string>
     <string name="support_rules_appversion_title">أرفق إصدار التطبيق</string>
-    <string name="support_rules_appversion_desc">إصدار MiAuto، المعروض في شاشة حول.</string>
+    <string name="support_rules_appversion_desc">إصدار QPlay، المعروض في شاشة حول.</string>
     <string name="support_rules_logs_title">أرفق السجلات فور حدوث المشكلة</string>
     <string name="support_rules_logs_desc">انتقل إلى الإعدادات وافتح تبويب متقدم، ثم فعّل وضع التصحيح في قسم تصحيح الأخطاء، وأعد إنتاج المشكلة، ثم اضغط تصدير السجلات مباشرة بعدها حتى يغطي السجل لحظة الخلل لا مجرد بداية التشغيل. أرفق الملف بمشكلتك.</string>
     <string name="support_rules_search_title">لا تكرار</string>
@@ -885,13 +885,13 @@
     <string name="setup_wi_fi_direct">Wi-Fi Direct</string>
     <string name="setup_wifi_direct_hint">خيار بديل · يتطلب تشغيل Wi-Fi في السيارة. قد يتقطع الاتصال بتردد 2.4 غيغاهرتز.</string>
     <string name="setup_configure_hotspot">2 · إعداد نقطة اتصال السيارة</string>
-    <string name="setup_hotspot_instructions">شغّل نقطة الاتصال في إعدادات السيارة واختر 5 غيغاهرتز إن توفر. انسخ الاسم وكلمة المرور بدقة واترك نقطة الاتصال قيد التشغيل أثناء الاتصال. لا يلزم الانضمام إليها يدوياً من الهاتف؛ يرسل MiAuto البيانات عبر Bluetooth بعد الضغط على توصيل الهاتف.</string>
+    <string name="setup_hotspot_instructions">شغّل نقطة الاتصال في إعدادات السيارة واختر 5 غيغاهرتز إن توفر. انسخ الاسم وكلمة المرور بدقة واترك نقطة الاتصال قيد التشغيل أثناء الاتصال. لا يلزم الانضمام إليها يدوياً من الهاتف؛ يرسل QPlay البيانات عبر Bluetooth بعد الضغط على توصيل الهاتف.</string>
     <string name="setup_hotspot_on">نقطة اتصال السيارة تعمل · تأكد من اختيار 5 غيغاهرتز في إعداداتها.</string>
     <string name="setup_hotspot_off">نقطة اتصال السيارة متوقفة · شغّلها قبل الاتصال.</string>
     <string name="setup_hotspot_unknown">حالة نقطة الاتصال غير متاحة · تحقق منها في إعدادات السيارة.</string>
     <string name="hotspot_gate_title">نقطة اتصال السيارة غير مفعّلة</string>
-    <string name="hotspot_gate_msg_off">وضع الاتصال هو نقطة اتصال السيارة: يجب أن ينضم الهاتف إلى نقطة اتصال السيارة نفسها قبل العرض. شغّلها من إعدادات النظام ثم عُد واضغط «اتصال»؛ لا يقوم MiAuto بتشغيلها أو إطفائها أبداً.</string>
-    <string name="hotspot_gate_msg_unknown">لا يمكن قراءة حالة نقطة الاتصال على هذه السيارة. إذا كانت متوقفة فعلاً فلن يتمكن الهاتف من الانضمام إلى شبكة السيارة وسيفشل العرض. تحقق منها في إعدادات النظام ثم عُد إلى MiAuto.</string>
+    <string name="hotspot_gate_msg_off">وضع الاتصال هو نقطة اتصال السيارة: يجب أن ينضم الهاتف إلى نقطة اتصال السيارة نفسها قبل العرض. شغّلها من إعدادات النظام ثم عُد واضغط «اتصال»؛ لا يقوم QPlay بتشغيلها أو إطفائها أبداً.</string>
+    <string name="hotspot_gate_msg_unknown">لا يمكن قراءة حالة نقطة الاتصال على هذه السيارة. إذا كانت متوقفة فعلاً فلن يتمكن الهاتف من الانضمام إلى شبكة السيارة وسيفشل العرض. تحقق منها في إعدادات النظام ثم عُد إلى QPlay.</string>
     <string name="hotspot_gate_open_settings">فتح إعدادات نقطة الاتصال</string>
     <string name="hotspot_gate_continue">المتابعة على أي حال</string>
     <string name="hotspot_gate_detected">تم اكتشاف نقطة اتصال السيارة — جارٍ بدء الاتصال</string>
@@ -903,12 +903,12 @@
     <string name="setup_prepare_car">2 · تجهيز السيارة</string>
     <string name="setup_wifi_direct_instructions">شغّل Wi-Fi في السيارة. اسمح بالموقع والأجهزة القريبة عند الطلب، وفعّل الموقع عندما يطلب Android ذلك. إذا تقطع التشغيل، جرّب نقطة اتصال السيارة بتردد 5 غيغاهرتز.</string>
     <string name="setup_pair_and_connect">3 · الاقتران والاتصال</string>
-    <string name="setup_pair_instructions">أبقِ Bluetooth وWi-Fi مفعّلين على هاتف Android واقترن ببلوتوث السيارة. ارجع إلى MiAuto واضغط توصيل الهاتف واختر هاتفك. وافق على مطالبات CarWith على الهاتف. لا تحتاج إلى اشتراك إنترنت للسيارة؛ تعتمد بيانات الهاتف على إعدادات شبكته.</string>
+    <string name="setup_pair_instructions">أبقِ Bluetooth وWi-Fi مفعّلين على هاتف Android واقترن ببلوتوث السيارة. ارجع إلى QPlay واضغط توصيل الهاتف واختر هاتفك. وافق على مطالبات CarWith على الهاتف. لا تحتاج إلى اشتراك إنترنت للسيارة؛ تعتمد بيانات الهاتف على إعدادات شبكته.</string>
     <string name="setup_open_bluetooth_settings">فتح إعدادات Bluetooth</string>
     <string name="setup_review_app_permissions">مراجعة أذونات التطبيق</string>
-    <string name="setup_done_return_to_diauto">تم · العودة إلى MiAuto</string>
+    <string name="setup_done_return_to_diauto">تم · العودة إلى QPlay</string>
     <string name="setup_prefer_a_cable">تفضل الاتصال بسلك؟</string>
-    <string name="setup_usb_instructions">استخدم كابل USB لنقل البيانات ومنفذ بيانات USB في السيارة. افتح قفل هاتفك واضغط الاتصال عبر USB في شاشة MiAuto الرئيسية. لا يلزم إعداد نقطة اتصال.</string>
+    <string name="setup_usb_instructions">استخدم كابل USB لنقل البيانات ومنفذ بيانات USB في السيارة. افتح قفل هاتفك واضغط الاتصال عبر USB في شاشة QPlay الرئيسية. لا يلزم إعداد نقطة اتصال.</string>
     <string name="setup_hotspot_copy_hint">انسخ الاسم وكلمة المرور من إعدادات نقطة اتصال السيارة. الحفظ هنا لا يغير نقطة اتصال السيارة.</string>
     <string name="setup_hotspot_name">اسم نقطة الاتصال</string>
     <string name="setup_hotspot_password">كلمة مرور نقطة الاتصال</string>

@@ -45,7 +45,7 @@ class App : Application() {
         // 跳过所有「非启动必需」的初始化，保证 App 至少能打开、能截图反馈。
         safeMode = com.miauto.app.CrashCollector.shouldEnterSafeMode(this)
         if (safeMode) {
-            android.util.Log.w("MiAuto", "连续崩溃 -> 安全模式：跳过非必需初始化")
+            android.util.Log.w("QPlay", "连续崩溃 -> 安全模式：跳过非必需初始化")
         }
 
         // Enable vector drawable support on older Android versions

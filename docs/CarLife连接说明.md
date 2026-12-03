@@ -1,6 +1,6 @@
-# CarLife 连接说明（MiAuto test 分支）
+# CarLife 连接说明（QPlay test 分支）
 
-> 车机端 MiAuto 作为 **CarLife 接收端**（百度 CarLife / CarLife+ 协议），手机端是发送端。
+> 车机端 QPlay 作为 **CarLife 接收端**（百度 CarLife / CarLife+ 协议），手机端是发送端。
 > 与 CarLink 不同，**CarLife 不会在手机上自动弹窗**，必须在手机里手动进入「Car+ 车连」发起连接。
 
 ## 一、无线连接（当前默认，usb-link-preferred=false）
@@ -13,7 +13,7 @@
    实测该包**没有桌面图标/LAUNCHER activity**，要在手机「设置 → 连接与共享 → Car+ 车连」里进入）。
 
 ### 1. 车机侧
-1. 打开 MiAuto → 首页「选择投屏模式」选 **CarLife**。
+1. 打开 QPlay → 首页「选择投屏模式」选 **CarLife**。
 2. 「连接方式」选 **无线**。
 3. 点 **打开投屏**（进入 `CarLifeProjectionActivity`）。
    车机开始监听 TCP `7240/8240/9240/9241/9242/9340` 与 UDP `7999`（CarLife+ 通道），

@@ -50,7 +50,7 @@ object DiagnosticReport {
             appendLine("Android=${Build.VERSION.RELEASE}; API=${Build.VERSION.SDK_INT}")
             appendLine("Head unit: ${Build.MANUFACTURER} ${Build.MODEL}; board=${Build.BOARD}; build=${Build.DISPLAY}")
             appendLine("Wireless mode=${settings.wifiConnectionMode}; native transport=${settings.nativeApTransport}")
-            // 「自动开启热点」开关已移除：MiAuto 不接管热点开关，报表只记热点实况。
+            // 「自动开启热点」开关已移除：QPlay 不接管热点开关，报表只记热点实况。
             appendLine("Hotspot state=${SoftApStateReader.read(context)}")
             appendLine("Hotspot name saved=${settings.hotspotSsid.isNotBlank()}; password saved=${settings.hotspotPassword.isNotEmpty()}")
             appendLine("Logging level=${settings.exporterLogLevel}; source=${settings.logSource}")

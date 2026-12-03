@@ -73,7 +73,7 @@ object DeviceInfoReport {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else @Suppress("DEPRECATION") pkg.versionCode.toLong()
         } else -1L
 
-        sb.append("MiAuto device info  |  generated ")
+        sb.append("QPlay device info  |  generated ")
             .append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())).append('\n')
         sb.append("================================================\n")
         // 首屏一行速览：截图时哪怕只截到顶部也够用。

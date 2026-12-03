@@ -37,7 +37,7 @@ import com.miauto.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
 
 /**
- * The car's standby screen for MiAuto.
+ * The car's standby screen for QPlay.
  *
  * 结构（2026-12-03 重构）：
  *  · **一份布局**（`layout/fragment_home.xml`），横竖屏差异由 [applyResponsiveLayout] 在运行时决定。

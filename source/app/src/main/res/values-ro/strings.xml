@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MiAuto</string>
+    <string name="app_name">QPlay</string>
     <string name="menu">Meniu</string>
     <string name="settings">Setări</string>
 
@@ -12,7 +12,7 @@
     <string name="video">Android Auto</string>
     <string name="self_mode">Mod local</string>
     <string name="to_android_auto">Către Android Auto</string>
-    <string name="title">MiAuto</string>
+    <string name="title">QPlay</string>
     <string name="remove">Elimină</string>
     <string name="usb">USB</string>
     <string name="wifi">WiFi</string>
@@ -274,9 +274,9 @@
     <!-- Info Settings -->
     <string name="category_info">Informații</string>
     <string name="about">Despre &amp; Suport</string>
-    <string name="about_description">Află mai multe despre MiAuto</string>
+    <string name="about_description">Află mai multe despre QPlay</string>
     <string name="version">Versiune</string>
-    <string name="about_title">Despre MiAuto</string>
+    <string name="about_title">Despre QPlay</string>
     <string name="copyright">© 2025-%d André Rinas</string>
 
     <!-- Safety Disclaimer -->
@@ -751,7 +751,7 @@
     <string name="support_rules_connection_title">Spune cum te conectezi</string>
     <string name="support_rules_connection_desc">Cablu USB, adaptor wireless USB, WiFi Direct, WiFi (headunit server) sau Self Mode. Dacă este wireless, adaugă modelul adaptorului sau dongle-ului.</string>
     <string name="support_rules_appversion_title">Include versiunea aplicației</string>
-    <string name="support_rules_appversion_desc">Versiunea MiAuto, afișată pe ecranul Despre.</string>
+    <string name="support_rules_appversion_desc">Versiunea QPlay, afișată pe ecranul Despre.</string>
     <string name="support_rules_logs_title">Atașează logurile, imediat după ce se întâmplă</string>
     <string name="support_rules_logs_desc">Mergi în Setări la fila Avansate, activează Mod depanare (Debug) în secțiunea Depanare, reproduci problema, apoi apasă Exportă logurile imediat după, ca logul să acopere momentul în care s-a produs eroarea, nu doar pornirea. Atașează acel fișier la problema ta.</string>
     <string name="support_rules_search_title">Fără duplicate</string>

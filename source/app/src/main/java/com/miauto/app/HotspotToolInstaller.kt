@@ -17,7 +17,7 @@ import java.io.File
  * （FileProvider content URI，Android 8+ 需一次性「允许安装未知应用」授权 —— 与应用内
  * OTA 更新同一条通道，provider_paths 的 cache-path 已覆盖 cacheDir）。
  *
- * 与 InstallDispatcher 常规编排（UpdateChecker）的差异：目标包**不是 MiAuto 自身**，
+ * 与 InstallDispatcher 常规编排（UpdateChecker）的差异：目标包**不是 QPlay 自身**，
  * 同签名预校验（signatureOk）必须跳过 —— 静默 `pm install` 对第三方 APK 本就合法
  * （pm 只校验目标包自身，不校验调用方），这里不复用那条编排只取其通道与回退。
  */
