@@ -163,8 +163,21 @@ final class FallbackBleAdvertiser {
             staticInfoLogged = true;
             log("车机信息：ABI=" + Arrays.toString(Build.SUPPORTED_ABIS)
                     + " / Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+            // isLeExtendedAdvertisingSupported() joined BluetoothAdapter in API 26 (Android 8.0).
+            // Old head units (API 23/24, e.g. alps MT8665_65_P) have no such method -> calling it
+            // for a log line alone threw NoSuchMethodError from the 5s fallback Handler runnable.
+            String extendedAdv;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    extendedAdv = String.valueOf(adapter.isLeExtendedAdvertisingSupported());
+                } catch (Throwable t) {
+                    extendedAdv = "unavailable";
+                }
+            } else {
+                extendedAdv = "n/a (API<26)";
+            }
             log("BLE 能力：multipleAdv=" + adapter.isMultipleAdvertisementSupported()
-                    + " extendedAdv=" + adapter.isLeExtendedAdvertisingSupported()
+                    + " extendedAdv=" + extendedAdv
                     + " offloadedFilter=" + adapter.isOffloadedFilteringSupported());
             if (sdkSerial != null) {
                 serialNum = newSerial;
