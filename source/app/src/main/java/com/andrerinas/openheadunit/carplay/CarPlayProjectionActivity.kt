@@ -83,7 +83,13 @@ class CarPlayProjectionActivity : AppCompatActivity() {
             val h = holder.surfaceFrame.height()
             AppLog.i("CarPlayProjection: surfaceCreated ${w}x$h")
             lastSurface = holder.surface
-            if (!started) {
+            if (CarPlayRuntime.isRunning()) {
+                // 会话还活着（用户从首页又点「打开投屏」）：只把画面热挂回解码器，
+                // 不重走 MFi + Wi-Fi 建组 —— 否则每次进来都像重新连接一遍
+                // （2026-12-03 用户反馈：「为什么不能够持续镜像」）。
+                started = true
+                CarPlayRuntime.attachSurface(holder.surface, w, h)
+            } else if (!started) {
                 started = true
                 CarPlayRuntime.start(applicationContext, holder.surface, w, h)
             } else {
@@ -120,7 +126,9 @@ class CarPlayProjectionActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
-        CarPlayRuntime.stop()
+        // 故意不 stop：CarPlay 会话留在进程里，跟 CarLife/CarLink 一样 ——
+        // 用户回首页后 iPhone 不掉线，再点「打开投屏」直接回到镜像画面；
+        // 只有首页的「断开 CarPlay」才会真正断开会话（2026-12-03 用户要求）。
         val intent = Intent(this, com.andrerinas.openheadunit.main.MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
@@ -130,8 +138,9 @@ class CarPlayProjectionActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        CarPlayRuntime.stop()
-        AppLog.i("CarPlayProjection: onDestroy")
+        // 不 stop：Activity 销毁（返回首页 / 系统回收界面）不代表要断开 iPhone 的 CarPlay，
+        // 会话由 CarPlayRuntime 持有，只有「断开 CarPlay」或切走模式才停（2026-12-03）。
+        AppLog.i("CarPlayProjection: onDestroy（会话保持）")
     }
 
     companion object {

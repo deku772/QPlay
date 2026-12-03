@@ -72,6 +72,10 @@ object CarPlayRuntime {
     private var controller: CarPlayController? = null
     private var sink: AndroidMediaSink? = null
     private var lastSurface: Surface? = null
+
+    /** 当前挂在解码器上的 Surface（用户退到首页时置 null，但会话不断）。 */
+    @Volatile
+    private var attachedSurface: Surface? = null
     private var lastWidth = 1280
     private var lastHeight = 720
     private var lastContext: Context? = null
@@ -202,6 +206,7 @@ object CarPlayRuntime {
             onClosed = { Log.i(TAG, "media sink closed") },
         )
         sink = mediaSink
+        attachedSurface = surface
 
         val engine = com.shilapi.xcertplay.airplay.CarPlayMediaEngine(
             sink = mediaSink,
@@ -318,14 +323,37 @@ object CarPlayRuntime {
         }
     }
 
-    /** 换 Surface（Activity 重建 / 旋转后视频要重新绑）。 */
+    /**
+     * Surface 绑定 / 解绑（2026-12-03 晚：支持会话持续）。
+     *
+     * 用户要求 CarPlay 跟 CarLife/CarLink 一样：首页点「打开投屏」直接回到镜像画面，
+     * 只有点「断开 CarPlay」才断开会话。所以退出投屏页只把 Surface 从解码器上摘掉，
+     * 不 stop 协议栈；重新进入时把新 Surface 热挂回去 ——
+     * [AndroidMediaSink.setSurface] 走 MediaCodec setOutputSurface，不重建会话。
+     */
     fun attachSurface(surface: Surface?, width: Int, height: Int) {
         lastSurface = surface
         lastWidth = width
         lastHeight = height
-        // AndroidMediaSink 的 Surface 在构造时给定；重建后最省事的做法是整套重来 ——
-        // 但重来会断开已建立的会话。这里先留着接口，实测确认能否热切再补。
-        Log.i(TAG, "attachSurface ${width}x${height} surface=${surface != null}")
+        val currentSink = sink
+        if (currentSink == null) {
+            Log.i(TAG, "attachSurface ${width}x${height} surface=${surface != null}（协议栈未启动，忽略）")
+            return
+        }
+        if (surface == null) {
+            val previous = attachedSurface
+            if (previous != null) {
+                runCatching { currentSink.clearSurface(STREAM_TYPE_MAIN_SCREEN, previous) }
+                    .onFailure { Log.w(TAG, "clearSurface: ${it.message}") }
+                attachedSurface = null
+            }
+            Log.i(TAG, "attachSurface: 画面已解绑，会话保持（重新进入投屏页会热挂回）")
+            return
+        }
+        runCatching { currentSink.setSurface(STREAM_TYPE_MAIN_SCREEN, surface) }
+            .onFailure { Log.w(TAG, "setSurface: ${it.message}") }
+        attachedSurface = surface
+        Log.i(TAG, "attachSurface: 画面已热挂 ${width}x${height}")
     }
 
     /** 触摸回传：归一化坐标 → AirPlay HID。 */
@@ -342,6 +370,7 @@ object CarPlayRuntime {
 
     fun stop() {
         retryCount = 0
+        attachedSurface = null
         // 故意不清 lastContext：那是 applicationContext，进程级生命周期，留着没有泄漏风险；
         // 清掉会导致「失败 → 想重试 → 发现 ctx 没了直接放弃」（实测 2026-12-03）。
         teardown()
@@ -475,6 +504,9 @@ object CarPlayRuntime {
             .apply()
         return fresh
     }
+
+    /** AirPlay 主屏流类型（与协议栈里的 STREAM_TYPE_MAIN_SCREEN 一致）。 */
+    private const val STREAM_TYPE_MAIN_SCREEN = 110
 
     /** 蓝牙 MAC 只用于 AirPlay 报文里的对端识别，取不到真实值时用本地管理位地址。 */
     private const val DEFAULT_BT_MAC = "02:00:00:00:00:02"

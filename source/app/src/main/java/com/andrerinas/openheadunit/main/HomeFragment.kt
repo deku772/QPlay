@@ -24,6 +24,7 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.carlife.CarLifeManager
 import com.andrerinas.openheadunit.carlife.CarLifeProjectionActivity
+import com.andrerinas.openheadunit.carplay.CarPlayRuntime
 import com.andrerinas.openheadunit.connection.IcocaBridge
 import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
 import com.andrerinas.openheadunit.utils.AppLog
@@ -311,6 +312,13 @@ class HomeFragment : Fragment() {
                 ProjectionArbiter.release(ProjectionMode.CARLINK)
             }
         }
+        // CarPlay 的会话不挂在 Activity 上（2026-12-03 晚改为跨页面持续）：切走时必须真停，
+        // 否则 Wi-Fi P2P 组和 AirPlay 监听一直占着，CarLink/CarLife 起链路时会抢 Wi-Fi/USB。
+        if (previous == ProjectionMode.CARPLAY) {
+            AppLog.i("HomeFragment: 离开 CarPlay，停掉 CarPlay 会话")
+            runCatching { CarPlayRuntime.stop() }
+        }
+
         // 旧模式可能是 CarPlay：它没有链路但照样占着租约（防止 CarLife 抢 USB），切走时也要还，
         // 否则下一次 acquire() 会被自己上一次的占位挡住。
         ProjectionArbiter.release(previous)
@@ -589,6 +597,11 @@ class HomeFragment : Fragment() {
                 AppLog.i("Home: CarLife 断开连接（启动页按钮）")
                 CarLifeManager.disconnect()
                 renderCarLifeSessionUi()
+            } else if (currentMode == ProjectionMode.CARPLAY) {
+                // CarPlay 跟 CarLife 一样：会话持续到用户在这里点「断开 CarPlay」才结束。
+                AppLog.i("Home: CarPlay 断开连接（启动页按钮）")
+                runCatching { CarPlayRuntime.stop() }
+                renderCarPlaySessionUi()
             } else {
                 AppLog.i("Home: disconnect tapped — ending the session")
                 app.icocaBridge.disconnectSession()
@@ -636,6 +649,8 @@ class HomeFragment : Fragment() {
                 launch { app.icocaBridge.state.collect { render(it) } }
                 // CarLife 会话状态（2026-12-03）：启动页按钮要在「打开投屏 ⇄ 断开连接」之前切换。
                 launch { CarLifeManager.state.collect { renderCarLifeSessionUi() } }
+                // CarPlay 会话状态（2026-12-03 晚）：会话现在跨页面持续，首页要能看到并断开它。
+                launch { CarPlayRuntime.state.collect { renderCarPlaySessionUi() } }
             }
         }
 
@@ -796,8 +811,9 @@ class HomeFragment : Fragment() {
             hint.text = text
         }
 
-        // CarLife 档：会话状态覆盖上面按模式写死的文案（按钮文案 / 状态行）。
+        // CarLife / CarPlay 档：会话状态覆盖上面按模式写死的文案（按钮文案 / 状态行）。
         if (currentMode == ProjectionMode.CARLIFE) renderCarLifeSessionUi()
+        if (currentMode == ProjectionMode.CARPLAY) renderCarPlaySessionUi()
     }
 
     /**
@@ -825,6 +841,33 @@ class HomeFragment : Fragment() {
                 st.connected -> getString(R.string.da_connected)
                 active && st.message.isNotBlank() -> st.message
                 else -> getString(R.string.mode_carlife)
+            }
+        }
+    }
+
+    /**
+     * 启动页 CarPlay 会话 UI（2026-12-03 晚）：
+     *  · 会话跨页面持续，所以首页必须能看见它 —— 已连接/正在启动/等 iPhone，直接显示实时状态；
+     *  · 「打开投屏」= 回投屏页（画面热挂，不重连）；「断开连接」= 真正停掉 CarPlay 会话。
+     */
+    private fun renderCarPlaySessionUi() {
+        val v = view ?: return
+        if (currentMode != ProjectionMode.CARPLAY) return
+        val st = CarPlayRuntime.state.value
+        val active = CarPlayRuntime.isRunning()
+        v.findViewById<View>(R.id.connect_button)?.let { button ->
+            (button as? TextView)?.setText(R.string.da_open)
+        }
+        v.findViewById<View>(R.id.disconnect_button)?.let { btn ->
+            btn.visibility = View.VISIBLE
+            btn.isEnabled = active
+            btn.alpha = if (active) 1f else 0.45f
+        }
+        v.findViewById<TextView>(R.id.connection_status)?.let { status ->
+            status.text = when {
+                st.connected -> getString(R.string.da_connected)
+                active && st.status.isNotBlank() -> st.status
+                else -> getString(R.string.mode_carplay)
             }
         }
     }
