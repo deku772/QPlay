@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceView
+import com.andrerinas.openheadunit.main.ProjectionArbiter
+import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.AppLog
 import com.miauto.app.HotspotState
 import com.miauto.app.IccoaManager
@@ -421,6 +423,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         AppLog.i("ICCOA: disconnectSession() — stopping the link, no auto-reconnect")
         manager.disconnectSession()
         _state.update { it.copy(phase = Phase.Disconnected, pinCode = null) }
+        ProjectionArbiter.release(ProjectionMode.CARLINK)
     }
 
     /**
@@ -431,6 +434,13 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      *         the phase is left at [Phase.Disconnected] so the button stays visible.
      */
     fun connect(): Boolean {
+        // 所有权守卫（2026-12-03）：CarLink 与 CarLife 共用同一个 USB AOA 配件会话。
+        // 没拿到租约时 resumeLink() 会重发 accessory ident，而手机端 ACCESSORY_STRING_COUNT
+        // 只增不减（6 → 11 → Accessory handshake timeout），所以直接拒绝，等占用方先断开。
+        if (!ProjectionArbiter.acquire(ProjectionMode.CARLINK)) {
+            AppLog.w("ICCOA: connect() refused — USB 配件会话被 ${ProjectionArbiter.owner()} 占用")
+            return false
+        }
         AppLog.i("ICCOA: connect() — manual resume requested")
         // 顺序是硬要求：**先**置「广播中」，闸在 resumeLink() 里同步跑，被拦时会把阶段改回
         // WaitingForHotspot，最终值才是真相。反过来（先 resumeLink 再写 Advertising）会把闸刚

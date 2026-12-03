@@ -17,6 +17,8 @@ import com.baidu.carlifevehicle.message.MsgHandlerCenter
 import com.baidu.carlifevehicle.touch.TouchListenerManager
 import com.baidu.carlifevehicle.util.CarlifeConfUtil
 import com.baidu.carlifevehicle.util.DecodeUtil
+import com.andrerinas.openheadunit.main.ProjectionArbiter
+import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.baidu.carlifevehicle.util.PreferenceUtil
 
 /**
@@ -364,6 +366,15 @@ object CarLifeManager {
 
     fun startConnect(wireless: Boolean = false) {
         handler.post {
+            // 所有权守卫（2026-12-03）：CarLife 与 CarLink/CarPlay 共用同一个 USB AOA 配件会话，
+            // 手机端 accessory ident 只认最先写入它的模式；两条链路同时建链会让手机端
+            // ACCESSORY_STRING_COUNT 从 6 累加到 11 → Accessory handshake timeout。
+            // 没拿到租约就一个字节都别发，让用户先回首页断开占用方。
+            if (!ProjectionArbiter.acquire(ProjectionMode.CARLIFE)) {
+                update { it.copy(message = "CarLink 会话占用中，先断开 CarLink 再连 CarLife") }
+                Log.w(TAG, "startConnect refused: USB 配件会话被 ${ProjectionArbiter.owner()} 占用")
+                return@post
+            }
             try {
                 sessionActive = true
                 wirelessMode = wireless
@@ -419,6 +430,7 @@ object CarLifeManager {
                 peerScanner?.stop()
                 peerScanner = null
                 update { it.copy(connected = false, failed = false, progress = 0, message = "已断开") }
+                ProjectionArbiter.release(ProjectionMode.CARLIFE)
                 Log.i(TAG, "CarLife disconnected")
             } catch (e: Exception) {
                 Log.e(TAG, "disconnect failed: ${e.message}", e)

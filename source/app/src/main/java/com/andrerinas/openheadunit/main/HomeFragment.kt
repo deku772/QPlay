@@ -59,6 +59,14 @@ class HomeFragment : Fragment() {
     /** 上一枚已画到屏幕上的配对码，用于「只在真的变了才记日志」。 */
     private var lastShownPin: String? = null
 
+    /**
+     * onResume 兜底检查是否已经为「本次残留」记过日志。
+     *
+     * 残留（手机被上一次会话留在 AOA 配件模式）不是一次性事件：只要没拔插，每次回到首页都成立。
+     * 没有这个标志就会每 1~2 秒刷一条警告，把真正有用的日志淹掉。设备消失（用户拔插）时复位。
+     */
+    private var aoaResidueLogged = false
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.fragment_home, container, false)
 
@@ -67,6 +75,32 @@ class HomeFragment : Fragment() {
         // WiFi 站点 IP 可能在设置页/系统设置里变化，回到首页刷新一次（iCAR03，2026-11-28）。
         updateIpAddress()
         setupModeSelection()
+        logAoaResidueIfAny()
+    }
+
+    /**
+     * 兜底诊断（2026-12-03）：当前模式是 CarLife、CarLife 已经没有活跃会话，但车机 host 侧仍
+     * 枚举得到 0x18D1 —— 说明上一次会话把手机留在了 AOA 配件模式（AOA 没有「主机让设备退出
+     * 配件模式」的命令，只能拔插线或等手机侧约 60s 超时）。
+     *
+     * 这里只记日志、不弹 Toast：每次回首页都弹太吵，交互提示交给用户主动切模式时的延迟复查。
+     * 同一次残留只记一条，避免刷屏；设备真的消失（拔插过）后复位，下次残留还能再记。
+     */
+    private fun logAoaResidueIfAny() {
+        val residue = currentMode == ProjectionMode.CARLIFE &&
+            !CarLifeManager.isSessionActive() &&
+            ProjectionArbiter.accessoryStillAttached(requireContext())
+        if (residue) {
+            if (!aoaResidueLogged) {
+                aoaResidueLogged = true
+                AppLog.w(
+                    "HomeFragment: CarLife 无活跃会话，但手机仍停在 AOA 配件模式（vid=0x18D1）——" +
+                        "USB 配件会话被上次会话占着，需拔插一次数据线才能恢复"
+                )
+            }
+        } else {
+            aoaResidueLogged = false
+        }
     }
 
     // ------------------------------------------------------------------
@@ -252,18 +286,69 @@ class HomeFragment : Fragment() {
         ProjectionMode.save(requireContext(), mode)
         AppLog.i("HomeFragment: mode $previous -> $mode")
 
+        // ① 先停旧链路：三模式共用同一个 USB AOA 配件会话，旧链路没收干净就起新链路，
+        //    手机会收到两次 accessory ident —— ACCESSORY_STRING_COUNT 从 6 累加到 11，
+        //    最终 Accessory handshake timeout（AOA 没有「主机让设备退出配件模式」的命令）。
         when (mode) {
             ProjectionMode.CARLINK -> {
                 // CarLife 侧先收干净，避免两个 SDK 同时抢 USB/AOA。
                 runCatching { CarLifeManager.disconnect() }
+                ProjectionArbiter.release(ProjectionMode.CARLIFE)
+            }
+
+            ProjectionMode.CARLIFE -> {
+                // ICCOA 彻底停：广播停掉，手机不会再弹 CarWith 配对。
+                if (app.icocaBridge.isStarted) app.icocaBridge.disconnectSession()
+                ProjectionArbiter.release(ProjectionMode.CARLINK)
+            }
+
+            ProjectionMode.CARPLAY -> {
+                // 没有 MFi 芯片就不可能有 CarPlay 会话；把两条链路都停掉，别让用户对着
+                // 一个永远连不上的界面等。
+                runCatching { CarLifeManager.disconnect() }
+                ProjectionArbiter.release(ProjectionMode.CARLIFE)
+                if (app.icocaBridge.isStarted) app.icocaBridge.disconnectSession()
+                ProjectionArbiter.release(ProjectionMode.CARLINK)
+            }
+        }
+        // 旧模式可能是 CarPlay：它没有链路但照样占着租约（防止 CarLife 抢 USB），切走时也要还，
+        // 否则下一次 acquire() 会被自己上一次的占位挡住。
+        ProjectionArbiter.release(previous)
+
+        // ② 停完旧链路后看车机 host 侧是否还枚举得到 0x18D1：还在 = 手机没退出配件模式，
+        //    此刻再重发 ident 只会把字符串计数继续往上加，唯一自救是拔插一次数据线。
+        //    但手机退出 accessory 模式要几秒（AOA 没有主机侧退出命令，只能等它自己回落），
+        //    紧接着查几乎必然是 true —— 所以 800ms 后复查一次，两次都为真才提示，避免误报。
+        if (ProjectionArbiter.accessoryStillAttached(requireContext())) {
+            AppLog.i("HomeFragment: 停掉 $previous 后仍枚举到 AOA 配件设备，800ms 后复查")
+            view?.postDelayed({
+                // Fragment 可能已经 detach：此时 requireContext() 会抛，直接放弃这次提示。
+                if (!isAdded) {
+                    AppLog.i("HomeFragment: 复查时 Fragment 已 detach，跳过拔插提示")
+                } else if (ProjectionArbiter.accessoryStillAttached(requireContext())) {
+                    Toast.makeText(requireContext(), ProjectionArbiter.usbStuckHint(), Toast.LENGTH_LONG).show()
+                    AppLog.w("HomeFragment: 停掉 $previous 800ms 后仍枚举到 AOA 配件设备，已提示用户拔插数据线")
+                }
+            }, AOA_STUCK_RECHECK_DELAY_MS)
+        }
+
+        // ③ 申请目标模式所有权：CarPlay 没有链路也占位，防止后台 CarLife 会话抢走 USB。
+        if (!ProjectionArbiter.acquire(mode)) {
+            val holder = ProjectionArbiter.owner()?.label ?: "其它模式"
+            Toast.makeText(requireContext(), "$holder 会话占用中，先断开再切换", Toast.LENGTH_LONG).show()
+            AppLog.w("HomeFragment: acquire($mode) 失败，owner=${ProjectionArbiter.owner()}，不起目标链路")
+            return
+        }
+
+        // ④ 起目标链路。
+        when (mode) {
+            ProjectionMode.CARLINK -> {
                 if (!app.icocaBridge.isStarted) {
                     (activity as? MainActivity)?.let { MainActivityBridge.startLink(it) }
                 }
             }
 
             ProjectionMode.CARLIFE -> {
-                // ICCOA 彻底停：广播停掉，手机不会再弹 CarWith 配对。
-                if (app.icocaBridge.isStarted) app.icocaBridge.disconnectSession()
                 CarLifeManager.init(requireContext().applicationContext)
                 // 无线档：首页就把 UDP 7999 监听挂上 —— 手机端一打开 CarLife 就会广播，
                 // 车机停在首页也能直接连上，不必先点「打开投屏」再等（2026-12-03）。
@@ -276,10 +361,7 @@ class HomeFragment : Fragment() {
             }
 
             ProjectionMode.CARPLAY -> {
-                // 没有 MFi 芯片就不可能有 CarPlay 会话；把两条链路都停掉，别让用户对着
-                // 一个永远连不上的界面等。
-                runCatching { CarLifeManager.disconnect() }
-                if (app.icocaBridge.isStarted) app.icocaBridge.disconnectSession()
+                // 本机无 MFi 硬件，CarPlay 没有链路可起；所有权已占位，别的模式不会来抢 USB。
             }
         }
 
@@ -805,6 +887,15 @@ class HomeFragment : Fragment() {
 
     companion object {
         // Retained for existing automation entry points; self projection has no standby control.
+
+        /**
+         * 切模式停完旧链路后，复查「手机是否还停在 AOA 配件模式」的延迟。
+         *
+         * 手机退出 accessory 模式要几秒（AOA 没有「主机让设备退出配件模式」的命令，只能等它
+         * 自己回落），紧接着查几乎必然还是 0x18D1；800ms 实测足以把「正常回落」和「真的卡死」
+         * 分开，再长用户会以为切模式没反应。
+         */
+        private const val AOA_STUCK_RECHECK_DELAY_MS = 800L
     }
 }
 
