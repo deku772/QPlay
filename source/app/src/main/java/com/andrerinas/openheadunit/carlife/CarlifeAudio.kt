@@ -75,6 +75,36 @@ class CarlifeAudio(
     private val decryptFails = AtomicLong()
     private var loggedInit = 0
 
+    /**
+     * 载荷模式（会话内一次性决定，修「呲」）：0=未定，1=明文 PCM，2=AES 密文。
+     *
+     * 旧版逐包在 PKCS5/NoPadding/raw 三个候选里挑「最像 PCM」的那个；响度大、高频多的正常音乐
+     * 偶尔会让错误解密的随机字节拿到更小的平滑度分数 → 该包变成一段噪声 burst，听觉就是「呲」。
+     * 现在用前 votesToDecide 个包投票定下模式，之后整场固定，杜绝逐包猜错。
+     */
+    @Volatile
+    private var payloadMode = 0
+    private var votePlain = 0
+    private var voteEnc = 0
+    private var votes = 0
+    private val votesToDecide = 8
+
+    /** 队列里还没被 writer 取走的字节数（起播前攒 jitter buffer 用）。 */
+    private val queuedBytes = AtomicLong()
+
+    /** 起播预缓冲的计时起点（本轮第一包数据到达时刻）。 */
+    @Volatile
+    private var fillSince = 0L
+    private val prebufferTimeoutMs = 600L
+
+    /** 统计打印节流，以及这一周期内相邻两包数据的最大到达间隔（诊断突发发送）。 */
+    @Volatile
+    private var statsAt = 0L
+    @Volatile
+    private var lastPktAt = 0L
+    @Volatile
+    private var maxGapMs = 0L
+
     private val lock = Any()
 
     /** 音频焦点：只在音乐/播报开始时申请一次，stop/release 时放掉。 */
@@ -144,6 +174,10 @@ class CarlifeAudio(
             }
             return
         }
+        // 新会话/新 INIT：重新投票决定明文还是密文（上一次会话的结论不能套用）。
+        votes = 0
+        votePlain = 0
+        voteEnc = 0
         if (loggedInit < 3) {
             loggedInit++
             CpLog.i(tag, "INIT: sampleRate=" + params[0] + " channels=" + params[1]
@@ -222,7 +256,10 @@ class CarlifeAudio(
             val chMask = if (ch == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
             val encoding = if (bit == 8) AudioFormat.ENCODING_PCM_8BIT else AudioFormat.ENCODING_PCM_16BIT
             val min = AudioTrack.getMinBufferSize(rate, chMask, encoding)
-            bufferBytes = if (min > 0) min * 3 else rate * ch * bit / 8 / 5
+            // 缓冲 = max(系统最小 × 4, 0.5 秒音频)。原来只有 3×min（raphael 上 120ms），而手机端
+            // MEDIA 包是突发到达（几包连发再一个 100ms 空档），120ms 一被抽干就 underrun → 咔哒。
+            val halfSecond = rate * ch * (bit / 8) / 2
+            bufferBytes = if (min > 0) maxOf(min * 4, halfSecond) else halfSecond
             val t = try {
                 AudioTrack.Builder()
                     .setAudioAttributes(
@@ -260,6 +297,14 @@ class CarlifeAudio(
     // ---------------------------------------------------------------- 数据
 
     private fun onData(body: ByteArray, key: ByteArray?) {
+        val now = System.currentTimeMillis()
+        if (lastPktAt != 0L) {
+            val gap = now - lastPktAt
+            if (gap > maxGapMs) {
+                maxGapMs = gap
+            }
+        }
+        lastPktAt = now
         val pcm = payload(body, key)
         if (pcm.isEmpty()) {
             return
@@ -290,20 +335,32 @@ class CarlifeAudio(
         }
         packets.incrementAndGet()
         bytes.addAndGet(pcm.size.toLong())
-        if (!queue.offer(chunk)) {
+        if (queue.offer(chunk)) {
+            queuedBytes.addAndGet(chunk.size.toLong())
+            if (fillSince == 0L) {
+                fillSince = now
+            }
+        } else {
             dropped.incrementAndGet()
         }
         requestFocusIfNeeded()
-        if (packets.get() % 500L == 1L) {
+        if (statsAt == 0L) {
+            statsAt = now
+        } else if (now - statsAt >= 5000L) {
+            statsAt = now
             // underruns > 0 说明 AudioTrack 缓冲被写空（CPU 抢不过来/数据断档），正是咔哒声来源。
+            // maxGap 是这一周期内相邻两包数据的最大到达间隔：远大于单包时长（44.1k/2ch/16bit 的
+            // 4096B = 23ms）就说明手机端是突发发送，Track 缓冲必须吃得住这个空档。
             val ur = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
                 try { track?.underrunCount ?: -1 } catch (ignored: Throwable) { -1 }
             } else -1
             CpLog.i(tag, "audio packets=" + packets.get() + " bytes=" + bytes.get()
                     + " dropped=" + dropped.get() + " stalls=" + stalls.get()
                     + " decryptFails=" + decryptFails.get()
-                    + " underruns=" + ur + " queue=" + queue.size
+                    + " underruns=" + ur + " queue=" + queue.size + "/" + queuedBytes.get() + "B"
+                    + " maxGap=" + maxGapMs + "ms mode=" + payloadMode
                     + " track=" + (track != null) + " focus=" + hasFocus)
+            maxGapMs = 0L
         }
     }
 
@@ -314,38 +371,60 @@ class CarlifeAudio(
      * （离线解 0x10008 body 得到 {1920,886,60}，解 0x10026 得到合法 protobuf），但 MEDIA 的
      * DATA 每包固定 4096B，用 PKCS5 解只有 BadPadding —— 因为 4096 正好是 PCM 块大小：
      * 要么是本机按 16 字节硬切的 NoPadding 整块密文，要么干脆就是明文 PCM（首包全 0 即静音）。
-     * 所以不再「一次解不开就丢」，而是把三种候选都算出来，用 16bit 采样平滑度挑最像 PCM 的：
-     * 真 PCM（含静音）相邻采样差远小于随机字节，错误解密的结果等价随机。
+     * 所以不再「一次解不开就丢」。解包策略（修「呲」后）：会话开始时用前 votesToDecide 个包
+     * 投票（三种候选各算 16bit 采样平滑度，看谁最像 PCM），定下本场是明文还是密文，之后整场固定；
+     * 不再逐包改判 —— 逐包猜错一次就会把整包 4096B 变成噪声 burst，听感正是「呲」。
      */
     private fun payload(body: ByteArray, key: ByteArray?): ByteArray {
         if (body.isEmpty()) return body
-        if (crypto == 2 || key == null) return evenLength(body)
-        val cands = ArrayList<ByteArray>(3)
-        if (body.size % 16 == 0) {
-            val pkcs5 = Aes.decrypt(key, body)
-            if (pkcs5 != null && pkcs5 !== body) cands.add(pkcs5)
-            Aes.decryptRaw(key, body)?.let { if (it !== body) cands.add(it) }
+        if (crypto == 2 || key == null) {
+            payloadMode = 1
+            return evenLength(body)
         }
-        cands.add(body)
-        var best: ByteArray? = null
-        var bestScore = Double.MAX_VALUE
-        for (c in cands) {
-            val pcm = evenLength(c)
-            if (pcm.size < 64) continue
-            val s = pcmScore(pcm)
-            if (s < bestScore) { bestScore = s; best = pcm }
-        }
-        // 真 PCM 的平滑度得分通常 < 0.3，随机/错误解密 >= 0.8；落中间时按密文通道语义丢弃
-        if (best == null || (crypto == 1 && bestScore > 0.6)) {
-            val n = decryptFails.incrementAndGet()
-            if (n == 1L || n % 200L == 0L) {
-                CpLog.w(tag, "no plausible PCM in packet, dropping (total=" + n
-                        + ", " + body.size + "B, head " + hex(body, 0, 16)
-                        + ", score=" + String.format("%.3f", bestScore) + ")")
+        when (payloadMode) {
+            1 -> return evenLength(body)
+            2 -> {
+                if (body.size % 16 == 0) {
+                    val pk = Aes.decrypt(key, body)
+                    if (pk != null && pk !== body) return evenLength(pk)
+                    val raw = Aes.decryptRaw(key, body)
+                    if (raw != null && raw !== body) return evenLength(raw)
+                }
+                decryptFails.incrementAndGet()
+                return evenLength(body)
             }
-            return ByteArray(0)
         }
-        return best
+        // 未定模式：只投票，返回值用本包最像 PCM 的候选（不影响最终模式判定）。
+        var bestScore = Double.MAX_VALUE
+        var best: ByteArray? = null
+        var bestPlain = false
+        fun consider(cand: ByteArray, isPlain: Boolean) {
+            val pcm = evenLength(cand)
+            if (pcm.size < 64) return
+            val s = pcmScore(pcm)
+            if (s < bestScore) {
+                bestScore = s
+                best = pcm
+                bestPlain = isPlain
+            }
+        }
+        if (body.size % 16 == 0) {
+            val pk = Aes.decrypt(key, body)
+            if (pk != null && pk !== body) consider(pk, false)
+            val raw = Aes.decryptRaw(key, body)
+            if (raw != null && raw !== body) consider(raw, false)
+        }
+        consider(body, true)
+        val pick = best ?: return ByteArray(0)
+        votes++
+        if (bestPlain) votePlain++ else voteEnc++
+        if (votes >= votesToDecide) {
+            payloadMode = if (votePlain >= voteEnc) 1 else 2
+            CpLog.i(tag, "payload mode decided: "
+                    + (if (payloadMode == 1) "plaintext PCM" else "AES/ECB")
+                    + " (votes plain=" + votePlain + " enc=" + voteEnc + ")")
+        }
+        return pick
     }
 
     private fun evenLength(b: ByteArray): ByteArray =
@@ -385,12 +464,32 @@ class CarlifeAudio(
 
     // ---------------------------------------------------------------- 播放
 
+    /** 起播前要攒够多少字节：MEDIA 攒 0.25s（音乐晚一点无所谓、稳更重要），TTS/VR 只攒 50ms（要跟画面）。 */
+    private fun prebufferTarget(): Int {
+        val bps = sampleRate * channels * (bits / 8)
+        return if (channel == CarlifeChannel.MEDIA) bps / 4 else bps / 20
+    }
+
     private fun startWriter() {
         if (writer != null) {
             return
         }
         val w = Thread({
             while (running) {
+                // 起播前先攒够 jitter buffer（百度 SDK 的 BufferManager 是攒够 200KB 才开播）：
+                // MEDIA 攒 0.25s 音频，最多等 600ms。否则起播第一包就 play()，Track 里只有 23ms
+                // 数据，手机端下一包还没到就抽干 → underrun 咔哒。
+                if (!playing && track != null) {
+                    if (queuedBytes.get() < prebufferTarget()) {
+                        if (fillSince == 0L) {
+                            fillSince = System.currentTimeMillis()
+                        }
+                        if (System.currentTimeMillis() - fillSince < prebufferTimeoutMs) {
+                            Thread.sleep(10)
+                            continue
+                        }
+                    }
+                }
                 val data = try {
                     queue.poll(300, TimeUnit.MILLISECONDS)
                 } catch (e: InterruptedException) {
@@ -404,6 +503,7 @@ class CarlifeAudio(
                     continue
                 }
                 val t = track ?: continue
+                queuedBytes.addAndGet(-data.size.toLong())
                 try {
                     if (!playing) {
                         t.play()
@@ -477,6 +577,8 @@ class CarlifeAudio(
 
     private fun flush() {
         queue.clear()
+        queuedBytes.set(0)
+        fillSince = 0L
         synchronized(lock) {
             try {
                 track?.pause()

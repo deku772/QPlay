@@ -146,6 +146,14 @@ class H264Decoder(private val listener: Listener?) {
     private var openFailLogs = 0
     private var backlogLogs = 0
 
+    /** 供给/解码节奏统计：每 5 秒一行，定位「卡」到底是没帧、还是解不出。 */
+    @Volatile
+    private var arrivals = 0L
+    private var statsAt = 0L
+    private var statsFed = 0L
+    private var statsRendered = 0L
+    private var statsArrivals = 0L
+
     fun fed(): Long = fed
 
     fun rendered(): Long = rendered
@@ -287,6 +295,7 @@ class H264Decoder(private val listener: Listener?) {
         if (!running || au == null || au.size < 5) {
             return
         }
+        arrivals++
         if (AvcStream.startsWithIdr(au)) {
             // 只缓存以 IDR 开头的 AU（用 isIdr 会缓存「P 尾巴 + IDR」），并补 SPS/PPS：裸 type 5 不吐帧。
             wakeAu = AvcStream.prependParams(au, sps, pps)
@@ -408,6 +417,21 @@ class H264Decoder(private val listener: Listener?) {
                         CpLog.i("DEC", "Rendering again (restarted " + restarts + " times)")
                         restarts = 0
                     }
+                }
+                val st = now()
+                if (st - statsAt >= 5000) {
+                    val dt = (st - statsAt) / 1000.0
+                    val qsize = lock.withLock { queue.size }
+                    CpLog.i("DEC", "stats " + String.format("%.1f", (arrivals - statsArrivals) / dt) + " f/s in, "
+                            + String.format("%.1f", (fed - statsFed) / dt) + " f/s fed, "
+                            + String.format("%.1f", (rendered - statsRendered) / dt) + " f/s shown | fed=" + fed
+                            + " rendered=" + rendered + " skipped=" + skipped
+                            + " noKeySkipped=" + noKeySkipped + " dropped=" + dropped
+                            + " resyncs=" + resyncs + " restarts=" + restarts + " queue=" + qsize)
+                    statsAt = st
+                    statsFed = fed
+                    statsRendered = rendered
+                    statsArrivals = arrivals
                 }
                 // 看门狗：喂了帧却 STALL_MS 没出画 → 重建。
                 // 用 lastFedAt 而非入队时间判：等关键帧时丢 P 帧不算「在喂」，否则反复重建，和等 IDR 打架。
