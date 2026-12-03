@@ -8,7 +8,7 @@ QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：整合�
 
 - 许可证：AGPL-3.0
 - 车机要求：Android 7.0+，双 ABI（arm64-v8a / armeabi-v7a）
-- 当前版本：**0.5.0**（versionCode 72）
+- 当前版本：**0.5.3**（versionCode 75）
 
 ---
 
@@ -50,6 +50,12 @@ AGPL-3.0。协议栈、SDK 兼容修复、崩溃报告全部公开；发现问�
 - 只有一个 APK，直接装到车机即可；已装旧版可直接覆盖升级（包名不变）。
 - 若系统提示「签名不一致」，请先卸载旧版（早期版本换过签名密钥）。
 - 应用内「检查更新」只负责下载并校验安装包，随后拉起系统安装界面，由你手动确认，不会静默安装。
+
+## 获取更新与反馈
+
+- **GitHub 主仓库**：代码、[Releases](https://github.com/deku772/QPlay/releases) 与[问题反馈](https://github.com/deku772/QPlay/issues)（应用内「问题反馈」也指向这里）。
+- **Gitee 国内镜像**：[gitee.com/deku772/MiAuto](https://gitee.com/deku772/MiAuto)，应用内「检查更新」走这个仓库的 Release。
+- **微信公众号**：关注「轻消息」，版本更新与适配进展会在那里推送。
 
 ## 连接指南
 

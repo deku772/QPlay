@@ -532,7 +532,7 @@
     <string name="support_open_issues">Open the GitHub issues page</string>
     <string name="support_scan_qr">Or scan this QR code to open the issues list on another device.</string>
     <string name="support_github_account_warning">Note: you need a free GitHub account to create an issue.</string>
-    <string name="github_issues_url" translatable="false">https://github.com/PiggyBackBayonet/MiAuto/issues</string>
+    <string name="github_issues_url" translatable="false">https://github.com/deku772/QPlay/issues</string>
 
     <!-- Reporting rules modal (shown from a button under the QR on the Support screen) -->
     <string name="support_rules_button">Reporting rules</string>
@@ -1143,6 +1143,7 @@
     <string name="update_preparing">Verifying the package already downloaded…</string>
     <string name="about_intro">Mirror Xiaomi CarWith, OPPO Car+, vivo Jovi InCar and other ICCOA CarLink phones to the head unit. Nothing needs to be installed on the phone.</string>
     <string name="about_repo_link">QPlay repository and releases</string>
+    <string name="about_mirror_link">Gitee mirror (China)</string>
 
     <!-- 0.5.0: rename to QPlay + credits and donation wall -->
     <string name="about_thanks_title">Credits</string>

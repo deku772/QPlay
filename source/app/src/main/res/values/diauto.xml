@@ -106,6 +106,7 @@
     <string name="da_permissions_hint">Check Bluetooth, microphone and location access.</string>
     <string name="da_about">About QPlay</string>
     <string name="da_about_hint">Version, repository and downloads.</string>
+    <string name="follow_wechat">Follow WeChat official account "轻消息" for update announcements</string>
     <string name="da_saved_hint">Changes to video settings apply on your next connection.</string>
     <string name="da_settings_subtitle">Tune your display, sound and connection.</string>
     <string name="da_bluetooth_music">Music through car Bluetooth</string>

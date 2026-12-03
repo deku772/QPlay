@@ -74,6 +74,7 @@
     <string name="da_permissions_hint">检查蓝牙、麦克风和位置信息权限。</string>
     <string name="da_about">关于 QPlay</string>
     <string name="da_about_hint">版本、仓库与下载地址。</string>
+    <string name="follow_wechat">关注微信公众号「轻消息」获取更新</string>
     <string name="da_saved_hint">视频设置更改将在下次连接时生效。</string>
     <string name="da_settings_subtitle">调整显示、声音和连接。</string>
     <string name="da_bluetooth_music">通过车辆蓝牙播放音乐</string>

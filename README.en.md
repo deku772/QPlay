@@ -8,7 +8,7 @@ QPlay is an open-source projection receiver that runs on **Android head units**.
 
 - License: AGPL-3.0
 - Head unit: Android 7.0+, both ABIs (arm64-v8a / armeabi-v7a)
-- Current version: **0.5.0** (versionCode 72)
+- Current version: **0.5.3** (versionCode 75)
 
 ---
 
@@ -50,6 +50,12 @@ Links are mutually exclusive: only one session may own USB / the radio at a time
 - A single APK; install it on the head unit. Upgrades install over the old build (same package id).
 - If Android reports a signature mismatch, uninstall the old build first.
 - In-app update only downloads and verifies the APK, then opens the system installer for you to confirm.
+
+## Updates & feedback
+
+- **GitHub (primary)**: source, [Releases](https://github.com/deku772/QPlay/releases) and [issues](https://github.com/deku772/QPlay/issues). The in-app feedback link points here too.
+- **Gitee mirror (China)**: [gitee.com/deku772/MiAuto](https://gitee.com/deku772/MiAuto); the in-app update check reads this mirror’s releases.
+- **WeChat**: follow the official account “轻消息” for release notes and compatibility progress.
 
 ## Connecting
 

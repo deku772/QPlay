@@ -17,8 +17,10 @@ import java.util.Calendar
 class AboutFragment : Fragment() {
 
     companion object {
-        /** 本 fork 的仓库地址（关于页只保留这一个入口）。 */
-        private const val REPO_URL = "https://gitee.com/deku772/MiAuto"
+        /** 主仓库（GitHub）：问题反馈、Issues 与 Release 都指向这里。 */
+        private const val REPO_URL = "https://github.com/deku772/QPlay"
+        /** 国内镜像（Gitee）：应用内检查更新与 Release 资产走这里。 */
+        private const val MIRROR_URL = "https://gitee.com/deku772/MiAuto"
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -48,6 +50,8 @@ class AboutFragment : Fragment() {
         sb.append("<br/><br/>")
         sb.append("<a href=\"").append(REPO_URL).append("\">")
         sb.append(getString(R.string.about_repo_link)).append("</a>")
+        sb.append("<br/><a href=\"").append(MIRROR_URL).append("\">")
+        sb.append(getString(R.string.about_mirror_link)).append("</a>\n")
         // 0.5.0: 致谢与捐助名单（用户要求：参考项目写仓库或名称，捐赠者名字刻在名单上）。
         sb.append("<br/><br/><b>").append(getString(R.string.about_thanks_title)).append("</b><br/>")
         sb.append(getString(R.string.about_thanks_body))
