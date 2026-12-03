@@ -3,10 +3,20 @@ package com.andrerinas.openheadunit.hud
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.util.Log
 import com.andrerinas.openheadunit.utils.Settings
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+
+/**
+ * Some aftermarket ROMs (alps 8227L_demo / fake Android 8 Go on API 23) return **null** from
+ * PackageManager list queries instead of an empty list. `runCatching` only covers thrown
+ * exceptions, and `Result.getOrDefault` does not replace a successful null, so the null must be
+ * collapsed explicitly before any `isEmpty`/`isNotEmpty` call. See BydNavigationOutputsTest.
+ */
+internal fun resolveReceivers(query: () -> List<ResolveInfo>?): List<ResolveInfo> =
+    runCatching { query() }.getOrNull() ?: emptyList()
 
 object BydNavigationOutputs {
     private const val AMAP_PACKAGE = BydClusterOutput.PACKAGE
@@ -18,8 +28,17 @@ object BydNavigationOutputs {
     @Volatile internal var syntheticHold = false
     private var initialized = false
 
-    /** Recover a journaled interrupted output when the app opens, even before a phone reconnects. */
-    fun onAppOpened(context: Context) { if (available(context)) start(context) }
+    /**
+     * Recover a journaled interrupted output when the app opens, even before a phone reconnects.
+     *
+     * BYD HUD is an optional transport. Some aftermarket head units (alps 8227L_demo / fake
+     * Android 8 Go on API 23) return null from PackageManager queries instead of an empty list,
+     * so a probe failure must degrade to "no channel" rather than take down MainActivity.onCreate.
+     */
+    fun onAppOpened(context: Context) {
+        runCatching { if (available(context)) start(context) }
+            .onFailure { Log.w("DiAuto-BYD", "onAppOpened skipped: ${it.javaClass.simpleName}", it) }
+    }
     fun setDiagnosticHold(hold: Boolean) { BydStandaloneHudOutput.syntheticHold = hold }
 
     /**
@@ -65,8 +84,9 @@ object BydNavigationOutputs {
         val manager = context.packageManager
         val installed = runCatching { manager.getPackageInfo(AMAP_PACKAGE, 0) }.isSuccess
         val intent = Intent(BydClusterOutput.ACTION).setPackage(AMAP_PACKAGE)
+        // Null-safe: queryBroadcastReceivers returns null on some aftermarket ROMs.
         @Suppress("DEPRECATION")
-        val receivers = runCatching { manager.queryBroadcastReceivers(intent, 0) }.getOrDefault(emptyList())
+        val receivers = resolveReceivers { manager.queryBroadcastReceivers(intent, 0) }
         return listOf(
             BydGateCheck("amapService", installed, AMAP_PACKAGE),
             BydGateCheck(

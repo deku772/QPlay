@@ -129,9 +129,58 @@ UI 验证用 `uiautomator dump`（同样要 MSYS_NO_PATHCONV=1）。
 - 布局横竖屏两份：`layout/` 与 `layout-port/`，**改动两边都要改**（0.3.12 竖屏按钮漏改教训）。
 - 32 位进程默认 2.4G Wi-Fi Direct（`IccoaManager.allow5gP2p()`），64 位维持 5G。
 - SDK init 需要 API 23+，Base64 shim 需要 API 26 以下（设备信息页有兼容性结论展示）。
+- **系统 API 返回的集合可能是 null**：后装车机 ROM 的 `PackageManager.queryBroadcastReceivers`、
+  `DisplayManager.getDisplays` 等会返回 null 而非空列表。一律 `?.orEmpty()` /
+  `getOrNull() ?: emptyList()`。`runCatching{}.getOrDefault(emptyList())` **兜不住成功的 null**
+  （0.3.14 全机型后装车机启动即崩的根因，见第 10 节）。
+- **非核心功能的启动初始化必须有 `runCatching` 总闸**：MainActivity.onCreate 里任何可选模块
+  的探测失败都要降级，不得让 app 打不开。
 
 ## 9. 崩溃反馈渠道（内置）
 
 - 崩溃时全屏 `CrashReportActivity`（`:crash` 独立进程）直接显示堆栈，用户截图即可。
 - 连续崩溃进安全模式（跳过非必需初始化）。
 - 设置首页「查看设备信息」卡片 → 复制/分享设备画像 + 最近崩溃。
+
+## 10. APP 侧 ROM 兼容与启动总闸（0.3.14）
+
+和 SDK dex 补丁无关的一类坑：车机 ROM 自己实现得不全。
+
+**现象**：掌讯 8277L 后装车机（alps 8227L_demo，标称 8.1 Go、实际 API 23 / 32 位 / 1GB）
+装上就崩，`MainActivity.onCreate` 里
+`NullPointerException: Collection.isEmpty() on a null object reference`。
+
+**定位手法（务必照做）**：崩溃报告里的 `r8-map-id-<hash>` 与
+`app/build/outputs/mapping/githubRelease/mapping.txt` 头部 `pg_map_id` 是同一个值。
+直接用 mapping 逐帧反查混淆类/方法，mapping 每行的 `a:b:原始方法:行号:行号 -> 混淆名`
+区段能精确到源码行，不用 retrace 工具：
+
+```bash
+grep -n " -> y0\.[a-z]*:" app/build/outputs/mapping/githubRelease/mapping.txt   # 类名
+sed -n '<类所在行>,<下一类前>p' mapping.txt                                     # 方法+行号
+```
+
+**根因**：`BydNavigationOutputs.probeAmap()` 里
+`runCatching { queryBroadcastReceivers(...) }.getOrDefault(emptyList())`。
+该 ROM 返回 null（成功值），`getOrDefault` 不替换；null 流到 `receivers.isNotEmpty()` 就炸。
+`ClusterDisplayLocator` 里 `getDisplays()?.toList().orEmpty()` 早已兜过同类问题。
+
+**三层防御（保持现状，别改回去）**：
+
+1. `resolveReceivers(query)`（`BydNavigationOutputs.kt`）：`runCatching { query() }.getOrNull() ?: emptyList()`，
+   同时兜 null 与异常；
+2. `BydChannelSelection.evaluate()`：整条探测链 `runCatching`，失败 → `emptyList()`（无通道），日志保留；
+3. `BydNavigationOutputs.onAppOpened()`：整个入口 `runCatching`，BYD HUD 可选功能不得阻断启动。
+
+**回归测试**（改动这块代码后必跑）：
+
+```bash
+cd source && ./gradlew :app:testGithubReleaseUnitTest \
+  --tests "com.andrerinas.openheadunit.hud.BydNavigationOutputsTest" --no-daemon
+# app/build/test-results/testGithubReleaseUnitTest/TEST-...xml
+# 期望 tests="3" failures="0" errors="0"
+```
+
+**通用规则**：任何返回 `List`/数组/`String` 的 Android 平台 API，都按「可能返回 null」处理；
+`runCatching` 只防抛异常，不防 null。新增系统 API 调用时照 `?.orEmpty()` /
+`getOrNull() ?: emptyList()` 写。

@@ -3,6 +3,7 @@ package com.andrerinas.openheadunit.hud
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.view.Display
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.cluster.ClusterDisplayLocator
@@ -116,8 +117,14 @@ internal object BydChannelSelection {
     fun evaluate(context: Context): List<String> = synchronized(this) {
         val cached = value
         if (cached != null && SystemClock.elapsedRealtime() - atMs < TTL_MS) return cached
-        return BydChannelDiagnostics.activeChannels(BydChannelDiagnostics.collectGates(context))
-            .also { value = it; atMs = SystemClock.elapsedRealtime() }
+        // Probing is read-only diagnostics on an optional feature. A ROM quirk (null collections,
+        // a throwing PackageManager) must hide the HUD switch, never crash the app on startup.
+        val fresh = runCatching {
+            BydChannelDiagnostics.activeChannels(BydChannelDiagnostics.collectGates(context))
+        }.onFailure { t ->
+            Log.w("DiAuto-BYD", "channel probe failed -> no channel: ${t.javaClass.simpleName}", t)
+        }.getOrDefault(emptyList())
+        return fresh.also { value = it; atMs = SystemClock.elapsedRealtime() }
     }
 
     /** Drops the cached answer, so the next [evaluate] re-probes instead of trusting a 1.5s-old one. */
