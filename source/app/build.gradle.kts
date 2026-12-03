@@ -110,8 +110,8 @@ android {
         applicationId = "com.miauto.app"
         minSdk = 16
         targetSdk = 36
-        versionCode = 66
-        versionName = "0.3.12"
+        versionCode = 67
+        versionName = "0.3.13"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "${applicationId}_${versionName}_floating" else "${applicationId}_${versionName}"
@@ -386,16 +386,28 @@ dependencies {
 val sdkDex = file("libs/icar-sdk.dex")
 
 /**
- * API < 26 兼容：SDK dex 的 CarVerificationData.build() 调用 java.util.Base64.getEncoder()/
- * getDecoder()，API 24 老车机（实测 alps MT8665_65_P）因此 NoClassDefFoundError 崩溃。
- * 不能靠 app 源码里定义 java.util.Base64 —— D8 认为与 compileSdk 的 android.jar 重复而丢弃。
- * 这里对 SDK dex 的字符串池做**等长**替换，指向 app dex 里的 com.miauto.aB64x：
- *   Ljava/util/Base64;         (18 B) -> Lcom/miauto/aB64x;         (18 B)
- *   Ljava/util/Base64$Encoder; (26 B) -> Lcom/miauto/aB64x$Encoder; (26 B)
- *   Ljava/util/Base64$Decoder; (26 B) -> Lcom/miauto/aB64x$Decoder; (26 B)
- * 长度完全一致，DEX 所有偏移/校验和不变；类型描述符在 string_ids 里唯一，直接全局替换可行。
+ * API < 26 兼容补丁（两部分，均在 D8 重写之前完成）：
+ *
+ * 一）java.util.Base64：SDK dex 的 CarVerificationData.build() 调用
+ *     getEncoder()/getDecoder()，API 24 老车机（alps MT8665_65_P）NoClassDefFoundError。
+ *     字符串池**等长**替换，指向 app dex 里的 com.miauto.aB64x：
+ *       Ljava/util/Base64;         (18 B) -> Lcom/miauto/aB64x;         (18 B)
+ *       Ljava/util/Base64$Encoder; (26 B) -> Lcom/miauto/aB64x$Encoder; (26 B)
+ *       Ljava/util/Base64$Decoder; (26 B) -> Lcom/miauto/aB64x$Decoder; (26 B)
+ *     不能靠 app 源码定义 java.util.Base64 —— D8 认为与 android.jar 重复而丢弃。
+ *
+ * 二）java.lang.Byte.toUnsignedInt(B)I：API 26 才有，AOAPreambleBuilder.encodeVersion /
+ *     ProtocolParser.parseVersionToString 共 4 处调用，API 24 车机 NoSuchMethodError。
+ *     见 redirectByteToUnsignedInt()：只改那一个 method_id 的 class_idx（2 字节），
+ *     重定向到已存在的 aB64x type_id。**不能**全量替换 "Ljava/lang/Byte;" 字符串——
+ *     该描述符还被 Guava Bytes$ByteArrayAsList.get()/set() 与 protobuf
+ *     ByteString$AbstractByteIterator.next() 的 proto 签名共用，改了会污染返回类型，
+ *     ART verifier 拒载整个 dex。
+ *
+ * 两步都不改变任何 DEX 偏移；最后统一重算 header 校验，再交给 D8 重写
+ * （等长替换会打乱 string_ids 升序，D8 会自动重排所有 id 表）。
  */
-fun patchSdkDexBase64(bytes: ByteArray): ByteArray {
+fun patchSdkDex(bytes: ByteArray): ByteArray {
     val replacements = listOf(
         "Ljava/util/Base64;\u0000" to "Lcom/miauto/aB64x;\u0000",
         "Ljava/util/Base64\$Encoder;\u0000" to "Lcom/miauto/aB64x\$Encoder;\u0000",
@@ -418,6 +430,9 @@ fun patchSdkDexBase64(bytes: ByteArray): ByteArray {
         }
         if (count == 0) throw GradleException("SDK dex 未找到预期描述符: $from（SDK 版本变了？）")
     }
+    // API 26: Byte.toUnsignedInt -> aB64x.toUnsignedInt（定点改 method_id 的 class_idx）。
+    // 必须在重算校验之前做，method_ids 位于 byte[0x20:] 范围内。
+    redirectByteToUnsignedInt(out)
     // DEX header 校验：signature = SHA1(byte[0x20:])，checksum = adler32(byte[0x0C:])。
     // checksum 范围覆盖 signature 字段本身 —— 必须先写 signature 再算 checksum，顺序反了会校验失败。
     val sha = MessageDigest.getInstance("SHA-1")
@@ -447,6 +462,94 @@ fun indexOfBytes(haystack: ByteArray, needle: ByteArray, from: Int): Int {
         i++
     }
     return -1
+}
+
+// --- 最小 DEX 表读取（只用到 header / string_ids / type_ids / method_ids）---
+fun dexU16(b: ByteArray, o: Int): Int = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
+
+fun dexU32(b: ByteArray, o: Int): Long =
+    (b[o].toLong() and 0xFF) or ((b[o + 1].toLong() and 0xFF) shl 8) or
+        ((b[o + 2].toLong() and 0xFF) shl 16) or ((b[o + 3].toLong() and 0xFF) shl 24)
+
+fun dexUleb(b: ByteArray, o: Int): Pair<Long, Int> {
+    var v = 0L
+    var s = 0
+    var p = o
+    while (true) {
+        val x = b[p].toInt() and 0xFF
+        p++
+        v = v or ((x and 0x7F).toLong() shl s)
+        if (x and 0x80 == 0) break
+        s += 7
+    }
+    return v to p
+}
+
+/** 读 string_ids[i] 指向的 MUTF-8 字符串；只比较 ASCII 类型描述符/方法名。 */
+fun dexString(b: ByteArray, strOff: Int, i: Int): String {
+    val o = dexU32(b, strOff + 4 * i).toInt()
+    val (n, p) = dexUleb(b, o)
+    return String(b, p, n.toInt(), Charsets.US_ASCII)
+}
+
+/**
+ * 把 SDK dex 里「Ljava/lang/Byte;->toUnsignedInt(B)I」的 method_id 定点重定向到
+ *「Lcom/miauto/aB64x;->toUnsignedInt(B)I」。
+ *
+ * 为什么只改 class_idx：
+ *  - 4 处调用点（AOAPreambleBuilder.encodeVersion ×2、ProtocolParser.parseVersionToString ×2）
+ *    共享同一个 method_id，改 1 项即全覆盖；
+ *  - 「Ljava/lang/Byte;」字符串还被 Guava / protobuf 的 proto 签名引用，全量替换会污染
+ *    方法声明返回类型 → ART verifier 拒载（比 0.3.9 的 string_ids 乱序更隐蔽）；
+ *  - 只覆写 method_ids 项的 2 字节 class_idx，不动字符串池/proto/code，DEX 偏移零变化。
+ *
+ * aB64x 的 type_id 由上面的 Base64 字符串替换引入（原 Base64 method_id 已指向它），
+ * 因此这里无需新增任何表项，直接复用该 type_idx。
+ */
+fun redirectByteToUnsignedInt(out: ByteArray) {
+    val strOff = dexU32(out, 0x3C).toInt()
+    val strSize = dexU32(out, 0x38).toInt()
+    val typeOff = dexU32(out, 0x44).toInt()
+    val typeSize = dexU32(out, 0x40).toInt()
+    val methOff = dexU32(out, 0x5C).toInt()
+    val methSize = dexU32(out, 0x58).toInt()
+
+    var shimStr = -1
+    var byteStr = -1
+    var nameStr = -1
+    for (i in 0 until strSize) {
+        when (dexString(out, strOff, i)) {
+            "Lcom/miauto/aB64x;" -> shimStr = i
+            "Ljava/lang/Byte;" -> byteStr = i
+            "toUnsignedInt" -> nameStr = i
+        }
+    }
+    if (shimStr < 0) throw GradleException("SDK dex 缺少 aB64x 字符串：Base64 替换未生效？")
+    if (byteStr < 0 || nameStr < 0)
+        throw GradleException("SDK dex 缺少 Byte/toUnsignedInt 字符串（SDK 版本变了？重新评估此补丁）")
+
+    var shimType = -1
+    var byteType = -1
+    for (i in 0 until typeSize) {
+        val si = dexU32(out, typeOff + 4 * i).toInt()
+        if (si == shimStr) shimType = i
+        if (si == byteStr) byteType = i
+    }
+    if (shimType < 0) throw GradleException("SDK dex 缺少 aB64x type_id")
+    if (byteType < 0) throw GradleException("SDK dex 缺少 Ljava/lang/Byte; type_id")
+
+    var patched = 0
+    for (i in 0 until methSize) {
+        val o = methOff + 8 * i
+        if (dexU16(out, o) == byteType && dexU32(out, o + 4).toInt() == nameStr) {
+            out[o] = (shimType and 0xFF).toByte()
+            out[o + 1] = ((shimType ushr 8) and 0xFF).toByte()
+            patched++
+        }
+    }
+    if (patched == 0)
+        throw GradleException("SDK dex 未找到 Byte.toUnsignedInt method_id（SDK 版本变了？）")
+    logger.lifecycle(">>> SDK dex: $patched 个 Byte.toUnsignedInt 重定向到 aB64x (type_idx=$shimType)")
 }
 
 // SDK 根目录探测顺序：ANDROID_HOME / ANDROID_SDK_ROOT 环境变量 → local.properties 的 sdk.dir
@@ -517,7 +620,7 @@ fun rewriteWithD8(patched: ByteArray): ByteArray {
     }
 }
 
-val sdkDexBytes: ByteArray = if (sdkDex.exists()) rewriteWithD8(patchSdkDexBase64(sdkDex.readBytes())) else ByteArray(0)
+val sdkDexBytes: ByteArray = if (sdkDex.exists()) rewriteWithD8(patchSdkDex(sdkDex.readBytes())) else ByteArray(0)
 
 val injectIccoaDex = tasks.register("injectIccoaDex") {
     group = "build"

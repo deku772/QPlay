@@ -54,13 +54,24 @@ sha256sum <apk>
 D8/dexdump 结构验证（见第 5 节）
 ```
 
-## 5. SDK dex 注入与 Base64 兼容补丁（最容易翻车的部分）
+## 5. SDK dex 注入与 API 26 兼容补丁（最容易翻车的部分）
 
-构建脚本（`source/app/build.gradle.kts`，`patchSdkDexBase64` + `rewriteWithD8` + `injectIccoaDex`）自动完成：
+构建脚本（`source/app/build.gradle.kts`，`patchSdkDex` → `rewriteWithD8` → `injectIccoaDex`）自动完成两处兼容补丁，最后统一重算 header 校验：
 
-1. 把 `app/libs/icar-sdk.dex` 里的 `Ljava/util/Base64*` 等长替换为 `Lcom/miauto/aB64x*`（API 26 以下兼容，`aB64x` 类名 6B 是等长约束**不可改名**，实现在 app 代码 `com.miauto.aB64x`）；
-2. **替换后必须 D8 重写整个 dex**（`rewriteWithD8`：java -cp build-tools/35.0.0/lib/d8.jar 调 `com.android.tools.r8.D8 --release --min-api 16`）——等长替换会让 string_ids 乱序（`Lcom/` < `Ljava/`），ART 拒载整个 dex，**0.3.9/0.3.10 全机型打开即崩就是这个原因**；
-3. 追加为下一个 classesN.dex、zipalign、重签。
+**一）`java.util.Base64`（0.3.9）**
+- 等长字符串替换 `Ljava/util/Base64*` → `Lcom/miauto/aB64x*`，实现在 `com.miauto.aB64x`（委托 `android.util.Base64`）。
+- `aB64x` 类名 6B 是等长约束，**不可改名**。
+
+**二）`java.lang.Byte.toUnsignedInt(B)I`（0.3.13）**
+- SDK 的 `AOAPreambleBuilder.encodeVersion` / `ProtocolParser.parseVersionToString` 共 4 处调用，API 24 车机 `NoSuchMethodError`。
+- `redirectByteToUnsignedInt()`：**只覆写那一个 method_id 的 2 字节 class_idx**，把 `Ljava/lang/Byte;->toUnsignedInt` 重定向到 `Lcom/miauto/aB64x;->toUnsignedInt`（`aB64x` 提供 `b & 0xFF`）。4 处调用共享同一 method_id，改 1 项全覆盖。
+- **绝对不能全量替换 `Ljava/lang/Byte;` 字符串**：该描述符还被 Guava `Bytes$ByteArrayAsList.get()/set()`、protobuf `ByteString$AbstractByteIterator.next()` 的 proto 签名共用，改了会污染方法声明返回类型 → ART verifier 拒载整个 dex。这是选定点改 method_id 的原因。
+- 扫 SDK dex 时确认：除 `Base64` 和 `Byte.toUnsignedInt` 外，`join/parseUnsignedInt/toUnsignedLong` 等都是 Guava/Tink 自己的方法，不是 `java.lang.*`，无需处理。
+
+**三）D8 重写（必做）**
+- `rewriteWithD8`：java -cp build-tools/35.0.0/lib/d8.jar 调 `com.android.tools.r8.D8 --release --min-api 16`。
+- 等长替换会打乱 string_ids 升序（`Lcom/` < `Ljava/`），ART 拒载整个 dex——**0.3.9/0.3.10 全机型打开即崩就是这个原因**。D8 重排全部 id 表并重算校验，顺带 desugar 默认接口方法（API 23 也能加载）。
+- 之后追加为下一个 classesN.dex、zipalign、重签。
 
 验证命令（结构级，只看 checksum/引用计数不够）：
 
@@ -69,7 +80,16 @@ D:/Android/build-tools/35.0.0/dexdump.exe classesN.dex | wc -l          # 能完
 # 报错 "Out-of-order string_ids" = string_ids 乱序，必须 D8 重写
 grep -ao "Ljava/util/Base64" classesN.dex | wc -l                       # 必须为 0
 grep -ao "aB64x" classesN.dex | wc -l                                   # 必须 >0
+# 解析 method_ids：toUnsignedInt 的类必须是 Lcom/miauto/aB64x;，不能是 Ljava/lang/Byte;
+# （脚本参考 _cache/verify313.py 的写法；同时确认 "Ljava/lang/Byte;" 字符串仍在）
 ```
+
+历史教训汇总：
+| 版本 | 崩溃 | 根因 |
+|------|------|------|
+| 0.3.9 | `NoClassDefFoundError: java.util.Base64` | SDK 用 API 26 类 |
+| 0.3.10 | `ClassNotFoundException: IAppSurfaceStateListener`（全机型） | 等长 patch 打乱 string_ids，ART 拒载整个 dex |
+| 0.3.13 | `NoSuchMethodError: Byte.toUnsignedInt`（API 24 车机） | SDK 用 API 26 方法 |
 
 ## 6. 发布到 Gitee
 

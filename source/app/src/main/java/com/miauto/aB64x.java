@@ -15,12 +15,24 @@ package com.miauto;
  * 这两个 API 是 Android 8.0 / API 26 才加入 boot classpath。老车机
  * （alps MT8665_65_P / Android 7.0 API 24）实测 NoClassDefFoundError 直接崩溃。
  *
- * <p>只暴露 SDK 实际用到的 3 个方法，委托给 API 8+ 就存在的 android.util.Base64。
+ * <p>只暴露 SDK 实际用到的方法，委托给 API 8+ 就存在的 android.util.Base64。
  * R8 keep 规则见 proguard-project.txt。
+ *
+ * <p>2026-12-03 追加：SDK dex 的 method_id「Ljava/lang/Byte;->toUnsignedInt(B)I」
+ * 在构建时被定点重定向到本类的 toUnsignedInt(byte)（见 build.gradle.kts
+ * redirectByteToUnsignedInt）。java.lang.Byte.toUnsignedInt 是 API 26 才有，
+ * Android 7.0 车机上 AOAPreambleBuilder.encodeVersion / ProtocolParser
+ * .parseVersionToString 会直接 NoSuchMethodError。类名/方法签名必须保持不变，
+ * 否则 method_id 的 proto 对不上。
  */
 public final class aB64x {
 
     private aB64x() {
+    }
+
+    /** 等价于 java.lang.Byte.toUnsignedInt(byte)：b &amp; 0xFF，全 API 可用。 */
+    public static int toUnsignedInt(byte value) {
+        return value & 0xFF;
     }
 
     public static Encoder getEncoder() {
