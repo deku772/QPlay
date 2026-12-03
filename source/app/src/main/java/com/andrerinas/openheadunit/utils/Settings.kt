@@ -359,6 +359,22 @@ class Settings(private val context: Context) {
             prefs.edit().putInt(KEY_SCREEN_ORIENTATION, orientation.value).apply()
         }
 
+    /**
+     * 首页界面自身的强制方向（2026-12-03 用户要求「旋转显示」按钮）。
+     *
+     * 与 [screenOrientation] 分工不同：那个只决定**投屏画布的上报序**，从不转 App 界面；
+     * 这个决定 App 界面（MainActivity / 投屏页）到底横着还是竖着。
+     *
+     * 旋转按钮两处一起写，保证「界面转过去了、画面还是老方向」这种错位不会发生。
+     *
+     * 取值：0 = 跟随系统，1 = 强制横屏，2 = 强制竖屏。
+     */
+    var homeOrientation: Int
+        get() = prefs.getInt(KEY_HOME_ORIENTATION, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_HOME_ORIENTATION, value).apply()
+        }
+
     var dpiPixelDensity: Int
         get() = prefs.getInt("dpi-pixel-density", 0) // Default 0 for Auto
         set(value) {
@@ -1347,6 +1363,9 @@ class Settings(private val context: Context) {
 
         private const val KEY_AUTO_START_ON_USB = "auto-start-on-usb"
         const val KEY_SCREEN_ORIENTATION = "screen-orientation"
+
+        /** 首页强制方向（0 跟随系统 / 1 横屏 / 2 竖屏），见 [homeOrientation]。 */
+        const val KEY_HOME_ORIENTATION = "home-orientation"
         private const val KEY_LISTEN_FOR_USB_DEVICES = "listen-for-usb-devices"
         private const val KEY_AUTO_START_BT_MAC = "auto-start-bt-mac"
         private const val KEY_AUTO_START_BT_MACS = "auto-start-bt-macs"

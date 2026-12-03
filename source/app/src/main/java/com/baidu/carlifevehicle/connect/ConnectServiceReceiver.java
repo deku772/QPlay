@@ -44,7 +44,12 @@ public class ConnectServiceReceiver extends BroadcastReceiver {
         IntentFilter filter = new IntentFilter();
         filter.addAction(CARLIFE_CONNECT_SERVICE_START);
         filter.addAction(CARLIFE_CONNECT_SERVICE_STOP);
-        mContext.registerReceiver(this, filter);
+        // ★ 2026-12-03：targetSdk 34+ 起动态注册必须显式声明导出性，否则抛
+        //   SecurityException（实测把 ConnectClient 的初始化整条打断）。
+        //   这两个 action 只在本 app 内部发，NOT_EXPORTED 足够。
+        androidx.core.content.ContextCompat.registerReceiver(
+                mContext, this, filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     public void unregisterReceiver() {

@@ -68,6 +68,9 @@
 
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- CarPlay 无线（2026-12-03）：mDNS 服务公告 _airplay._tcp 依赖组播锁，
+         缺这条 iPhone 永远发现不到车机；JmDNS 收包也要它。 -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission
@@ -198,6 +201,44 @@
             android:resizeableActivity="${windowResizeable}"
             android:taskAffinity="com.miauto.app.carlife"
             android:theme="@style/ProjectionTheme" />
+
+        <!-- CarPlay 投屏页（2026-12-03）：协议栈走 Wi-Fi Direct/热点 + AirPlay，
+             视频由 MediaCodec 直接输出到本页 Surface。单独 task 避免切屏重建。 -->
+        <activity
+            android:name=".carplay.CarPlayProjectionActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboardHidden"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="${windowResizeable}"
+            android:taskAffinity="com.miauto.app.carplay"
+            android:theme="@style/ProjectionTheme" />
+
+        <!--
+            百度 CarLife 车机端 SDK 的通道服务（2026-12-03 补）。
+
+            SDK 自己的类注释写着这段声明是**必须**的：
+                <service android:name="com.baidu.carlifevehicle.connect.ConnectService">
+                    <intent-filter><action android:name="com.baidu.carlifevehicle.connect.ConnectService" /></intent-filter>
+                    <meta-data android:name="verCode" android:value="1"/>
+                </service>
+
+            之前本工程只搬了 SDK 源码、没搬这段声明，于是 ConnectClient.bindConnectService()
+            抛 "Unable to start service"（被 catch 后只打一条栈），后果是：
+              · AOA 扫描线程永远不跑 → 没有任何 USB 设备被枚举 → 手机怎么插都连不上；
+              · 投屏页一直停在「正在连接百度 CarLife…」，没有任何错误可看。
+            exported=false：只给本进程绑定，不对外暴露。
+        -->
+        <service
+            android:name="com.baidu.carlifevehicle.connect.ConnectService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.baidu.carlifevehicle.connect.ConnectService" />
+            </intent-filter>
+            <meta-data
+                android:name="verCode"
+                android:value="1" />
+        </service>
 
         <activity
             android:name=".main.MainActivity"
@@ -466,5 +507,24 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- CarPlay 协议栈（wheelplay shared）的 VPN 承载服务。
+             无线建链时 CarPlayController 会 bind 这个服务来挂 AirPlay 网络通道；
+             不声明就是「Unable to start service Intent … not found」→ 直接
+             "Could not bind the CarPlay AirPlay service" 整条链路失败（实测 2026-12-03）。
+             权限必须是系统的 BIND_VPN_SERVICE，且 SUPPORTS_ALWAYS_ON=false：
+             隧道由本 App 自己拉起，不允许系统开机自动启。
+             （来源：wheelplay shared/src/main/AndroidManifest.xml） -->
+        <service
+            android:name="com.shilapi.xcertplay.network.CarPlayVpnService"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:exported="false">
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="false" />
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

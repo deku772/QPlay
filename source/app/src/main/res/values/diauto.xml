@@ -117,4 +117,44 @@
     <string name="hotspot_ap_off_notice">Car hotspot mode: the hotspot is OFF. Turn it on and pin it (system settings or the hotspot control tool), then come back to connect.</string>
     <string name="hotspot_ap_unknown_notice">Car hotspot mode: this head unit does not report the hotspot state. Please confirm it is ON and pinned in system settings.</string>
     <string name="hotspot_usb_notice">USB cable mode: the car hotspot is not needed. Plug in to connect - the most stable mode.</string>
+
+    <!-- ── 2026-12-03 首页重排 / 模式分档 / 旋转显示 ── -->
+    <string name="link_mode_label">CONNECTION</string>
+    <string name="cast_res_label">RESOLUTION</string>
+    <string name="home_rotate_display">Rotate display</string>
+    <string name="home_carplay_check">Connect CarPlay</string>
+    <string name="home_rotate_toast_landscape">Switched to landscape — the cast canvas follows on the next connection.</string>
+    <string name="home_rotate_toast_portrait">Switched to portrait — the cast canvas follows on the next connection.</string>
+    <!-- 三模式各自的档位说明：切模式时同步换掉，并据此显示/隐藏对应的 Tab。 -->
+    <string name="mode_hint_carlink">ICCOA CarLink (Xiaomi / OPPO / vivo) · wireless or USB · 2K / 1080p · 30 / 60 fps</string>
+    <string name="mode_hint_carlife">Baidu CarLife (Android) · wireless (same Wi-Fi) or USB cable (AOA) · resolution negotiated by the phone</string>
+    <string name="mode_hint_carplay">Apple CarPlay (nothing to install on the iPhone) · REQUIRED FIRST STEP: pair the iPhone with the car in Settings → Bluetooth and confirm the pairing request on the head unit; the wireless connection only starts after pairing succeeds · MFi authentication is emulated in software, no certification chip needed</string>
+    <string name="mode_switched">Switched to %1$s</string>
+    <string name="da_hint_carlife">Baidu CarLife: wireless — turn on the phone hotspot, join that Wi-Fi on the car, then open CarLife on the phone and it connects by itself; wired — plug the phone into the car\'s data port. No pairing code is needed on the car side.</string>
+    <string name="da_hint_carlife_wireless">Baidu CarLife wireless: this unit is at %1$s. Put the phone on the same Wi-Fi (or make the car join the phone hotspot), then open CarLife on the phone — it broadcasts to UDP 7999 here and connects by itself.</string>
+
+    <!-- CarPlay 协议栈（wheelplay 移植）所需文案 -->
+    <string name="host_large">Large</string>
+    <string name="host_medium">Medium</string>
+    <string name="host_small">Small</string>
+    <string name="ui_carplay_vpn_permission_is_missing">CarPlay VPN permission is missing</string>
+    <string name="ui_enter_a_unicast_ipv4_address_accessible_through_the_hotspot">Enter a unicast IPv4 address accessible through the hotspot</string>
+    <string name="ui_enter_a_valid_ipv4_address_other_than_the_compatibility">Enter a valid IPv4 address other than the compatibility interface address %1$s</string>
+    <string name="ui_forwarded_ports_must_be_between_1_and_1023">Forwarded ports must be between 1 and 1023</string>
+    <string name="ui_http_and_https_forwarded_ports_must_be_different">HTTP and HTTPS forwarded ports must be different</string>
+    <string name="ui_root_hotspot_routing">Root hotspot routing</string>
+    <string name="ui_rootless_vpn_configuration_failed">Rootless VPN configuration failed</string>
+    <string name="ui_rootless_vpn_experimental">Rootless VPN (experimental)</string>
+    <string name="ui_tesla_vpn_permission_is_missing_authorize_it_in_settings">Tesla VPN permission is missing. Authorize it in settings and try again</string>
+    <string name="ui_the_system_did_not_retain_the_access_ip_this">The system did not retain the access IP. This device may not support rootless mode. Disable it or retry manually</string>
+    <string name="ui_vpn_permission_revoked_authorize_it_in_settings_and_try">VPN permission revoked. Authorize it in settings and try again</string>
+    <string name="ui_wheelplay_tesla_experimental">WheelPlay Tesla (experimental)</string>
+    <string name="ui_enter_the_car_hotspot_name">Enter the car hotspot name</string>
+    <string name="ui_the_hotspot_name_must_be_at_most_32_bytes">The hotspot name must be at most 32 bytes</string>
+    <string name="ui_the_hotspot_password_must_be_8_63_characters">The hotspot password must be 8–63 characters</string>
+    <string name="ui_the_name_or_password_contains_an_invalid_character">The name or password contains an invalid character</string>
+    <string name="ui_disconnect_wired_carplay_before_applying_rootless_mode_or_a">Disconnect wired CarPlay before applying rootless mode or a new access IP</string>
+    <string name="carplay_connecting">Connecting to iPhone…</string>
+    <string name="carplay_hint_wireless">Pair first: Settings → Bluetooth on the iPhone, pair with the car, and confirm the pairing request on the head unit (pull down the notification shade and tap "Pair and connect"). The connection only continues after pairing succeeds. Then keep Bluetooth on and confirm "Use CarPlay" on the iPhone.</string>
+    <string name="carplay_hotspot">Hotspot: %1$s</string>
 </resources>

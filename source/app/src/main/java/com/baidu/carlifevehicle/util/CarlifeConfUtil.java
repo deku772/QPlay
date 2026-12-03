@@ -365,9 +365,18 @@ public class CarlifeConfUtil {
                 LogUtil.e(TAG, "Android phones only support AOA connections");
             }
             if (propertyMap.containsKey(KEY_INT_CONNECT_TYPE_IPHONE)) {
-                VALUE_INT_CONNECT_TYPE_IPHONE = getIntFromMap(KEY_INT_CONNECT_TYPE_IPHONE);
-                LogUtil.e(TAG, "VALUE_INT_CONNECT_TYPE_IPHONE = " + VALUE_INT_CONNECT_TYPE_IPHONE);
+                // ★ 2026-12-03：本项目车机没有任何 MFi 硬件。配置文件
+                //   （/data/local/tmp/bdcf）里的 CONNECT_TYPE_IPHONE 若指到
+                //   EAN(4) —— 会 dlopen libiPhone_ean.so，本工程没这个库，类初始化阶段
+                //   UnsatisfiedLinkError 直接打死进程；指到 USBMUXD(5) 则会起一条
+                //   永远连不上的 usbmuxd 线程。这里无视配置文件，强制：
+                //     IPHONE  = 1 (WIFI，只跑 socket，不碰原生库)
+                //     ANDROID = 1 (AOA)
+                LogUtil.e(TAG, "conf CONNECT_TYPE_IPHONE = " + getIntFromMap(KEY_INT_CONNECT_TYPE_IPHONE)
+                        + " -> forced WIFI(1)");
             }
+            VALUE_INT_CONNECT_TYPE_IPHONE = 1;
+            VALUE_INT_CONNECT_TYPE_ANDROID = 1;
             if (propertyMap.containsKey(KEY_INT_IPHONE_USB_CONNECT_TYPE)) {
                 VALUE_INT_IPHONE_USB_CONNECT_TYPE = getIntFromMap(KEY_INT_IPHONE_USB_CONNECT_TYPE);
                 LogUtil.e(TAG, "VALUE_INT_IPHONE_USB_CONNECT_TYPE = " + VALUE_INT_IPHONE_USB_CONNECT_TYPE);

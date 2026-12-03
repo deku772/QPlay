@@ -104,6 +104,12 @@ public class ConnectManager {
     public void init(Context context) {
         mContext = context;
         UsbMuxdConnect.getInstance().init(context);
+        // ★ 2026-12-03 修 AOA 第三条（真正的断点）：SDK 原来只 init 了 UsbMuxdConnect，
+        //   AOAConnectManager 从未被初始化 —— 于是 AOAHostSetup 的 mUsbManager /
+        //   mPermissionIntent 恒为 null，scanUsbDevices() 每一轮第一行就 return false 并打
+        //   "scanUsbDevices fail"，AOAConnectThread 整天空转。手机插上车机以后没有任何代码
+        //   去 enroll USB 设备，UI 就永远停在「正在连接百度 CarLife…」。
+        AOAConnectManager.getInstance().init(context);
     }
 
     public void uninit() {
@@ -193,27 +199,17 @@ public class ConnectManager {
     }
     public void startConnectThread() {
         try {
-            int connectTypeIphoneValue = 0;
-            connectTypeIphoneValue = getIphoneConnectType();
-            LogUtil.e(TAG, "ConnectTypeIphoneValue = " + connectTypeIphoneValue);
-            switch (connectTypeIphoneValue) {
-                case CONNECTED_BY_WIFI:
-                    WifiConnectManager.getInstance().startWifiConnectThread();
-                    break;
-                case CONNECTED_BY_USB_TETHERING:
-                    IphoneUsbTethering.getInstance().startUsbTetheringConnectThread();
-                    break;
-                case CONNECTED_BY_EAN:
-                    EanConnectManager.getInstance().startEanConnectThread();
-                    break;
-                case CONNECTED_BY_USBMUXD:
-                    UsbMuxdConnect.getInstance().startUsbMuxdConnectThread();
-                    break;
-                default:
-                    LogUtil.e(TAG, "get ios connect type error");
-                    EanConnectManager.getInstance().startEanConnectThread();
-                    break;
-            }
+            // ★ 2026-12-03：iPhone/老无线分支整段禁用。
+            //   原来这里按 getIphoneConnectType() 起 WifiConnectManager（UDP 7999 老接收器）/
+            //   EanConnectManager / UsbMuxdConnect。问题：
+            //   1. WifiConnectManager 收到手机 7999 beacon 后走老协议连手机，
+            //      失败路径触发 stopConnectThread → AOAConnectManager.uninit() → resetUsb()
+            //      写 USB_RESET，把 USB 上的手机直接踢下线（DETACH/ATTACH 循环）。
+            //   2. EanConnectManager 依赖 libiPhone_ean.so，本工程没有该库，
+            //      default 分支会 UnsatisfiedLinkError 打死进程。
+            //   3. iPhone CarPlay 已由 xcertplay 协议栈负责，这套老 iPhone 通道是死代码。
+            //   无线 CarLife 一律走 CarLifePlusBridge（CarLife+ 协议 + 自带发现层）。
+            LogUtil.e(TAG, "legacy iPhone connect branches disabled (wireless = CarLife+ bridge)");
             int connectTypeAndroidProperty = CarlifeConfUtil.getInstance().getIntProperty(
                     CarlifeConfUtil.KEY_INT_CONNECT_TYPE_ANDROID);
             if (connectTypeAndroidProperty == 1) {
@@ -227,7 +223,6 @@ public class ConnectManager {
 
     public void stopConnectThread() {
         try {
-            int connectTypeIphoneValue = 0;
             int connectTypeAndroidProperty =
                     CarlifeConfUtil.getInstance().getIntProperty(CarlifeConfUtil.KEY_INT_CONNECT_TYPE_ANDROID);
 
@@ -236,28 +231,10 @@ public class ConnectManager {
                 AOAConnectManager.getInstance().uninit();
             }
 
-            connectTypeIphoneValue = getIphoneConnectType();
-            LogUtil.e(TAG, "ConnectTypeIphoneValue = " + connectTypeIphoneValue);
-            switch (connectTypeIphoneValue) {
-                case CONNECTED_BY_WIFI:
-                    WifiConnectManager.getInstance().stopWifiConnectThread();
-                    break;
-                case CONNECTED_BY_USB_TETHERING:
-                    IphoneUsbTethering.getInstance().stopUsbTetheringConnectThread();
-                    break;
-                case CONNECTED_BY_EAN:
-                    EanConnectManager.getInstance().stopEanConnectThread();
-                    EanConnectManager.getInstance().eanUinit();
-                    break;
-                case CONNECTED_BY_USBMUXD:
-                    UsbMuxdConnect.getInstance().stopUsbMuxdConnectThread();
-                    break;
-                default:
-                    LogUtil.e(TAG, "get ios connect type error");
-                    EanConnectManager.getInstance().stopEanConnectThread();
-                    EanConnectManager.getInstance().eanUinit();
-                    break;
-            }
+            // ★ 2026-12-03：老 iPhone 分支的 stop 同样禁用 —— 停谁就 getInstance() 构造谁，
+            //   WifiConnectManager 一构造就抢绑 UDP 7999，EanConnectManager.eanUinit() 还会
+            //   触发 libiPhone_ean.so 的 UnsatisfiedLinkError。这些通道本来就没人 start 过。
+            LogUtil.e(TAG, "legacy iPhone stop branches disabled");
             ConnectClient.getInstance().setIsConnecting(false);
         } catch (Exception e) {
             LogUtil.e(TAG, "Stop ConnectThread Fail");
@@ -430,6 +407,17 @@ public class ConnectManager {
             ex.printStackTrace();
         }
 
+    }
+
+    /**
+     * 六条回环 socket 是否都已注册（2026-12-03 三修）。
+     * 泵线程 SocketReadThread 每个端口只 accept 一次，重复 startAllConnectSocket() 会把新连接
+     * 塞进 accept 队列里永远没人 serve —— 表现为「六条 ESTABLISHED 里只有一条真通」。
+     */
+    public boolean isAllConnectSocketRegistered() {
+        return mConnectSocket != null && mVideoConnectSocket != null && mAudioConnectSocket != null
+                && mAudioTTSConnectSocket != null && mAudioVRConnectSocket != null
+                && mTouchConnectSocket != null;
     }
 
     public void stopAllConnectSocket() {

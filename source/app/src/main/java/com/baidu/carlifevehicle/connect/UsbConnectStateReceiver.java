@@ -43,7 +43,13 @@ public class UsbConnectStateReceiver extends BroadcastReceiver {
         IntentFilter filter = new IntentFilter();
         filter.addAction(USB_STATE_ACTION);
         filter.addDataScheme("file");
-        mContext.registerReceiver(this, filter);
+        // ★ 2026-12-03：targetSdk 34+ 起动态注册必须显式声明导出性，原来直接
+        //   registerReceiver 会抛 SecurityException（被 ConnectClient 的 try 吞成
+        //   "UsbConnectStateManager init fail"），USB 插拔状态就永远收不到。
+        //   这条只在 app 内消费系统广播，用 NOT_EXPORTED。
+        androidx.core.content.ContextCompat.registerReceiver(
+                mContext, this, filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     public void unregisterReceiver() {

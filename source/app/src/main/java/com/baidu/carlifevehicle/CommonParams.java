@@ -424,6 +424,15 @@ public class CommonParams {
 
     public static final String SERVER_LOCALHOST_URL = "127.0.0.1";
     public static final int SOCKET_WIFI_PORT = 7240;
+    // ★ 2026-12-03 二次修正（现场实锤，推翻当天上午的改动）：
+    //   车机上能正常连上的车机端（com.baidu.carlifevehicle）tcp 表是
+    //       :::7200/8200/9200/9201/9202/9300 LISTEN
+    //       127.0.0.1:7200 <- 127.0.0.1:52778 ESTABLISHED
+    //   即 AOA 泵的本端固定是 **7200 组**，上层老 protobuf 栈连 7200。
+    //   上午改成 7240 组（对齐 CarLife+ 的通道号）是错的：7240 是**手机侧**端口，
+    //   一旦本机也占 7240，AOA 泵就和无线监听抢同一个口，且上层协议栈换成 CarLife+
+    //   后手机端在 AOA 下仍发老 protobuf，两套语言不通。
+    //   CarLife+ 的 7240 组由 CarlifeChannel 自己管（无线路径），与这里无关。
     public static final int SOCKET_LOCALHOST_PORT = 7200;
     public static final int SOCKET_VIDEO_WIFI_PORT = 8240;
     public static final int SOCKET_VIDEO_LOCALHOST_PORT = 8200;
@@ -481,7 +490,10 @@ public class CommonParams {
      * 编译开关
      */
     // 通过设置log级别来控制log的输入
-    public static int LOG_LEVEL = Log.ERROR;
+    // 2026-12-03：从 ERROR 抬到 INFO。ERROR 下连 "vid = 0x2717" 这种唯一能定位 AOA
+    // 卡点的日志都看不到；而 DEBUG 会让空闲扫描每秒写一条 "device count = 0"（≈60 行/分钟，
+    // 常驻几天就是几百 MB）。所以取 INFO：扫描循环的常态输出改成 i 级只在**发现设备**时打。
+    public static int LOG_LEVEL = Log.INFO;
     // jenkins里对应的build.number
     public static String BUILD_NUMBER = "";
     // 是否拉起车机端的CarLife:ture 拉起车机端CarLife  ; false 不拉起

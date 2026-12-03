@@ -61,9 +61,15 @@ public class AOAAccessoryReceiver extends BroadcastReceiver {
         LogUtil.e(TAG, action);
         try {
             if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
-                LogUtil.e(TAG, "USB Device Attached");
+                UsbDevice attached = (UsbDevice) intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                LogUtil.e(TAG, "USB Device Attached " + (attached == null ? "null"
+                        : (Integer.toHexString(attached.getVendorId()) + ":"
+                        + Integer.toHexString(attached.getProductId()))));
+                // ★ 2026-12-03：原来只打日志。掉线后没人清连接，读线程在死连接上永远 -1。
+                AOAHostSetup.getInstance().onUsbDeviceEvent(false, "broadcast");
             } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
                 LogUtil.e(TAG, "USB Device Detached");
+                AOAHostSetup.getInstance().onUsbDeviceEvent(true, "broadcast");
             } else if (ACTION_USB_PERMISSION.equals(action)) {
                 synchronized (this) {
                     UsbDevice device = (UsbDevice) intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);

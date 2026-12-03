@@ -10,31 +10,119 @@ import com.baidu.carlifevehicle.CarLifeContext
 import com.baidu.carlifevehicle.CommonParams
 import com.baidu.carlifevehicle.connect.ConnectManager
 import com.baidu.carlifevehicle.connect.ConnectClient
+import com.baidu.carlifevehicle.connect.WifiConnectManager
 import com.baidu.carlifevehicle.encryption.EncryptSetupManager
 import com.baidu.carlifevehicle.message.MsgBaseHandler
 import com.baidu.carlifevehicle.message.MsgHandlerCenter
 import com.baidu.carlifevehicle.touch.TouchListenerManager
+import com.baidu.carlifevehicle.util.CarlifeConfUtil
 import com.baidu.carlifevehicle.util.DecodeUtil
 import com.baidu.carlifevehicle.util.PreferenceUtil
 
 /**
- * CarLife 车机端管理器：封装百�?Apollo CarLife-Android-Vehicle SDK 的生命周期�? *
- * SDK 初始化流程（�?CarlifeActivity.onCreate 提取）：
- *   1. EncryptSetupManager �?加密初始�? *   2. PreferenceUtil �?偏好设置
- *   3. MsgHandlerCenter �?消息分发注册
- *   4. ConnectManager �?USB AOA / Wi-Fi 连接管理
- *   5. DecodeUtil �?H.264 硬解码线�? *   6. TouchListenerManager �?触摸事件处理
+ * CarLife 车机端管理器：封装百度 Apollo CarLife-Android-Vehicle SDK 的生命周期。
+ * SDK 初始化流程（从 CarlifeActivity.onCreate 提取）：
+ *   1. EncryptSetupManager — 加密初始化
+ *   3. MsgHandlerCenter 鈥?娑堟伅鍒嗗彂娉ㄥ唽
+ *   4. ConnectManager 鈥?USB AOA / Wi-Fi 杩炴帴绠＄悊
+ *   5. DecodeUtil — H.264 硬解码线程
  *
- * Surface 绑定�?CarLifeProjectionActivity 通过 DecodeUtil.initDecoder 完成�? */
+ * Surface 缁戝畾鐢?CarLifeProjectionActivity 閫氳繃 DecodeUtil.initDecoder 瀹屾垚銆? */
 object CarLifeManager {
 
     private const val TAG = "CarLifeManager"
 
+    /**
+     * 链路状态（2026-12-03）：投屏页要把「卡在哪一步」显示出来，否则用户只能看着
+     * 一个转圈。SDK 的进度消息原来**一条都收不到** —— [MsgMainHandler.careAbout] 是空实现，
+     * 而 MsgHandlerCenter 只投给 isAdded(what) 的 handler。
+     */
+    data class LinkState(
+        val connected: Boolean = false,
+        val progress: Int = 0,
+        val message: String = "",
+        val failed: Boolean = false,
+    )
+
+    private val _state = kotlinx.coroutines.flow.MutableStateFlow(LinkState())
+    val state: kotlinx.coroutines.flow.StateFlow<LinkState> = _state
+
+    private fun update(block: (LinkState) -> LinkState) {
+        _state.value = block(_state.value)
+    }
+
     @Volatile
     private var initialized = false
 
+    /** 会话是否在跑：启动页用它决定显示「打开投屏」还是「断开连接」（2026-12-03 用户要求）。 */
+    @Volatile
+    private var sessionActive = false
+
+    fun isSessionActive(): Boolean = sessionActive
+
+    /** 触摸回传只报一次错，避免每帧一条堆栈。 */
+    @Volatile
+    private var touchErrorLogged = false
+
+    /** 当前链路是无线还是 AOA —— 失败文案要按通道给，不然用户按 USB 的思路去查无线。 */
+    @Volatile
+    private var wirelessMode = false
+
+    /** 当前会话是否无线（投屏页用它判断档位是否变了）。 */
+    fun isWirelessMode(): Boolean = wirelessMode
+
+    /** 投屏页拿视频实际尺寸做等比缩放（避免拉伸/压扁）。 */
+    @Volatile
+    var onVideoSizeUi: ((Int, Int) -> Unit)? = null
+
+    /** 投屏页 SurfaceView 的实际尺寸，触摸坐标映射到视频尺寸时作为源坐标系。 */
+    @Volatile
+    private var surfaceWidth = 0
+
+    @Volatile
+    private var surfaceHeight = 0
+
     private var mainHandler: MsgBaseHandler? = null
     private val handler = Handler(Looper.getMainLooper())
+
+    /**
+     * ★ 2026-12-03：主动扫 7240 兜底。SDK 只被动等 UDP 7999 广播，而新版车联 App
+     * （Car+/CarWith/Jovi/荣耀，走百度 CarLife+ 通道）是开 7240 等车机连、不发广播，
+     * 双方互等 → 四种无线方式全无反应。扫描命中后走 [onPeerFound] 建链。
+     */
+    private var peerScanner: CarLifePeerScanner? = null
+
+    /** 扫描命中 7240 的手机 IP → 走 SDK 自己的无线建链路径（与收到广播等价）。 */
+    private fun onPeerFound(serverIp: String) {
+        // ★ 必须在子线程建链：SDK 的 startAllConnectSocket() 里 new Socket().connect()
+        //   是网络操作，主线程调用会 NetworkOnMainThreadException。SDK 原版 WifiConnectManager
+        //   就是在 WifiConnectThread 子线程里调的，这里对齐。UI 状态用 handler.post 回主线程。
+        Thread {
+            try {
+                if (ConnectClient.getInstance().isCarlifeConnecting() ||
+                    ConnectClient.getInstance().isCarlifeConnected()
+                ) {
+                    Log.i(TAG, "onPeerFound $serverIp: already connecting/connected, skip")
+                    return@Thread
+                }
+                Log.i(TAG, "onPeerFound: scanned peer $serverIp, connecting via SDK")
+                handler.post { update { it.copy(message = "已发现手机（主动扫描 $serverIp），正在建立连接…") } }
+                ConnectManager.SERVER_WIFI_URL = serverIp
+                ConnectClient.getInstance().setIsConnecting(true)
+                ConnectManager.getInstance().initConnectType(ConnectManager.CONNECTED_BY_WIFI)
+                MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, 50, 0, null)
+                ConnectManager.getInstance().startAllConnectSocket()
+                ConnectManager.getInstance().stopConnectThread()
+            } catch (e: Exception) {
+                Log.e(TAG, "onPeerFound failed: ${e.message}", e)
+                handler.post {
+                    update {
+                        it.copy(failed = true, message = "发现手机但建链失败：${e.message}")
+                    }
+                }
+            }
+        }.apply { isDaemon = true; name = "carlife-on-peer-found" }.start()
+    }
 
     fun init(context: Context) {
         if (initialized) return
@@ -42,7 +130,22 @@ object CarLifeManager {
             if (initialized) return
             try {
                 Log.i(TAG, "CarLife SDK init start")
+                // ★ 2026-12-03 修崩溃 + 修 AOA 不启动（两个坑，值域完全不同的两套常量）：
+                //
+                //  CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_* 存的是**配置文件值域**，
+                //  不是 ConnectManager.CONNECTED_BY_* 那套连接类型常量：
+                //    配置值 IPHONE : 0=NCM_IOS 1=WIFI 3=USB_TETHERING 4=EAN 5=USBMUXD
+                //    配置值 ANDROID: 1=AOA（ConnectManager.startConnectThread 里就是判 ==1）
+                //  之前误把 CONNECTED_BY_WIFI(0x5) 赋给 IPHONE → 被当成 USBMUXD(0x8)；
+                //  把 CONNECTED_BY_AOA(0x2) 赋给 ANDROID → 不等于 1，AOA 线程永远不启动。
+                //
+                //  正确写法：IPHONE 用 WIFI（只跑 socket，不 dlopen libiPhone_ean.so ——
+                //  本工程没有该库，EAN 分支会 UnsatisfiedLinkError 打死进程）；ANDROID 用 1(AOA)。
+                CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_IPHONE = 1
+                CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_ANDROID = 1
                 CarLifeContext.set(context)
+        // 音频播放器需要 Context 申请 AudioFocus（2026-12-03）。
+        CarlifeAudioContext.set(context)
                 com.baidu.carlifevehicle.util.PhoneUtil.setAppContext(context)
                 EncryptSetupManager.getInstance()
                 PreferenceUtil.getInstance().init(context)
@@ -80,25 +183,49 @@ object CarLifeManager {
         }
     }
 
-    /** 绑定 Surface �?H.264 硬解码器�?*/
+    /** 绑定 Surface 给 H.264 硬解码器。 */
     fun bindSurface(surface: Surface, width: Int, height: Int) {
         handler.post {
             try {
-                DecodeUtil.getInstance().initDecoder(surface, width, height)
-                TouchListenerManager.getInstance().setContainerWidth(width)
-                TouchListenerManager.getInstance().setContainerHeight(height)
-                Log.i(TAG, "Surface bound: ${width}x${height}")
+                surfaceWidth = width
+                surfaceHeight = height
+                if (wirelessMode) {
+                    // ★ 2026-12-03：方向变了就整段重连。实测对端不认会话中途的 0x18007
+                    //   尺寸补发（回了 OK，但视频流还是老尺寸），SurfaceView 再拉满新方向
+                    //   → 画面压扁。重新握手才可靠（用户实测「断开重连就正常」）。
+                    val negotiated = CarLifePlusBridge.negotiatedLandscape()
+                    val wantLandscape = width > height
+                    if (state.value.connected && negotiated != null && negotiated != wantLandscape) {
+                        Log.i(TAG, "方向变了（${if (negotiated) "横" else "竖"} -> ${if (wantLandscape) "横" else "竖"}），断开重连以重新协商视频尺寸")
+                        CarLifePlusBridge.bindSurface(surface, width, height)
+                        disconnect()
+                        startConnect(wirelessMode)
+                        return@post
+                    }
+                    // CarLife+ 路径：解码器由 CarLifePlusBridge 持有，绑定后补发被压住的 0x18009。
+                    CarLifePlusBridge.bindSurface(surface, width, height)
+                    Log.i(TAG, "Surface bound (CarLife+): ${width}x${height}")
+                } else {
+                    DecodeUtil.getInstance().initDecoder(surface, width, height)
+                    TouchListenerManager.getInstance().setContainerWidth(width)
+                    TouchListenerManager.getInstance().setContainerHeight(height)
+                    Log.i(TAG, "Surface bound: ${width}x${height}")
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "bindSurface failed: ${e.message}", e)
             }
         }
     }
 
-    /** 解绑 Surface�?*/
+    /** 解绑 Surface。 */
     fun unbindSurface() {
         handler.post {
             try {
-                DecodeUtil.getInstance().stopThread()
+                if (wirelessMode) {
+                    CarLifePlusBridge.unbindSurface()
+                } else {
+                    DecodeUtil.getInstance().stopThread()
+                }
                 Log.i(TAG, "Surface unbound")
             } catch (e: Exception) {
                 Log.e(TAG, "unbindSurface failed: ${e.message}", e)
@@ -106,36 +233,187 @@ object CarLifeManager {
         }
     }
 
-    /** 发送触摸事件回传到手机端�?*/
+    /** 发送触摸事件回传到手机端。 */
     fun sendTouchEvent(event: MotionEvent) {
         handler.post {
             try {
-                TouchListenerManager.getInstance().onTouch(null, event)
+                if (wirelessMode) {
+                    // CarLife+ 触摸：坐标按视频实际尺寸映射后走 TOUCH 通道（9340）。
+                    val action = when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> CarlifeTouch.ACTION_DOWN
+                        android.view.MotionEvent.ACTION_MOVE -> CarlifeTouch.ACTION_MOVE
+                        android.view.MotionEvent.ACTION_UP,
+                        android.view.MotionEvent.ACTION_CANCEL -> CarlifeTouch.ACTION_UP
+                        android.view.MotionEvent.ACTION_POINTER_DOWN -> CarlifeTouch.ACTION_POINTER_DOWN
+                        android.view.MotionEvent.ACTION_POINTER_UP -> CarlifeTouch.ACTION_POINTER_UP
+                        else -> return@post
+                    }
+                    val srcW = surfaceWidth
+                    val srcH = surfaceHeight
+                    if (srcW > 0 && srcH > 0) {
+                        CarLifePlusBridge.sendTouch(action, event.x.toInt(), event.y.toInt(), srcW, srcH)
+                    }
+                } else {
+                    TouchListenerManager.getInstance().onTouch(null, event)
+                }
             } catch (e: Exception) {
-                Log.e(TAG, "sendTouchEvent failed: ${e.message}", e)
+                // 触摸回传失败不致命（画面照常解码），但每帧都抛一次，逐帧打栈会把日志刷爆 ——
+                // 只报第一次，之后静默（2026-12-03）。
+                if (!touchErrorLogged) {
+                    touchErrorLogged = true
+                    Log.e(TAG, "sendTouchEvent failed (后续静默): ${e.message}", e)
+                }
             }
         }
     }
 
-    /** 开�?USB AOA 连接�?*/
-    fun startConnect() {
+    /** 开始 USB AOA 连接。 */
+    /**
+     * 起 CarLife 链路。
+     *
+     * @param wireless true = 走无线；false = 走 USB（AOA）。
+     *
+     * **CarLife 的「无线」不是 WLAN 直连 / Wi-Fi Direct**（2026-12-03 更正）：
+     * 百度这套协议是「手机与车机在同一局域网 + 手机端 CarLife App 往 UDP 7999 发广播」，
+     * 车机收到广播后取包源 IP 作为 `SERVER_WIFI_URL`，再建 CMD 7240 / VIDEO 8240 /
+     * MEDIA 9240 / TTS 9241 / VR 9242 / TOUCH 9340 六条 TCP。
+     * 所以无线的前提是两端在同一网段（手机开热点车机连上，或反过来）。
+     *
+     * [com.baidu.carlifevehicle.connect.WifiConnectManager] 的监听线程在 `getInstance()`
+     * 里就起来了，这里只需要把 `isListen` 拨到 true。
+     */
+    /**
+     * 2026-12-03: idempotent entry to launch the 7240 active scanner.
+     * Called from startConnect(wireless), from DISCONNECTED handler (auto re-scan),
+     * and from the projection Activity as a safety net even when state looks connected.
+     * A stale connected=true must never prevent the scanner from running.
+     */
+    /**
+     * Wire CarLife+ bridge callbacks into [LinkState] so the projection screen can show
+     * real progress. Called before each wireless start (idempotent: overwrites the vars).
+     *
+     * - onState  -> message + progress (connected/total channels)
+     * - onFirstFrame -> connected=true (picture actually appeared)
+     * - onError  -> failed=true
+     */
+    private fun setupPlusCallbacks() {
+        CarLifePlusBridge.onState = { text, connected, total ->
+            handler.post {
+                val p = if (total > 0) (connected * 100 / total) else 0
+                update {
+                    it.copy(
+                        progress = p,
+                        message = text,
+                        // Do not flip connected here: channels being up != picture out.
+                    )
+                }
+            }
+        }
+        CarLifePlusBridge.onFirstFrame = {
+            handler.post {
+                update {
+                    it.copy(connected = true, failed = false, progress = 100, message = "已连接")
+                }
+                Log.i(TAG, "CarLife+ first frame -> connected")
+            }
+        }
+        CarLifePlusBridge.onVideoSize = { w, h ->
+            Log.i(TAG, "CarLife+ video size: ${w}x$h")
+            handler.post { onVideoSizeUi?.invoke(w, h) }
+        }
+        // 会话断开：把 connected 翻掉，否则遮罩一直藏着、最后一帧装作还在线。
+        CarLifePlusBridge.onRoundEndCb = { round, why ->
+            handler.post {
+                update {
+                    it.copy(
+                        connected = false,
+                        progress = 0,
+                        message = "连接已断开（$why），正在重连（第 ${round + 1} 轮）…",
+                    )
+                }
+            }
+        }
+        CarLifePlusBridge.onError = { why ->
+            handler.post {
+                update { it.copy(failed = true, message = "解码失败：$why") }
+            }
+        }
+    }
+
+    fun ensureWirelessScanning(wireless: Boolean? = null) {
+        // 传入时立即同步模式（@Volatile），保证投屏页兜底调用不受上一次残留值影响。
+        if (wireless != null) wirelessMode = wireless
         handler.post {
             try {
-                ConnectManager.getInstance().initConnectType(ConnectManager.CONNECTED_BY_AOA)
-                ConnectManager.getInstance().startConnectThread()
-                Log.i(TAG, "USB AOA connect started")
+                // ★ 2026-12-03：无线一律走 CarLife+ 桥接（CarLifePlusBridge），不再用老 SDK
+                //   的 7240 扫描器。老扫描器会把**我们自己监听的 7240** 当成手机去连，
+                //   造成自连、把 CarLife+ 会话打乱（实测日志出现「已发现手机（主动扫描
+                //   192.168.49.1）」的老协议建链）。USB(AOA) 也不需要它，故此处恒不启动。
+                Log.i(TAG, "ensureWirelessScanning: legacy 7240 scanner disabled (CarLife+ bridge owns wireless)")
+                return@post
+            } catch (e: Exception) {
+                Log.e(TAG, "ensureWirelessScanning failed: ${e.message}", e)
+            }
+        }
+    }
+
+    fun startConnect(wireless: Boolean = false) {
+        handler.post {
+            try {
+                sessionActive = true
+                wirelessMode = wireless
+                if (wireless) {
+                    update {
+                        LinkState(
+                            message = "正在搜索车联设备（CarLife+）…请让手机与本机连同一个 Wi-Fi，" +
+                                "并打开手机端 CarLife/车联 App（Car+/CarWith/Jovi）",
+                        )
+                    }
+                    // ★ 2026-12-03 切换到 CarLife+ 协议栈：老百度 SDK 走 protobuf 老版 CarLife，
+                    //   而现在手机端车联 App 全是 CarLife+（0x18001 握手 / 0x18007 / 0x10008）。
+                    //   实测老协议连 7240 收到 RST，TCP 能建但手机不推流，画面全黑。
+                    //   无线一律走 CarLifePlusBridge；USB(AOA) 仍保留老 SDK 路径。
+                    CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_ANDROID = 0
+                    setupPlusCallbacks()
+                    CarLifePlusBridge.start()
+                    Log.i(TAG, "CarLife wireless: CarLife+ session start requested")
+                } else {
+                    // USB AOA（2026-12-03 二次修正）：**恢复老 protobuf 栈**。
+                    //   现场对照（车机上同源车机端 + 一加 Car+ 插线）：
+                    //     车机 listen 7200 组、栈连 127.0.0.1:7200、日志
+                    //     "Protocol Version Match Version: 1"、"contentEncrypt=false"
+                    //   → 手机在 AOA 配件模式下说的是老 CarLife protobuf，不是 CarLife+。
+                    //   上午把 USB 也切 CarLife+（0x18001 / 7240 组）是错的：语言不通，
+                    //   而且 7240 与无线监听抢端口。
+                    //   链路 = AOA bulk ↔ localhost:7200 组（AOAConnectManager 泵）
+                    //        ↔ 老栈 ConnectManager.startAllConnectSocket()。
+                    update { LinkState(message = "正在扫描 USB 设备…请把手机插到车机数据口") }
+                    CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_ANDROID = 1
+                    ConnectManager.getInstance().initConnectType(ConnectManager.CONNECTED_BY_AOA)
+                    ConnectManager.getInstance().startConnectThread()
+                    Log.i(TAG, "USB AOA connect started (legacy protobuf over local pump)")
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "startConnect failed: ${e.message}", e)
             }
         }
     }
 
-    /** 断开连接�?*/
+    /** 断开连接。 */
     fun disconnect() {
         handler.post {
             try {
+                sessionActive = false
+                // CarLife+ 会话先停（无线路径）。
+                runCatching { CarLifePlusBridge.stop() }
                 ConnectManager.getInstance().stopConnectThread()
                 ConnectManager.getInstance().stopAllConnectSocket()
+                // 无线监听也停掉，否则手机端再发广播会立刻把连接又拉起来。
+                runCatching { WifiConnectManager.getInstance().stopWifiConnectThread() }
+                // 主动扫描一起停。
+                peerScanner?.stop()
+                peerScanner = null
+                update { it.copy(connected = false, failed = false, progress = 0, message = "已断开") }
                 Log.i(TAG, "CarLife disconnected")
             } catch (e: Exception) {
                 Log.e(TAG, "disconnect failed: ${e.message}", e)
@@ -146,15 +424,114 @@ object CarLifeManager {
     fun isInitialized(): Boolean = initialized
 
     private class MsgMainHandler : MsgBaseHandler(Looper.getMainLooper()) {
-        override fun careAbout() {}
+        override fun careAbout() {
+            // ★ 2026-12-03：必须显式声明关心的消息。MsgHandlerCenter.dispatchMessageDelay()
+            //   只投给 isAdded(what) 的 handler，空实现 = 一条都收不到，连接成功/失败/进度
+            //   全部石沉大海，投屏页就永远停在「正在连接」。
+            addMsg(CommonParams.MSG_CONNECT_STATUS_CONNECTED)
+            addMsg(CommonParams.MSG_CONNECT_STATUS_DISCONNECTED)
+            addMsg(CommonParams.MSG_CONNECT_STATUS_CONNECTING)
+            addMsg(CommonParams.MSG_CONNECT_FAIL)
+            addMsg(CommonParams.MSG_CONNECT_FAIL_TIMEOUT)
+            addMsg(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER)
+            addMsg(CommonParams.MSG_CONNECT_AOA_CHANGE_ACCESSORY_MODE)
+            addMsg(CommonParams.MSG_CONNECT_AOA_NO_PERMISSION)
+            addMsg(CommonParams.MSG_CONNECT_AOA_NOT_SUPPORT)
+        }
+
         override fun handleMessage(msg: android.os.Message) {
             when (msg.what) {
-                CommonParams.MSG_CONNECT_STATUS_CONNECTED ->
+                CommonParams.MSG_CONNECT_STATUS_CONNECTED -> {
                     Log.i(TAG, "CarLife connected")
-                CommonParams.MSG_CONNECT_FAIL ->
-                    Log.w(TAG, "CarLife connect failed")
-                CommonParams.MSG_CONNECT_STATUS_DISCONNECTED ->
+                    update { it.copy(connected = true, failed = false, progress = 100, message = "已连接") }
+                    // ★ 2026-12-03 黑屏根因修复：全工程没有任何地方调 DecodeUtil.startThread()，
+                    //   读 8240 视频流的 DecoderThread 从没启动 → 画面永远全黑。
+                    //   SDK 原版是在连接成功、6 条 socket 全部注册后启动它。连接成功消息到此处时
+                    //   video socket 已就绪（addConnectSocket 里 numOfSocket>=6 才 setIsConnected），
+                    //   正是启动读取线程的正确时机。
+                    try {
+                        DecodeUtil.getInstance().startThread()
+                        Log.i(TAG, "CarLife decoder thread started")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "start decoder thread failed: ${e.message}", e)
+                    }
+                }
+                CommonParams.MSG_CONNECT_FAIL -> {
+                    Log.w(TAG, "CarLife connect failed (wireless=$wirelessMode)")
+                    update {
+                        it.copy(
+                            failed = true,
+                            message = if (wirelessMode) {
+                                "没连上：确认①手机与本机在同一 Wi-Fi②手机端 CarLife 已打开并保持在后台"
+                            } else {
+                                "没连上：确认数据线支持传输、手机 USB 用途选了「传输文件」"
+                            },
+                        )
+                    }
+                    ensureWirelessScanning()
+                }
+                CommonParams.MSG_CONNECT_FAIL_TIMEOUT -> {
+                    Log.w(TAG, "CarLife connect timeout")
+                    update {
+                        it.copy(
+                            failed = true,
+                            message = if (wirelessMode) {
+                                "无线连接超时：收到广播但手机端没有响应，检查手机是否锁屏/被后台清理"
+                            } else {
+                                "连接超时：请确认手机已插数据线并在手机端打开 CarLife"
+                            },
+                        )
+                    }
+                    ensureWirelessScanning()
+                }
+                CommonParams.MSG_CONNECT_STATUS_DISCONNECTED -> {
                     Log.i(TAG, "CarLife disconnected")
+                    update { it.copy(connected = false, progress = 0, message = "连接已断开") }
+                    // 2026-12-03: 断线后自动重扫，手机重开端口/换 IP 后能立刻被抓到。
+                    ensureWirelessScanning()
+                }
+                CommonParams.MSG_CONNECT_STATUS_CONNECTING -> {
+                    update { it.copy(message = "正在建立会话…") }
+                }
+                CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER -> {
+                    val p = msg.arg1
+                    Log.i(TAG, "CarLife progress = $p (wireless=$wirelessMode)")
+                    update {
+                        it.copy(
+                            progress = p,
+                            message = if (wirelessMode) {
+                                // 无线档没有 AOA 这一跳，进度 50 是「广播已收到、正在连 6 条 TCP」。
+                                if (p < 50) "等待手机 CarLife 广播…" else "已发现手机，正在建立视频通道…"
+                            } else {
+                                when {
+                                    p < 10 -> "正在扫描 USB 设备…"
+                                    p < 40 -> "已发现手机，正在申请 USB 权限…"
+                                    p < 60 -> "正在切换手机到 AOA 配件模式…"
+                                    p < 80 -> "手机已进入配件模式，正在握手…"
+                                    else -> "正在建立视频通道…"
+                                }
+                            },
+                        )
+                    }
+                }
+                CommonParams.MSG_CONNECT_AOA_CHANGE_ACCESSORY_MODE -> {
+                    Log.w(TAG, "CarLife: 无法切到 AOA 配件模式")
+                    update {
+                        it.copy(
+                            failed = true,
+                            message = "无法切到 AOA 配件模式：请确认数据线支持传输（不是充电线），" +
+                                "并在手机弹出的 USB 用途里选「传输文件」",
+                        )
+                    }
+                }
+                CommonParams.MSG_CONNECT_AOA_NO_PERMISSION -> {
+                    Log.w(TAG, "CarLife: USB 权限被拒绝")
+                    update { it.copy(failed = true, message = "USB 权限被拒绝：请在弹窗里点「允许」") }
+                }
+                CommonParams.MSG_CONNECT_AOA_NOT_SUPPORT -> {
+                    Log.w(TAG, "CarLife: 手机不支持 AOA")
+                    update { it.copy(failed = true, message = "该手机不支持 AOA 配件模式") }
+                }
             }
         }
     }

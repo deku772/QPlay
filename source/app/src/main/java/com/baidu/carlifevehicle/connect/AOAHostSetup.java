@@ -62,6 +62,13 @@ public class AOAHostSetup {
     private static final int BULK_ENDPOINT_IN_ADDRESS = 0;
     private static final int BULK_ENDPOINT_OUT_ADDRESS = 1;
     private static final int TIME_OUT = 0;
+    /**
+     * bulk 读写超时（2026-12-03）：TIME_OUT=0 在部分高通平台被当成「立即返回」，
+     * 拿不到数据就直接 -1，AOAReadThread 于是每 6ms 重开一次 USB —— 实测（一加 15，
+     * pid 2d01）就是这个循环：bulkTransferIn error 1 → reacquire OK → 再 error 1。
+     * 给 1.5s 的有限等待，没数据时正常阻塞，不再把端点来回重置。
+     */
+    private static final int BULK_TIMEOUT = 1500;
 
     private static final int AOA_GET_PROTOCOL = 51;
     private static final int AOA_SEND_IDENT = 52;
@@ -79,6 +86,7 @@ public class AOAHostSetup {
 
     private UsbManager mUsbManager = null;
     private PendingIntent mPermissionIntent = null;
+    private AOAAccessoryReceiver mAccessoryReceiver = null;
 
     private UsbDevice mUsbDevice = null;
     private UsbInterface mUsbInterface = null;
@@ -125,8 +133,62 @@ public class AOAHostSetup {
         mContext = context;
         mUsbManager = (UsbManager) mContext.getSystemService(Context.USB_SERVICE);
 
-        mPermissionIntent =
-                PendingIntent.getBroadcast(mContext, 0, new Intent(AOAAccessoryReceiver.ACTION_USB_PERMISSION), 0);
+        // ★ 2026-12-03 修 AOA 第一条：targetSdk 已是 36，Android 12+ 强制要求
+        //   PendingIntent 显式声明可变性。原来 flags = 0 会抛
+        //   IllegalArgumentException: Targeting S+ requires FLAG_IMMUTABLE or FLAG_MUTABLE，
+        //   而这一行在 ConnectManager.init 链上，异常被 CarLifeManager 的 catch 吞掉 ——
+        //   现象就是「SDK 初始化完毕但 USB 侧完全不动」。
+        //   这里必须用 MUTABLE：UsbManager 要往这个 PendingIntent 里塞
+        //   EXTRA_DEVICE / EXTRA_PERMISSION_GRANTED，IMMUTABLE 会把这些 extras 丢掉。
+        //   而 targetSdk 34+ 又禁止「隐式 Intent + FLAG_MUTABLE」，所以 Intent 必须显式带上
+        //   包名（setPackage）—— 实测 Android 17 / targetSdk 36 下，不带包名照样抛：
+        //   "Targeting U+ (version 34 and above) disallows creating or retrieving a
+        //    PendingIntent with FLAG_MUTABLE, an implicit Intent ..."
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            piFlags |= PendingIntent.FLAG_MUTABLE;
+        }
+        Intent permissionIntent = new Intent(AOAAccessoryReceiver.ACTION_USB_PERMISSION);
+        permissionIntent.setPackage(mContext.getPackageName());
+        mPermissionIntent = PendingIntent.getBroadcast(mContext, 0, permissionIntent, piFlags);
+
+        // ★ 2026-12-03 修 AOA 第二条：SDK 自带的 AOAAccessoryReceiver 从来没人注册过。
+        //   requestPermission() 的授权结果、插拔事件全靠它，不注册就只能靠扫描线程盲轮询。
+        registerUsbReceiver();
+    }
+
+    /** USB 插拔 / 授权结果接收器；重复调用无副作用。 */
+    private void registerUsbReceiver() {
+        if (mAccessoryReceiver != null || mContext == null) {
+            return;
+        }
+        try {
+            mAccessoryReceiver = new AOAAccessoryReceiver();
+            android.content.IntentFilter filter = new android.content.IntentFilter();
+            filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+            filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+            filter.addAction(AOAAccessoryReceiver.ACTION_USB_PERMISSION);
+            // Android 14+ 起动态注册必须声明导出性。授权广播由本进程的 PendingIntent 发出
+            // （同 uid），NOT_EXPORTED 照样能收到；ACTION_USB_DEVICE_* 是系统广播，同样可达。
+            androidx.core.content.ContextCompat.registerReceiver(
+                    mContext, mAccessoryReceiver, filter,
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+            LogUtil.d(TAG, "USB receiver registered");
+        } catch (Throwable t) {
+            LogUtil.e(TAG, "register usb receiver fail: " + t);
+        }
+    }
+
+    private void unregisterUsbReceiver() {
+        if (mAccessoryReceiver == null || mContext == null) {
+            return;
+        }
+        try {
+            mContext.unregisterReceiver(mAccessoryReceiver);
+        } catch (Throwable t) {
+            LogUtil.e(TAG, "unregister usb receiver fail: " + t);
+        }
+        mAccessoryReceiver = null;
     }
 
     public void initParams() {
@@ -142,7 +204,11 @@ public class AOAHostSetup {
         }
 
         HashMap<String, UsbDevice> deviceList = mUsbManager.getDeviceList();
-        LogUtil.d(TAG, "device count = " + deviceList.size());
+        // 空闲扫描每秒一次，常态「0 个设备」不写日志（常驻几天会攒出几百 MB）；
+        // 一有设备就必须留下 vid/pid —— 那是 AOA 卡点唯一的现场证据。
+        if (deviceList.size() > 0) {
+            LogUtil.i(TAG, "device count = " + deviceList.size());
+        }
         if (deviceList.size() == 0) {
             if (numberProgress > 0) {
                 retryNoPermission++;
@@ -166,15 +232,24 @@ public class AOAHostSetup {
 
             int vid = device.getVendorId();
             int pid = device.getProductId();
-            LogUtil.d(TAG, "vid = 0x" + DigitalTrans.algorismToHEXString(vid, 4));
-            LogUtil.d(TAG, "pid = 0x" + DigitalTrans.algorismToHEXString(pid, 4));
+            LogUtil.i(TAG, "vid = 0x" + DigitalTrans.algorismToHEXString(vid, 4));
+            LogUtil.i(TAG, "pid = 0x" + DigitalTrans.algorismToHEXString(pid, 4));
 
             if (filterDevice(device)) {
-                LogUtil.d(TAG, "ignore non Android device");
+                LogUtil.i(TAG, "ignore non Android device");
                 continue;
             }
 
-            LogUtil.d(TAG, device.toString());
+            LogUtil.i(TAG, device.toString());
+            // ★ 2026-12-03：先看授权状态再动设备。原来不判 hasPermission 直接
+            //   requestPermission + openDevice，无权限时 openDevice 返回 null，
+            //   紧接着 NPE → catch → uninitUsbDevice + resetUsb()（往 NCM 驱动节点写
+            //   USB_RESET，普通车机没有该节点），整轮扫描白跑还可能把上一轮的连接拆掉。
+            boolean granted = mUsbManager.hasPermission(device);
+            LogUtil.i(TAG, "hasPermission = " + granted);
+            if (!granted) {
+                mUsbManager.requestPermission(device, mPermissionIntent);
+            }
             if (numberProgress < 10) {
                 if (ConnectClient.getInstance().isCarlifeConnecting()) {
                     LogUtil.d(TAG, "already connecting");
@@ -186,11 +261,24 @@ public class AOAHostSetup {
                 MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, numberProgress, 0,
                         null);
             }
-            mUsbManager.requestPermission(device, mPermissionIntent);
+            if (!granted) {
+                // 授权弹窗还没结果，下一轮再试；此时绝不能 openDevice。
+                if (numberProgress < 20) {
+                    numberProgress = 20;
+                    MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, numberProgress, 0,
+                            null);
+                }
+                continue;
+            }
             if (numberProgress < 20) {
                 numberProgress = 20;
                 MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, numberProgress, 0,
                         null);
+            }
+            // ★ 非 AOA 设备（DVR/hub/串口桥…）跳过：不对它们发切换、不计重试、不报错。
+            if (!isAoaDevice(device)) {
+                LogUtil.e(TAG, "skip non-AOA device (GET_PROTOCOL not 1/2, not accessory)");
+                continue;
             }
             if (initUsbDevice(device)) {
                 LogUtil.d(TAG, "init device success");
@@ -198,6 +286,57 @@ public class AOAHostSetup {
             }
         }
         return false;
+    }
+
+    /**
+     * ★ 2026-12-03：这台车机 USB 总线上挂着 DVR/串口桥/hub 一堆非手机设备。
+     * 对它们发 AOA 切换只会拿到 version=0，然后把「无法切到 AOA 配件模式」报给用户。
+     * 先探 GET_PROTOCOL：已经进入配件模式（VID 0x18D1）或协议版本 1/2 的才当手机处理，
+     * 其余直接跳过 —— 不计重试、不报错、不动 USB。
+     */
+    private boolean isAoaDevice(UsbDevice device) {
+        if (device == null) {
+            return false;
+        }
+        // 已切换成功的配件模式设备不响应 GET_PROTOCOL，按 VID/PID 认。
+        if (device.getVendorId() == VID_ACCESSORY) {
+            switch (device.getProductId()) {
+                case PID_ACCESSORY_ONLY:
+                case PID_ACCESSORY_ADB:
+                case PID_ACCESSORY_AUDIO:
+                case PID_ACCESSORY_AUDIO_ADB:
+                case PID_ACCESSORY_AUDIO_BULK:
+                case PID_ACCESSORY_AUDIO_ADB_BULK:
+                    return true;
+                default:
+                    break;
+            }
+        }
+        UsbDeviceConnection conn = null;
+        try {
+            conn = mUsbManager.openDevice(device);
+            if (conn == null) {
+                return false;
+            }
+            byte[] buf = new byte[2];
+            int ret = conn.controlTransfer(UsbConstants.USB_DIR_IN | UsbConstants.USB_TYPE_VENDOR,
+                    AOA_GET_PROTOCOL, 0, 0, buf, 2, 1000);
+            if (ret < 2) {
+                return false;
+            }
+            int version = buf[1] << 8 | buf[0];
+            return version >= 1 && version <= 2;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.close();
+                } catch (Throwable ignore) {
+                    // 关不掉就算了，下轮扫描重新开。
+                }
+            }
+        }
     }
 
     public boolean filterDevice(UsbDevice device) {
@@ -238,6 +377,11 @@ public class AOAHostSetup {
             }
             mUsbInterface = mUsbDevice.getInterface(0);
             mUsbDeviceConnection = mUsbManager.openDevice(mUsbDevice);
+            if (mUsbDeviceConnection == null) {
+                // 无授权 / 被系统或其他进程占用。这不是致命错，别 resetUsb 拆别人的连接。
+                LogUtil.e(TAG, "openDevice returned null (no permission or busy)");
+                return false;
+            }
             mUsbDeviceConnection.claimInterface(mUsbInterface, true);
         } catch (Exception ex) {
             LogUtil.e(TAG, "initUsbDevice fail");
@@ -263,14 +407,68 @@ public class AOAHostSetup {
             return false;
         } else {
             retryAccessoryMode = 0;
+            // ★ 2026-12-03：设备**已经**在配件模式时也必须重发一次 ident 字符串。
+            //   实测（一加 15 pid 2d01）：手机是被上一个车机端（CarMore）切到 accessory 的，
+            //   它那边的 CarLife 会话还挂在前一个 ident 上；我们直接 claimInterface 接管后
+            //   bulk 读一直 -1（手机端不认识这个会话，不推数据），六条 TCP 却都建好了 ——
+            //   现象就是「全链路 ESTABLISHED 但零字节」。
+            //   重发 SEND_IDENT（不 START_ACCESSORY，不会断开 USB）让手机端按我们的身份
+            //   重新识别一次配件，CarLife 服务才会对当前会话推流。
+            // ★ 2026-12-03 三修：只有当手机端配件描述符**不是**我们的身份时才重发 ident。
+            //   实测（一加 15）：每轮重发一次 6 条字符串，手机端 UsbDeviceManager 的
+            //   ACCESSORY_STRING_COUNT 会累加（我们发两轮后它读到 11），随后
+            //   "Accessory handshake timeout" —— 手机侧会话被打断，bulk 永远零字节。
+            //   配件模式下描述符已经是我们当初 START 时写入的那一份，读出来比对即可。
+            String accessoryManu = null;
+            try {
+                accessoryManu = mUsbDevice.getManufacturerName();
+            } catch (Throwable ignored) {
+            }
+            if (AOA_MANUFACTURER.equals(accessoryManu)) {
+                LogUtil.d(TAG, "accessory descriptor already ours (" + accessoryManu + "), skip re-sending ident");
+            } else {
+                LogUtil.e(TAG, "accessory descriptor is " + accessoryManu + ", re-sending ident");
+                sendIdentityStrings();
+            }
             if (numberProgress < 50) {
                 numberProgress = 50;
                 MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, numberProgress, 0,
                         null);
             }
             LogUtil.d(TAG, "begin to read/write");
-            mUsbEndpointIn = mUsbInterface.getEndpoint(BULK_ENDPOINT_IN_ADDRESS);
-            mUsbEndpointOut = mUsbInterface.getEndpoint(BULK_ENDPOINT_OUT_ADDRESS);
+            // ★ 2026-12-03：配件模式下设备挂着「配件接口 + ADB 接口」两个接口，端点顺序
+            //   也不保证 —— getInterface(0)+getEndpoint(索引) 抓错就 bulkTransfer 直接 -1
+            //   （实测 AOAReadThread 第一次读就炸）。改按端点地址认配件接口/端点：
+            //   0x81 bulk IN + 0x02 bulk OUT 是 AOA 配件接口的固定地址。
+            UsbInterface aoaIntf = pickAoaInterface(mUsbDevice);
+            if (aoaIntf != null) {
+                mUsbInterface = aoaIntf;
+            }
+            try {
+                boolean claimed = mUsbDeviceConnection.claimInterface(mUsbInterface, true);
+                LogUtil.e(TAG, "claimInterface(iface " + mUsbInterface.getId() + ") = " + claimed);
+            } catch (Exception e) {
+                LogUtil.e(TAG, "claimInterface fail: " + e.getMessage());
+            }
+            // ★ 2026-12-03：端点不能靠固定地址 + 索引兜底。实测一加 15（pid 2d01）
+            //   配件接口的端点对是 **0x81 / 0x01**（不是规范的 0x81 / 0x02），旧代码
+            //   0x02 找不到就退回 getEndpoint(0)/getEndpoint(1) —— 换个机型接口顺序一变
+            //   就会把 IN/OUT 读反，bulkTransfer 直接 -1。先按地址取，再按**方向 + BULK**
+            //   取，两者都没有才算失败。
+            mUsbEndpointIn = findEndpointByAddress(mUsbInterface, BULK_ENDPOINT_IN);
+            mUsbEndpointOut = findEndpointByAddress(mUsbInterface, BULK_ENDPOINT_OUT);
+            if (mUsbEndpointIn == null) {
+                mUsbEndpointIn = findBulkByDirection(mUsbInterface, true);
+                LogUtil.e(TAG, "bulk IN not at 0x81, picked by direction");
+            }
+            if (mUsbEndpointOut == null) {
+                mUsbEndpointOut = findBulkByDirection(mUsbInterface, false);
+                LogUtil.e(TAG, "bulk OUT not at 0x02, picked by direction");
+            }
+            LogUtil.e(TAG, "bulk endpoints: in=0x" + (mUsbEndpointIn != null
+                    ? Integer.toHexString(mUsbEndpointIn.getAddress()) : "null")
+                    + " out=0x" + (mUsbEndpointOut != null
+                    ? Integer.toHexString(mUsbEndpointOut.getAddress()) : "null"));
 
             if (numberProgress < 60) {
                 numberProgress = 60;
@@ -288,7 +486,23 @@ public class AOAHostSetup {
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
-            ConnectManager.getInstance().startAllConnectSocket();
+            // ★ 2026-12-03 二次修正：USB 路径必须走**老 protobuf 栈**，不是 CarLife+。
+            //   现场实锤（车机上同源车机端 com.baidu.carlifevehicle + 一加 Car+ 插线）：
+            //     tcp 表 :::7200/8200/9200/9201/9202/9300 LISTEN
+            //     127.0.0.1:7200 <- 127.0.0.1:52778 ESTABLISHED
+            //     日志 Protocol Version Match Version: 1 / contentEncrypt=false
+            //   即手机在 AOA 配件模式下仍然说**老 CarLife protobuf**，不会切 CarLife+
+            //   （0x18001 那套只在车机主动连手机 7240 的无线路径上出现）。
+            //   所以这里恢复 SDK 原生动作：泵起 7200 组 → 老栈连 127.0.0.1:7200。
+            // ★ 2026-12-03 三修：回环 socket 只在没连齐时才重建。六条都已注册时重复调用会
+            //   在泵线程的 accept 队列里堆死连接（每端口只 accept 一次）；
+            //   部分缺失（实测只通 7200）时重建正好把还在 accept 的那五个补上。
+            if (ConnectManager.getInstance().isAllConnectSocketRegistered()) {
+                LogUtil.d(TAG, "loopback sockets already registered, keep them");
+            } else {
+                LogUtil.e(TAG, "loopback sockets missing, (re)starting them");
+                ConnectManager.getInstance().startAllConnectSocket();
+            }
             AOAConnectManager.getInstance().startAOAReadThread();
             numberProgress = 0;
 
@@ -313,6 +527,188 @@ public class AOAHostSetup {
         }
     }
 
+    /** 按端点地址取 bulk 端点（配件接口的端点顺序不保证，按索引取会抓到哑端点 → bulkTransfer -1）。 */
+    private static UsbEndpoint findEndpointByAddress(UsbInterface intf, int address) {
+        if (intf == null) {
+            return null;
+        }
+        for (int i = 0; i < intf.getEndpointCount(); i++) {
+            UsbEndpoint ep = intf.getEndpoint(i);
+            if (ep != null && ep.getAddress() == address
+                    && ep.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK) {
+                return ep;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 选 AOA 配件接口（带 0x81 bulk IN + 0x02 bulk OUT 端点对的那个）。
+     * 配件模式下 OnePlus 等设备同时挂「Android Accessory Interface + ADB Interface」，
+     * getInterface(0) 抓到 ADB 接口时 bulkTransfer 全部 -1（2026-12-03 实测踩坑）。
+     */
+    private static UsbInterface pickAoaInterface(UsbDevice device) {
+        if (device == null) {
+            return null;
+        }
+        // 1) 按 AOA 规范认接口：class/subclass/protocol = 0xFF/0xFF/0x00。
+        //    配件模式下设备常同时挂「Accessory + ADB」两个 vendor 口，ADB 口是
+        //    0xFF/0x42/0x01，按地址猜端点会把两者搞混（一加 15 实测：ADB 口是
+        //    0x82/0x02，配件口是 0x81/0x01 —— 地址完全撞不上规范）。
+        for (int i = 0; i < device.getInterfaceCount(); i++) {
+            UsbInterface intf = device.getInterface(i);
+            if (intf.getInterfaceClass() == 0xFF
+                    && intf.getInterfaceSubclass() == 0xFF
+                    && intf.getInterfaceProtocol() == 0x00) {
+                return intf;
+            }
+        }
+        // 2) 退一步：同时带 bulk IN 与 bulk OUT 的接口。
+        for (int i = 0; i < device.getInterfaceCount(); i++) {
+            UsbInterface intf = device.getInterface(i);
+            if (findBulkByDirection(intf, true) != null && findBulkByDirection(intf, false) != null) {
+                return intf;
+            }
+        }
+        return null;
+    }
+
+    /** 按方向取 BULK 端点（IN = 地址 bit7 置位）。地址不符合规范时的唯一可靠依据。 */
+    private static UsbEndpoint findBulkByDirection(UsbInterface intf, boolean in) {
+        if (intf == null) {
+            return null;
+        }
+        for (int i = 0; i < intf.getEndpointCount(); i++) {
+            UsbEndpoint ep = intf.getEndpoint(i);
+            if (ep != null && ep.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK) {
+                boolean isIn = (ep.getAddress() & UsbConstants.USB_DIR_IN) != 0;
+                if (isIn == in) {
+                    return ep;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * USB 掉线/重枚举后重新认领设备与端点（2026-12-03）。
+     * 手机端会周期性 reset USB（官方 App 日志里每隔十几秒一次），bulk 读失败后调本方法
+     * 重开连接即可续传；若手机掉回普通模式（ptp_adb），再发一次 AOA 切换等重枚举。
+     *
+     * @return true = 端点已就绪可继续 bulkTransfer；false = 设备不在/已发起切换，稍后重试
+     */
+    /**
+     * 看护循环（2026-12-03）：连接、端点都在，且设备列表里仍有配件设备，才算一条可用的 AOA 连接。
+     * 三者任一不成立 —— 掉线、手机重新枚举、端点被系统回收 —— 都交给 AOAConnectThread 重扫重建。
+     */
+    public boolean isConnectionUsable() {
+        if (mUsbDeviceConnection == null || mUsbEndpointIn == null || mUsbEndpointOut == null) {
+            return false;
+        }
+        if (mUsbManager == null) {
+            return false;
+        }
+        try {
+            for (UsbDevice d : mUsbManager.getDeviceList().values()) {
+                if (d.getVendorId() == VID_ACCESSORY) {
+                    return true;
+                }
+            }
+        } catch (Throwable t) {
+            LogUtil.e(TAG, "isConnectionUsable fail: " + t.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * USB 插拔事件入口（由 AOAAccessoryReceiver 调用）。
+     * 手机每次重新枚举都会先 DETACH 再 ATTACH —— 原来接收器只打日志，连接就停在旧设备上，
+     * 读线程在死连接上永远 ret=-1。这里掉线即清连接，看护循环随后重新 GET_PROTOCOL/ident/读。
+     */
+    public synchronized void onUsbDeviceEvent(boolean detached, String where) {
+        if (detached) {
+            LogUtil.e(TAG, "usb detached (" + where + "), dropping stale AOA connection");
+            uninitUsbDevice();
+        } else {
+            LogUtil.e(TAG, "usb attached (" + where + "), watchdog will rescan");
+        }
+    }
+
+    public synchronized boolean reacquire() {
+        try {
+            UsbDevice dev = mUsbDevice;
+            UsbDevice found = null;
+            for (UsbDevice d : mUsbManager.getDeviceList().values()) {
+                if (dev != null && dev.getSerialNumber() != null
+                        && dev.getSerialNumber().equals(d.getSerialNumber())) {
+                    found = d;
+                    break;
+                }
+            }
+            if (found == null) {
+                for (UsbDevice d : mUsbManager.getDeviceList().values()) {
+                    if (d.getVendorId() == VID_ACCESSORY) {
+                        found = d;
+                        break;
+                    }
+                }
+            }
+            if (found == null) {
+                // ★ 2026-12-03：设备暂时不在列表里（手机正在重新枚举）也必须把连接清空。
+                //   旧代码直接 return false，读线程继续在死连接上读，永远 -1。
+                LogUtil.e(TAG, "reacquire: device not in list, dropping stale connection");
+                uninitUsbDevice();
+                return false;
+            }
+            try {
+                if (mUsbDeviceConnection != null) {
+                    mUsbDeviceConnection.close();
+                }
+            } catch (Throwable ignored) {
+            }
+            mUsbDeviceConnection = null;
+            mUsbEndpointIn = null;
+            mUsbEndpointOut = null;
+            mUsbDevice = found;
+            mUsbDeviceConnection = mUsbManager.openDevice(found);
+            if (mUsbDeviceConnection == null) {
+                LogUtil.e(TAG, "reacquire: openDevice returned null, dropping connection");
+                uninitUsbDevice();
+                return false;
+            }
+            if (!isAccessoryMode()) {
+                // 手机退回了普通模式：这里只负责把它再切回配件模式。切完连接必然失效
+                // （设备会重新枚举），清空连接交给看护循环从零重建账号。
+                LogUtil.e(TAG, "reacquire: device back in normal mode, switching to AOA");
+                changeToAccessoryMode();
+                uninitUsbDevice();
+                return false;
+            }
+            UsbInterface aoaIntf = pickAoaInterface(found);
+            if (aoaIntf != null) {
+                mUsbInterface = aoaIntf;
+            }
+            mUsbDeviceConnection.claimInterface(mUsbInterface, true);
+            mUsbEndpointIn = findEndpointByAddress(mUsbInterface, BULK_ENDPOINT_IN);
+            mUsbEndpointOut = findEndpointByAddress(mUsbInterface, BULK_ENDPOINT_OUT);
+            if (mUsbEndpointIn == null || mUsbEndpointOut == null) {
+                mUsbEndpointIn = mUsbInterface.getEndpoint(BULK_ENDPOINT_IN_ADDRESS);
+                mUsbEndpointOut = mUsbInterface.getEndpoint(BULK_ENDPOINT_OUT_ADDRESS);
+            }
+            if (mUsbEndpointIn == null || mUsbEndpointOut == null) {
+                LogUtil.e(TAG, "reacquire: bulk endpoints not found, dropping connection");
+                uninitUsbDevice();
+                return false;
+            }
+            LogUtil.e(TAG, "reacquire OK: in=0x" + Integer.toHexString(mUsbEndpointIn.getAddress())
+                    + " out=0x" + Integer.toHexString(mUsbEndpointOut.getAddress()));
+            return true;
+        } catch (Throwable t) {
+            LogUtil.e(TAG, "reacquire fail: " + t.getMessage());
+            return false;
+        }
+    }
+
     public int bulkTransferIn(byte[] data, int len) {
         int ret = -1;
         int cnt = len;
@@ -325,7 +721,7 @@ public class AOAHostSetup {
             }
 
             if (len <= AOA_MAX_BUFFER_BYTES) {
-                ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointIn, data, len, TIME_OUT);
+                ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointIn, data, len, BULK_TIMEOUT);
                 if (ret < 0) {
                     LogUtil.e(TAG, "bulkTransferIn error 1: ret = " + ret);
                     throw new IOException();
@@ -336,7 +732,7 @@ public class AOAHostSetup {
             } else {
                 while (cnt > 0) {
                     readLen = cnt > AOA_MAX_BUFFER_BYTES ? AOA_MAX_BUFFER_BYTES : cnt;
-                    ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointIn, mDataBuffer, readLen, TIME_OUT);
+                    ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointIn, mDataBuffer, readLen, BULK_TIMEOUT);
                     if (ret < 0) {
                         LogUtil.e(TAG, "bulkTransferIn error 2: ret = " + ret);
                         throw new IOException();
@@ -376,7 +772,7 @@ public class AOAHostSetup {
             }
 
             if (len <= AOA_MAX_BUFFER_BYTES) {
-                ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointOut, data, len, TIME_OUT);
+                ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointOut, data, len, BULK_TIMEOUT);
                 if (ret <= 0) {
                     LogUtil.e(TAG, "bulkTransferOut error 1: ret = " + ret);
                     throw new IOException();
@@ -386,7 +782,7 @@ public class AOAHostSetup {
                 while (cnt > 0) {
                     readLen = cnt > AOA_MAX_BUFFER_BYTES ? AOA_MAX_BUFFER_BYTES : cnt;
                     System.arraycopy(data, dataLen, mDataBuffer, 0, readLen);
-                    ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointOut, mDataBuffer, readLen, TIME_OUT);
+                    ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointOut, mDataBuffer, readLen, BULK_TIMEOUT);
                     if (ret <= 0) {
                         LogUtil.e(TAG, "bulkTransferOut error 2: ret = " + ret);
                         throw new IOException();
@@ -546,10 +942,35 @@ public class AOAHostSetup {
         return true;
     }
 
+    /**
+     * 软重连（2026-12-03）：对**已经**处于配件模式的设备再发一次
+     * SEND_IDENT + START_ACCESSORY，强制手机重新枚举 USB。
+     *
+     * 为什么需要：手机端的 CarLife 服务（com.baidu.carlife）只在「检测到新的 CarLife
+     * 配件接入」时启动。上一个车机端（CarMore）被杀掉后，手机仍停在 accessory 模式，
+     * 系统不会再广播一次「插入」，于是手机端服务退出、手机关着 Car+ 的连接页等人点，
+     * 而主机侧 bulk 读永远 -1 —— 现象就是六条 TCP 全 ESTABLISHED、零字节、黑屏。
+     * 拔插数据线能解决，但用户不该被迫这么做，主机自己能触发重枚举。
+     *
+     * @return true = 已发出重枚举请求（随后 UsbDeviceConnection 会失效，等扫描重来）
+     */
+    public boolean reArmAccessory() {
+        if (mUsbDeviceConnection == null) {
+            LogUtil.e(TAG, "reArmAccessory skipped: no usb connection");
+            return false;
+        }
+        boolean idOk = sendIdentityStrings();
+        boolean startOk = startAccessoryMode();
+        LogUtil.e(TAG, "reArmAccessory: ident=" + idOk + ", startAccessory=" + startOk);
+        return startOk;
+    }
+
     public void resetUsb() {
-        LogUtil.d(TAG, "reset usb");
-        LogUtil.d(TAG, "reset usb by cmd");
-        ConnectNcmDriverClient.getInstance().writeDataToDriver(ConnectNcmDriverClient.USB_RESET);
+        // ★ 2026-12-03 禁用：这是给百度 NCM 硬件写的 USB_RESET。普通车机上它会把
+        //   USB 总线上的手机直接踢下线 —— 实测 DETACH/ATTACH 循环、AOA 会话反复重建。
+        //   调用方（AOAConnectManager.uninit / initUsbDevice 异常路径）在失败时清场用，
+        //   但「清场」不该拆物理链路。留空实现，日志保底。
+        LogUtil.e(TAG, "resetUsb skipped (was writing USB_RESET to NCM node)");
     }
 
     private String getTestCarlifeCmdMessage() {

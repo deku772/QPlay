@@ -33,9 +33,11 @@ import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.AppPermissions
 import android.content.res.Configuration
+import com.andrerinas.openheadunit.utils.ScreenOrientationLock
 import com.andrerinas.openheadunit.utils.Settings
 import android.os.SystemClock
 import com.andrerinas.openheadunit.utils.OwnScreenStart
+import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.SystemUI
 import com.bumptech.glide.Glide
 import com.miauto.app.DeviceDisplay
@@ -125,6 +127,11 @@ class MainActivity : BaseActivity() {
         clearBootLoopGuardIfOpenedByHand()
 
         setTheme(R.style.AppTheme)
+
+        // 首页「旋转显示」的持久化落点（2026-12-03）：必须在 setContentView 之前上锁，
+        // 否则先在竖屏量一遍、再转一次，会看到明显的重排闪烁。
+        ScreenOrientationLock.apply(this)
+
         val mainSettings = Settings(this)
         val isNightActive = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         if (mainSettings.appTheme == Settings.AppTheme.EXTREME_DARK ||
@@ -167,6 +174,15 @@ class MainActivity : BaseActivity() {
         // 掉）；**蓝牙权限**在这里判 —— 缺权限时 SDK 的 startAdvertise() 静默什么也不做。
         // 被任一道闸挡住后由 onResume 重试（用户从系统设置/权限弹窗回来）。
         ensureIcocaStarted()
+
+        // 模式持久化恢复（2026-12-03）：上次停在 CarLife，就把 SDK 预热起来 —— 只 init，
+        // **不自动跳投屏页**（那会盖住首页，用户看不到「打开投屏」按钮和配对信息）。
+        // CarPlay 档没有可起的链路（无 MFi 硬件就没有 CarPlay 会话），CarLink 由上面
+        // 的 ensureIcocaStarted() 起，所以这里只管 CarLife。
+        if (ProjectionMode.current(this) == ProjectionMode.CARLIFE) {
+            AppLog.i("CarLife: 恢复上次模式 —— 预热 SDK（不自动打开投屏页）")
+            com.andrerinas.openheadunit.carlife.CarLifeManager.init(applicationContext)
+        }
 
         setFullscreen()
 
@@ -316,6 +332,13 @@ class MainActivity : BaseActivity() {
      */
     private fun ensureIcocaStarted(): Boolean {
         val bridge = App.provide(this).icocaBridge
+        // 模式门（2026-12-03）：CarLife / CarPlay 模式下**不**起 ICCOA 链路。
+        // 切模式时已经把它停掉，这里若再起一次，手机会在 CarLife 模式下继续弹 CarWith 配对，
+        // 而车机主页显示的是 CarLife —— 用户看到的就是「两个模式互相打架」。
+        if (ProjectionMode.current(this) != ProjectionMode.CARLINK) {
+            AppLog.i("ICCOA: 当前投屏模式不是 CarLink —— 不起链")
+            return false
+        }
         if (bridge.isStarted) {
             // 只刷新「等待热点 / 热点就绪」这个界面状态：**不自动起链**（起链会让 SDK 接管热点）。
             // 用户从系统设置回来时，主屏会从「等待开启热点」变成「点连接继续」。

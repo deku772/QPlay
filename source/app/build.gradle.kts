@@ -251,11 +251,16 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
+        // 2026-12-03: 源文件统一 UTF-8（CarLifeManager.kt 原为 GBK，混合编码会让中文注释/文案乱码）。
+        encoding = "UTF-8"
     }
 
     kotlinOptions {
         (this as KotlinJvmOptions).let {
             it.jvmTarget = "1.8"
+            // CarPlay 协议栈（wheelplay）里 media/OpusEncoder 用了 ByteArray.toHexString()，
+            // 属于 Kotlin 的实验性 stdlib API，不显式 opt-in 会直接编译失败（2026-12-03）。
+            it.freeCompilerArgs = listOf("-opt-in=kotlin.ExperimentalStdlibApi")
         }
     }
 
@@ -354,6 +359,15 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0")
     implementation(project(":contract"))
 
+    // ── CarPlay 接收端协议栈（2026-12-03 从 DiPlay / xcertplay 移植，GPL-3.0）───────────
+    // bouncycastle：P-256 / Ed25519 / X25519 曲线运算，MFi 签名与 AirPlay 配对全靠它。
+    //   系统自带的 JCA 在 Android 7 上缺 X25519，且 MFi 要求 NONEwithECDSA 的 raw 签名，
+    //   自己实现容易踩 DER 编码的坑，直接用 BC 最稳。
+    // jmdns：AirPlay 的 Bonjour/_airplay._tcp 与 _raop._tcp 服务公告 —— iPhone 靠 mDNS
+    //   发现车机，没有它无线侧根本不会出现「CarPlay 可用」。
+    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    implementation("org.jmdns:jmdns:3.5.9")
+
     // Multidex
     implementation("androidx.multidex:multidex:2.0.1")
 
@@ -374,7 +388,10 @@ dependencies {
     implementation("com.github.topjohnwu.libsu:core:6.0.0")
 
     // CarLife SDK 依赖（百度 Apollo 开源，Apache-2.0）
-    implementation(fileTree("libs") { include("*.jar") })
+    // 2026-12-03：排除 libs/ 里的 bcprov-jdk15-146.jar（2011 年的老包，没有 X25519 /
+    // Ed25519 / ChaCha20-Poly1305）—— CarPlay 协议栈的 AirPlay 配对必须用新版
+    // bcprov-jdk18on，两者类名完全重叠，不排除会直接 duplicate class 构建失败。
+    implementation(fileTree("libs") { include("*.jar"); exclude("bcprov-*.jar") })
     implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation("com.github.topjohnwu.libsu:core:6.0.0")
 }

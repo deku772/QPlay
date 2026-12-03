@@ -87,6 +87,14 @@ public class AOAConnectManager {
 
     public void startAOAConnectThread() {
         try {
+            // ★ 2026-12-03：幂等。startConnectThread() 有两个入口 —— ConnectService.onCreate
+            //   （绑定成功就起）和 CarLifeManager.startConnect()（用户点「打开投屏」）。两边都调
+            //   会起两条 AOAConnectThread 抢同一台 USB 设备：一条正在 changeToAccessoryMode，
+            //   另一条同时 openDevice + claimInterface，结果是互踢、永远进不了 accessory 模式。
+            if (null != mAOAConnectThread && mAOAConnectThread.isAlive()) {
+                LogUtil.d(TAG, "AOAConnectThread already running, skip");
+                return;
+            }
             mAOAConnectThread = new AOAConnectThread();
             mAOAConnectThread.start();
         } catch (Exception e) {
@@ -110,6 +118,12 @@ public class AOAConnectManager {
 
     public void startAOAReadThread() {
         try {
+            // ★ 2026-12-03：幂等。看护循环重建连接时会再调一次，旧代码直接 new 第二条
+            //   读线程 —— 两条线程抢同一个 bulk IN 端点，数据被撕成两半。
+            if (mAOAReadThread != null) {
+                LogUtil.e(TAG, "AOAReadThread already running, skip re-create");
+                return;
+            }
             mAOAReadThread = new AOAReadThread();
             mAOAReadThread.start();
         } catch (Exception e) {
@@ -132,6 +146,13 @@ public class AOAConnectManager {
 
     public void startSocketReadThread() {
         try {
+            // ★ 2026-12-03 幂等：广播接收器和扫描线程都会走到 initUsbDevice → 这里。
+            //   第二次进来时 uninitUsbDevice 又不停这些线程，ServerSocket(7200/…) 全
+            //   EADDRINUSE → 六条读线程全建失败 → AOA 桥断 → 黑屏。已建就跳过。
+            if (mSocketReadThread != null) {
+                LogUtil.e(TAG, "SocketReadThreads already created, skip re-create");
+                return;
+            }
             mSocketReadThread =
                     new SocketReadThread(CommonParams.SOCKET_LOCALHOST_PORT, CommonParams.SERVER_SOCKET_NAME);
             mSocketReadThread.start();
@@ -217,13 +238,17 @@ public class AOAConnectManager {
             LogUtil.d(TAG, "Begin to connect carlife by AOA");
             AOAHostSetup.getInstance().initParams();
             try {
+                // ★ 2026-12-03：常驻看护循环。原来 scanUsbDevices() 首次成功就 break，
+                //   之后掉线、手机重新枚举、端点被回收全都没人管，读线程在死连接上永远 -1。
+                //   现在只有「连接确实可用」才跳过扫描，其余每秒重建一次（scanUsbDevices 自己
+                //   会做 GET_PROTOCOL/ident/START_ACCESSORY 与 claim+读线程的完整初始化）。
                 while (true) {
                     if (!isRunning) {
                         LogUtil.e(TAG, "Carlife Connect Cancled");
                         return;
                     }
-                    if (AOAHostSetup.getInstance().scanUsbDevices()) {
-                        break;
+                    if (!AOAHostSetup.getInstance().isConnectionUsable()) {
+                        AOAHostSetup.getInstance().scanUsbDevices();
                     }
                     sleep(SLEEP_TIME_MS);
                 }
@@ -242,6 +267,8 @@ public class AOAConnectManager {
         private int typeMsg = -1;
         private int lenMsg = -1;
         private int ret = -1;
+        /** 连续读失败次数（2026-12-03）：只在连续失败时才重置端点，避免忙循环拆会话。 */
+        private int miss = 0;
 
         public AOAReadThread() {
             LogUtil.d(TAG, "ReadThread Created");
@@ -264,20 +291,73 @@ public class AOAConnectManager {
                     }
 
                     ret = AOAHostSetup.getInstance().bulkTransferIn(msgHead, LEN_OF_MSG_HEAD);
+                    if (!isRunning) {
+                        return;
+                    }
                     if (ret < 0) {
-                        LogUtil.e(TAG, "bulkTransferIn fail 1");
-                        break;
+                        // ★ 2026-12-03 二次修正：不要每次失败都 reacquire。
+                        //   实测（一加 15，pid 2d01，配件端点 0x81/0x01）：手机端还没开始
+                        //   推数据时 bulk 读本来就返回 -1，旧代码立刻 close/reopen 端点，
+                        //   6ms 一轮把 accessory 会话反复重置 —— 永远等不到第一帧。
+                        //   改成先纯退避；连续 miss 达到 3 次才认为端点真丢了。
+                        miss++;
+                        LogUtil.e(TAG, "bulkTransferIn ret=" + ret + " (miss " + miss + ")");
+                        // ★ 2026-12-03：连接已被看护循环/插拔事件清空时不要再死循环读 ——
+                        //   直接退出，让 AOAConnectThread 重新扫到设备后重建连接和读线程。
+                        if (!AOAHostSetup.getInstance().isConnectionUsable()) {
+                            LogUtil.e(TAG, "AOA connection is gone, read thread exits for re-init");
+                            return;
+                        }
+                        if (miss == 3) {
+                            LogUtil.e(TAG, "3 misses in a row, reacquiring USB");
+                            AOAHostSetup.getInstance().reacquire();
+                        }
+                        // ★ 8 次 ≈ 14 秒一个字节都没有：不是端点问题，是手机端 CarLife
+                        //   服务没在这个 accessory 会话上跑（上一个车机端退出后手机停在
+                        //   accessory 模式，系统不会再广播一次「插入」）。主机侧主动发
+                        //   SEND_IDENT + START_ACCESSORY 逼手机重枚举，效果等同拔插线。
+                        // 间隔拉到 30 次（约 55 秒）：实测对**已在** accessory 模式的设备
+                        // 重发 START_ACCESSORY 不会触发重枚举（手机直接把请求吞掉），
+                        // 只作为「手机端服务意外退出」的兜底，别高频打扰用户拔插。
+                        // ★ 2026-12-03 三修：约 35 秒一个字节都没有，说明这条 accessory 会话
+                        //   已经废了（手机侧 CarLife 服务退出，或手机停在上一个车机端留下的
+                        //   会话里）。旧兜底 reArmAccessory() 对**已在**配件模式的设备无效
+                        //   （手机直接吞掉 START_ACCESSORY），还会再刷一轮 6 条 ident 把手机
+                        //   端 handshake 弄坏（实测 ACCESSORY_STRING_COUNT 从 6 累加到 11）。
+                        //   改为丢弃连接并退出读线程，交给常驻看护循环从头重建：
+                        //   GET_PROTOCOL → ident（仅在描述符不是我们的时候）→ START_ACCESSORY
+                        //   → claim + 起六条 socket → 新读线程。
+                        if (miss >= 20) {
+                            miss = 0;
+                            LogUtil.e(TAG, "no bytes for ~35s, dropping AOA session for a clean re-init");
+                            AOAHostSetup.getInstance().uninitUsbDevice();
+                            return;
+                        }
+                        try {
+                            Thread.sleep(300);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                        continue;
                     } else if (ret == 0) {
                         continue;
                     }
+                    miss = 0;
                     typeMsg = ByteConvert.bytesToInt(new byte[] { msgHead[0], msgHead[1], msgHead[2], msgHead[3] });
                     lenMsg = ByteConvert.bytesToInt(new byte[] { msgHead[4], msgHead[5], msgHead[6], msgHead[7] });
                     LogUtil.d(TAG, "typeMsg = " + typeMsg + ", lenMsg = " + lenMsg);
-                    
+
                     if (typeMsg < 1 || typeMsg > 6 || lenMsg < 8 || lenMsg > AOA_MAX_BYTES) {
-                        LogUtil.e(TAG, "typeMsg or lenMsg is error");
+                        LogUtil.e(TAG, "typeMsg or lenMsg is error, reacquiring USB");
                         ConnectClient.getInstance().setIsConnected(false);
-                        break;
+                        if (!AOAHostSetup.getInstance().reacquire()) {
+                            try {
+                                Thread.sleep(1000);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                        }
+                        continue;
                     }
 
                     if (msg.length < lenMsg) {
@@ -285,8 +365,15 @@ public class AOAConnectManager {
                     }
 
                     if (AOAHostSetup.getInstance().bulkTransferIn(msg, lenMsg) < 0) {
-                        LogUtil.e(TAG, "bulkTransferIn fail 2");
-                        break;
+                        LogUtil.e(TAG, "bulkTransferIn fail 2, reacquiring USB");
+                        if (!AOAHostSetup.getInstance().reacquire()) {
+                            try {
+                                Thread.sleep(1000);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                        }
+                        continue;
                     }
 
                     switch (typeMsg) {
@@ -316,6 +403,14 @@ public class AOAConnectManager {
             } catch (Exception e) {
                 LogUtil.e(TAG, "Exception when read data by AOA");
                 e.printStackTrace();
+            } finally {
+                // ★ 2026-12-03：读线程无论怎么退出都要把引用清空。否则
+                //   startAOAReadThread() 的幂等守卫会把看护循环重建出来的
+                //   「新读线程」永远挡在门外 —— 就是拔插后彻底僵死的直接原因。
+                if (mAOAReadThread == this) {
+                    mAOAReadThread = null;
+                    LogUtil.e(TAG, "AOAReadThread exited, reference cleared");
+                }
             }
         }
     }
@@ -503,8 +598,16 @@ public class AOAConnectManager {
                     }
 
                     if (AOAHostSetup.getInstance().bulkTransferOut(head, LEN_OF_MSG_HEAD, msg, lenMsg) < 0) {
-                        LogUtil.e(TAG, "bulkTransferOut fail");
-                        break;
+                        // ★ 2026-12-03：USB 重枚举瞬断是常态（官方 App 也每隔十几秒一次）。
+                        //   重新认领端点后重发一次，仍失败才丢这一帧继续 —— 别把泵线程整死，
+                        //   否则回环 TCP 侧的 CarLife+ 会话会空转到超时。
+                        LogUtil.e(TAG, "bulkTransferOut fail, reacquiring USB and retrying once");
+                        if (AOAHostSetup.getInstance().reacquire()
+                                && AOAHostSetup.getInstance().bulkTransferOut(head, LEN_OF_MSG_HEAD, msg, lenMsg) >= 0) {
+                            continue;
+                        }
+                        LogUtil.e(TAG, "bulkTransferOut still failing, dropping one frame");
+                        continue;
                     }
                 }
 

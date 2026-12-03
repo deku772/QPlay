@@ -179,6 +179,10 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     @Volatile
     private var started = false
 
+    /** 最近一次配对码下发的时刻（uptime），见 [shouldKeepPin]。 */
+    @Volatile
+    private var pinIssuedAtMs = 0L
+
     /** Starts (or restarts) the ICCOA link: SDK init once, then BLE advertising. */
     fun start() {
         hotspotGate.startWatching()
@@ -682,6 +686,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     override fun onPinCode(pinCode: String?, carDeviceName: String?) {
         // 不在这里落日志：IccoaManager.onPinCode 已按「空转期 5 分钟例报 / 会话期立即记」
         // 的节流策略记录，这里再打一遍就是每 30 秒两条重复行。状态更新照常。
+        if (!pinCode.isNullOrBlank()) pinIssuedAtMs = SystemClock.elapsedRealtime()
         _state.update {
             it.copy(phase = Phase.Pairing, pinCode = pinCode, carDeviceName = carDeviceName)
         }
@@ -713,9 +718,33 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         _state.update { current ->
             current.copy(
                 phase = phase,
-                pinCode = if (phase == Phase.Pairing) current.pinCode else null,
+                pinCode = if (shouldKeepPin(phase, current.pinCode)) current.pinCode else null,
             )
         }
+    }
+
+    /**
+     * 配对码在阶段迁移时要不要留着（2026-12-03 修「配对码一秒闪一次」）。
+     *
+     * 旧实现只认 [Phase.Pairing]，其它任何阶段一律清空。实机上手机的每次连接尝试失败都会
+     * 带来一串 `state=1/3`（→ [Phase.Advertising]）与 SDK 的重新下发配对码，于是界面每秒
+     * 经历一次「有码 → 没码 → 有码」，司机根本来不及看清六位数。
+     *
+     * 现在的口径：**配对码只在它真的失效时消失**——
+     *  · 会话建立（[Phase.Connected]）：码已被消费，必须收掉；
+     *  · 用户主动停机 / 断开 / 切通道 / 改画布：由各自的 `copy(pinCode = null)` 明确清，
+     *    不经过这里；
+     *  · 其余阶段（广播中、等待插线、Idle 回弹）只要码还在 [PIN_HOLD_MS] 有效期内就继续显示，
+     *    新码到了直接替换。
+     *
+     * 这样一次广播周期内的状态抖动不会再把码从屏幕上擦掉，而真正过期的码（超过
+     * [PIN_HOLD_MS] 没有新码下发）仍然会自己消失，不会让人对着一个死码输入。
+     */
+    private fun shouldKeepPin(phase: Phase, pin: String?): Boolean {
+        if (pin.isNullOrBlank()) return false
+        if (phase == Phase.Pairing) return true
+        if (phase == Phase.Connected || phase == Phase.Disconnected) return false
+        return SystemClock.elapsedRealtime() - pinIssuedAtMs <= PIN_HOLD_MS
     }
 
     private companion object {
@@ -724,5 +753,13 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
 
         /** `UCarConnectState.UCAR_DEVICE_BACK_TO_FOREGROUND` —— 手机回到投屏界面，6 的反向信号。 */
         const val UCAR_DEVICE_BACK_TO_FOREGROUND = 7
+
+        /**
+         * 配对码在「非 Pairing 阶段」的最长保留时间（2026-12-03）。
+         *
+         * 实机一次连接尝试失败 → 重播的周期最长 8 秒，成功输入一次六位数需要十几秒；
+         * 45 秒足够覆盖一次完整的「看一眼 → 在手机上输入」动作，又不会让一个死码长期挂着。
+         */
+        const val PIN_HOLD_MS = 45_000L
     }
 }

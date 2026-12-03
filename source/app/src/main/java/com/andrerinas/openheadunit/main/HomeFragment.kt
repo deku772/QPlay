@@ -2,12 +2,16 @@ package com.andrerinas.openheadunit.main
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -18,14 +22,16 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
+import com.andrerinas.openheadunit.carlife.CarLifeManager
 import com.andrerinas.openheadunit.carlife.CarLifeProjectionActivity
 import com.andrerinas.openheadunit.connection.IcocaBridge
 import com.andrerinas.openheadunit.icoca.IcocaProjectionActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.ProjectionMode
-import com.andrerinas.openheadunit.utils.SystemHome
+import com.andrerinas.openheadunit.utils.ScreenOrientationLock
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.utils.SystemHome
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.miauto.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
@@ -33,20 +39,25 @@ import kotlinx.coroutines.launch
 /**
  * The car's standby screen for MiAuto.
  *
- * Unlike DiAuto, whose standby screen drives an Android Auto connection, this screen is a status
- * board for the ICCOA CarLink (Xiaomi CarWith) link. The link advertises itself continuously, so
- * there is nothing to start: the screen simply mirrors the [IcocaBridge] phase and surfaces the
- * pairing code the moment the SDK issues one.
- *
- * That is why there are no "start pairing" / "pair with Bluetooth" buttons — the phone initiates
- * everything, exactly like HiCar and Honor CarLink. The only control that can appear is a
- * contextual "Open projection" button, and only while a phone is already connected, so that
- * backing out of the projection screen is not a dead end.
+ * 结构（2026-12-03 重构）：
+ *  · **一份布局**（`layout/fragment_home.xml`），横竖屏差异由 [applyResponsiveLayout] 在运行时决定。
+ *    此前的 `layout-port/` 副本长期没跟上，竖屏下模式按钮与全部 Tab 在视图层级里根本不存在 ——
+ *    那正是「代码里有、界面上没有」的根因。删掉副本后两者不可能再漂移。
+ *  · **三种投屏模式各有自己的档位**：[applyModeVisibility] 决定显示哪些 Tab，
+ *    [switchMode] 决定切过去时该起哪条链路（CarLink=ICCOA / CarLife=百度 AOA / CarPlay=无 MFi 硬件）。
+ *  · 配对码的显隐完全由 [IcocaBridge.State.pinCode] 驱动（含 45 秒保留期），不再随阶段抖动。
  */
 class HomeFragment : Fragment() {
+
     private val app get() = App.provide(requireContext())
 
     private lateinit var updateController: UpdatePromptController
+
+    /** 当前投屏模式；[render] 据此决定哪些控件有意义。 */
+    private var currentMode: ProjectionMode = ProjectionMode.CARLINK
+
+    /** 上一枚已画到屏幕上的配对码，用于「只在真的变了才记日志」。 */
+    private var lastShownPin: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.fragment_home, container, false)
@@ -58,43 +69,278 @@ class HomeFragment : Fragment() {
         setupModeSelection()
     }
 
-    /** 三模式选择（CarLink / CarLife / CarPlay）：切换即持久化 + 更新提示文本。 */
-    private fun setupModeSelection() {
-        val currentMode = ProjectionMode.current(requireContext())
-        updateModeHint(currentMode)
-        highlightModeButton(currentMode)
+    // ------------------------------------------------------------------
+    // 响应式：一份布局，两种排布
+    // ------------------------------------------------------------------
 
-        view?.findViewById<Button>(R.id.mode_carlink)?.setOnClickListener { switchMode(ProjectionMode.CARLINK) }
-        view?.findViewById<Button>(R.id.mode_carlife)?.setOnClickListener { switchMode(ProjectionMode.CARLIFE) }
-        view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener { switchMode(ProjectionMode.CARPLAY) }
+    /**
+     * 竖屏 / 窄屏下把「左右并排」的两行降级成上下堆叠，并收一点留白与字号。
+     *
+     * 判据用 `screenWidthDp < 600`：车机横屏面板普遍 ≥ 960dp，手机竖屏 411dp（1080/2.625），
+     * 两者不会误判。因为布局只有一份，这里只调 orientation 与 LayoutParams，
+     * 不碰任何 id —— 也就不会出现「某个方向少几个控件」。
+     */
+    private fun applyResponsiveLayout(view: View) {
+        val cfg = resources.configuration
+        val narrow = cfg.screenWidthDp < 600
+        // 横屏车机可用高度很小（1080x2340 手机横过来只有 393dp），30sp 的大标题 + 两段
+        // 说明会把整张卡片顶出首屏 —— 横屏时单独走「紧凑」档（2026-12-03）。
+        val short = cfg.screenHeightDp < 520
+        val pad = dp(if (short) 14 else if (narrow) 16 else 24)
+        view.findViewById<View>(R.id.home_root)?.setPadding(pad, pad, pad, pad)
+
+        view.findViewById<TextView>(R.id.headline)?.setTextSize(
+            TypedValue.COMPLEX_UNIT_SP,
+            if (short) 21f else if (narrow) 24f else 30f
+        )
+        view.findViewById<TextView>(R.id.description)?.setTextSize(
+            TypedValue.COMPLEX_UNIT_SP,
+            if (short) 13f else if (narrow) 14f else 16f
+        )
+        view.findViewById<TextView>(R.id.pairing_code)?.setTextSize(
+            TypedValue.COMPLEX_UNIT_SP, if (narrow) 44f else 48f
+        )
+
+        // 横屏（可用高 < 520dp）时把品牌 slogan 整块收起来：393dp 的高度里，标题 + 两段
+        // 说明要吃掉 250dp，剩下的空间连「选择投屏模式」都露不出来。车机横屏是常态，
+        // slogan 没必要常驻；卡片和操作区才是要看的（2026-12-03）。
+        view.findViewById<View>(R.id.headline)?.visibility = if (short) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.description)?.visibility = if (short) View.GONE else View.VISIBLE
+
+        // 横屏再把 2×2 操作区压成 1×4：两行按钮在 393dp 高度里要吃掉 160dp，
+        // 压成一行多出的 80dp 正好够卡片露出「状态 + 打开投屏」。
+        view.findViewById<LinearLayout>(R.id.action_row_1)?.let { row1 ->
+            val row2 = view.findViewById<LinearLayout>(R.id.action_row_2)
+            if (short && row2 != null && row2.visibility == View.VISIBLE && row2.childCount > 0) {
+                val moved = (0 until row2.childCount).map { row2.getChildAt(it) }
+                row2.removeAllViews()
+                moved.forEach { child ->
+                    (child.layoutParams as LinearLayout.LayoutParams).apply {
+                        width = 0
+                        weight = 1f
+                        marginStart = dp(8)
+                        topMargin = 0
+                    }
+                    row1.addView(child)
+                }
+                row2.visibility = View.GONE
+            }
+        }
+
+        // 状态 / 配对码 / 赞赏码：宽屏左右，窄屏上下。
+        view.findViewById<LinearLayout>(R.id.status_qr_row)?.let { row ->
+            val statusCol = row.findViewById<View>(R.id.status_col)
+            val qrCol = row.findViewById<View>(R.id.qr_col)
+            if (narrow) {
+                row.orientation = LinearLayout.VERTICAL
+                (statusCol.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = LinearLayout.LayoutParams.MATCH_PARENT
+                    weight = 0f
+                }
+                (qrCol.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = LinearLayout.LayoutParams.MATCH_PARENT
+                    weight = 0f
+                    marginStart = 0
+                    topMargin = dp(16)
+                }
+            } else {
+                row.orientation = LinearLayout.HORIZONTAL
+                (statusCol.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = 0
+                    weight = 1f
+                }
+                (qrCol.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = 0
+                    weight = 1f
+                    marginStart = dp(24)
+                    topMargin = 0
+                }
+            }
+        }
+
+        // IP 卡 / 连接指南：宽屏并排，窄屏堆叠。
+        view.findViewById<LinearLayout>(R.id.info_row)?.let { row ->
+            val ip = row.findViewById<View>(R.id.ip_card)
+            val guide = row.findViewById<View>(R.id.guide_card)
+            if (narrow) {
+                row.orientation = LinearLayout.VERTICAL
+                (ip.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = LinearLayout.LayoutParams.MATCH_PARENT
+                    weight = 0f
+                }
+                (guide.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = LinearLayout.LayoutParams.MATCH_PARENT
+                    weight = 0f
+                    marginStart = 0
+                    topMargin = dp(12)
+                }
+            } else {
+                row.orientation = LinearLayout.HORIZONTAL
+                (ip.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = 0
+                    weight = 1f
+                }
+                (guide.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = 0
+                    weight = 1f
+                    marginStart = dp(16)
+                    topMargin = 0
+                }
+            }
+        }
+
+        // 热点两颗按钮在窄屏上太窄：直接竖排。
+        view.findViewById<LinearLayout>(R.id.hotspot_row)?.let { row ->
+            if (narrow) {
+                row.orientation = LinearLayout.VERTICAL
+                for (i in 0 until row.childCount) {
+                    val lp = row.getChildAt(i).layoutParams as LinearLayout.LayoutParams
+                    lp.width = LinearLayout.LayoutParams.MATCH_PARENT
+                    lp.weight = 0f
+                    if (i > 0) {
+                        lp.marginStart = 0
+                        lp.topMargin = dp(8)
+                    }
+                }
+            }
+        }
     }
 
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    // ------------------------------------------------------------------
+    // 三模式选择
+    // ------------------------------------------------------------------
+
+    /** 三模式选择（CarLink / CarLife / CarPlay）：切换即持久化 + 换档位 + 起对应链路。 */
+    private fun setupModeSelection() {
+        currentMode = ProjectionMode.current(requireContext())
+        updateModeHint(currentMode)
+        highlightModeButton(currentMode)
+        applyModeVisibility(currentMode)
+        // 必须重画一次：onCreateView 之后的第一次 render 发生在 onResume 之前，那时 currentMode
+        // 还是默认值 CARLINK —— 只改高亮不重画的话，重启后会出现「模式按钮选的是 CarLife、
+        // 状态和按钮却是 CarLink 的」，看起来就是「选中的模式没保存」。
+        render(app.icocaBridge.state.value)
+
+        view?.findViewById<Button>(R.id.mode_carlink)?.setOnClickListener {
+            switchMode(ProjectionMode.CARLINK)
+        }
+        view?.findViewById<Button>(R.id.mode_carlife)?.setOnClickListener {
+            switchMode(ProjectionMode.CARLIFE)
+        }
+        view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener {
+            switchMode(ProjectionMode.CARPLAY)
+        }
+    }
+
+    /**
+     * 切模式：先把另一条链路彻底停掉，再起目标链路。
+     *
+     * 之前这里只写了 SharedPreferences —— 所以点 CarLife / CarPlay「没什么区别反应」：
+     * 界面状态变了，链路一条没动。现在三条路各自有真实的动作。
+     */
     private fun switchMode(mode: ProjectionMode) {
+        if (mode == currentMode) {
+            // 重复点同一个模式：当作「重试一次」，但仍然不打断正在跑的会话。
+            AppLog.i("HomeFragment: mode already $mode — ignoring")
+            return
+        }
+        val previous = currentMode
+        currentMode = mode
         ProjectionMode.save(requireContext(), mode)
+        AppLog.i("HomeFragment: mode $previous -> $mode")
+
+        when (mode) {
+            ProjectionMode.CARLINK -> {
+                // CarLife 侧先收干净，避免两个 SDK 同时抢 USB/AOA。
+                runCatching { CarLifeManager.disconnect() }
+                if (!app.icocaBridge.isStarted) {
+                    (activity as? MainActivity)?.let { MainActivityBridge.startLink(it) }
+                }
+            }
+
+            ProjectionMode.CARLIFE -> {
+                // ICCOA 彻底停：广播停掉，手机不会再弹 CarWith 配对。
+                if (app.icocaBridge.isStarted) app.icocaBridge.disconnectSession()
+                CarLifeManager.init(requireContext().applicationContext)
+                // 无线档：首页就把 UDP 7999 监听挂上 —— 手机端一打开 CarLife 就会广播，
+                // 车机停在首页也能直接连上，不必先点「打开投屏」再等（2026-12-03）。
+                if (!app.settings.usbLinkPreferred) {
+                    runCatching {
+                        com.baidu.carlifevehicle.connect.WifiConnectManager
+                            .getInstance().startWifiConnectThread()
+                    }
+                }
+            }
+
+            ProjectionMode.CARPLAY -> {
+                // 没有 MFi 芯片就不可能有 CarPlay 会话；把两条链路都停掉，别让用户对着
+                // 一个永远连不上的界面等。
+                runCatching { CarLifeManager.disconnect() }
+                if (app.icocaBridge.isStarted) app.icocaBridge.disconnectSession()
+            }
+        }
+
         updateModeHint(mode)
         highlightModeButton(mode)
-        AppLog.i("HomeFragment: mode switched to $mode")
+        applyModeVisibility(mode)
+        render(app.icocaBridge.state.value)
+    }
+
+    /**
+     * 按模式显示对应档位（用户 2026-12-03：「不同的模式应该用的 tab 不一样」）。
+     *
+     *  · CarLink：连接方式（无线/有线）+ 分辨率（2K/1080p）+ 帧率（30/60）+ 热点 —— 全套可调，
+     *    因为这几项都由 ICCOA 的 UCarConfig 决定，改档要重连。
+     *  · CarLife：**无线 / 有线都能走**（2026-12-03 修正）。无线不是 Wi-Fi Direct，
+     *    而是「手机与车机在同一局域网 + 手机端 CarLife App 往 UDP 7999 发广播」，
+     *    车机收到广播后取手机 IP 连 6 条 TCP（7240/8240 等）。所以这里给「连接方式」这一个 Tab，
+     *    分辨率/帧率仍由手机端协商，不显示。
+     *  · CarPlay：本机无 MFi 硬件，全部隐藏。
+     */
+    private fun applyModeVisibility(mode: ProjectionMode) {
+        val v = view ?: return
+        val carlink = mode == ProjectionMode.CARLINK
+        val carlife = mode == ProjectionMode.CARLIFE
+        // 连接方式（无线/有线）两档都用得上：CarLink 是 ICCOA 的 BLE/热点，CarLife 是
+        // AOA 线缆 / 同一局域网 UDP 广播。分辨率、帧率、热点这三块仍然只属于 CarLink。
+        v.findViewById<View>(R.id.block_link_mode)?.visibility =
+            if (carlink || carlife) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.block_resolution)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.block_fps)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.hotspot_notice)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.hotspot_row)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.refresh_pin_button)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        if (!carlink) v.findViewById<View>(R.id.pairing_code_block)?.visibility = View.GONE
     }
 
     private fun highlightModeButton(mode: ProjectionMode) {
         val ctx = requireContext()
-        view?.findViewById<Button>(R.id.mode_carlink)?.setBackgroundColor(
-            if (mode == ProjectionMode.CARLINK) ctx.getColor(com.andrerinas.openheadunit.R.color.da_accent) else ctx.getColor(com.andrerinas.openheadunit.R.color.da_surface)
-        )
-        view?.findViewById<Button>(R.id.mode_carlife)?.setBackgroundColor(
-            if (mode == ProjectionMode.CARLIFE) ctx.getColor(com.andrerinas.openheadunit.R.color.da_accent) else ctx.getColor(com.andrerinas.openheadunit.R.color.da_surface)
-        )
-        view?.findViewById<Button>(R.id.mode_carplay)?.setBackgroundColor(
-            if (mode == ProjectionMode.CARPLAY) ctx.getColor(com.andrerinas.openheadunit.R.color.da_accent) else ctx.getColor(com.andrerinas.openheadunit.R.color.da_surface)
-        )
+        val accent = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_accent))
+        val surface = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_surface))
+        val selected = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_background))
+        val normal = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_text))
+        listOf(
+            R.id.mode_carlink to ProjectionMode.CARLINK,
+            R.id.mode_carlife to ProjectionMode.CARLIFE,
+            R.id.mode_carplay to ProjectionMode.CARPLAY,
+        ).forEach { (id, m) ->
+            view?.findViewById<Button>(id)?.let { button ->
+                val on = m == mode
+                button.backgroundTintList = if (on) accent else surface
+                button.setTextColor(if (on) selected else normal)
+            }
+        }
     }
 
     private fun updateModeHint(mode: ProjectionMode) {
         val hint = view?.findViewById<TextView>(R.id.mode_hint) ?: return
         hint.text = when (mode) {
-            ProjectionMode.CARLINK -> getString(R.string.mode_carlink_desc)
-            ProjectionMode.CARLIFE -> getString(R.string.mode_carlife_desc)
-            ProjectionMode.CARPLAY -> getString(R.string.mode_carplay_desc)
+            ProjectionMode.CARLINK -> getString(R.string.mode_hint_carlink)
+            ProjectionMode.CARLIFE -> getString(R.string.mode_hint_carlife)
+            ProjectionMode.CARPLAY -> getString(R.string.mode_hint_carplay)
         }
     }
 
@@ -124,8 +370,8 @@ class HomeFragment : Fragment() {
             setTextIsSelectable(true) // 长按可复制微信号
             setPadding(pad, 0, pad, pad)
         }
-        val container = android.widget.LinearLayout(requireContext()).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
+        val container = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER_HORIZONTAL
             addView(image)
             addView(wechat)
@@ -139,7 +385,6 @@ class HomeFragment : Fragment() {
     /**
      * 首页常驻显示车机在已连接 WiFi 上的 IP + adb 端口 5555，省掉另开工具查地址。
      * 用 station IP（不是热点/AP 地址）—— adb connect <ip>:5555 走的就是这个网段。
-     * 读不到时给一句提示而不是空白，避免司机误以为功能坏了。
      */
     private fun updateIpAddress() {
         val root = view ?: return
@@ -150,6 +395,7 @@ class HomeFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {
+        applyResponsiveLayout(view)
         updateIpAddress()
         // 首页左上角：品牌名后直接跟版本号（0.2.9.6 用户要求，便于一眼确认装的是哪版）。
         view.findViewById<TextView>(R.id.version_label)?.text =
@@ -169,10 +415,17 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.update_check_button)?.setOnClickListener {
             updateController.start()
         }
-        // 无线/有线 Tab（iCAR03，2026-11-17 用户决策：通道严格互斥，切 Tab 即生效）：
-        // · 选无线 → 关 USB 检测（插线不抢连接），只走 BLE 广播 + P2P/热点；
-        // · 选有线 → 停广播（手机扫不到、不会弹窗），只开 USB 检测，插线即连；拔线即停不回无线。
-        // 切换时若另一条通道正连着（方案 A）：立即断开会话再按新通道重启链路。
+        // 旋转显示（2026-12-03 用户要求）：一键 横↔竖，界面与投屏画布一起转，落盘持久化。
+        view.findViewById<View>(R.id.rotate_button)?.setOnClickListener {
+            val nowLandscape = ScreenOrientationLock.toggle(requireActivity())
+            Toast.makeText(
+                requireContext(),
+                if (nowLandscape) R.string.home_rotate_toast_landscape
+                else R.string.home_rotate_toast_portrait,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        // 无线/有线 Tab（iCAR03，2026-11-17 用户决策：通道严格互斥，切 Tab 即生效）。
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.link_mode_tabs)?.let { tabs ->
             tabs.check(if (app.settings.usbLinkPreferred) R.id.link_mode_usb else R.id.link_mode_wireless)
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -182,13 +435,17 @@ class HomeFragment : Fragment() {
                 app.settings.usbLinkPreferred = wantUsb
                 AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线" else "无线"}（严格互斥：断开当前连接并切换通道）")
                 app.icocaBridge.switchLinkChannel(wantUsb)
+                // CarLife 之前完全没接这个 Tab：切了链路 CarLife 会话照旧跑在旧链路上，
+                // 用户看到的就是「切换无线和有线没区别」（2026-12-03）。这里把旧会话断掉，
+                // 回到投屏页会按新档位重新 startConnect。
+                if (CarLifeManager.isSessionActive() || CarLifeManager.state.value.connected) {
+                    runCatching { CarLifeManager.disconnect() }
+                    AppLog.i("Home: 已断开 CarLife 旧链路，回投屏页按新档位重连")
+                }
                 render(app.icocaBridge.state.value)
             }
         }
-        // 分辨率档（iCAR03，2026-11-17）：主页直接选 2K/1080p，默认 2K（把协商画布等比
-        // 放大到长边 2560，手机端按更高分辨率编码、车机缩放显示）；1080p = 面板原生档。
-        // 画布在 SDK init 时定死 → 改档需重连生效：正在会话则立即断开（与通道切换同一套
-        // 语义），下次连接按新档协商。
+        // 分辨率档（iCAR03，2026-11-17）：改档需重连生效。
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_resolution_tabs)?.let { tabs ->
             tabs.check(if (app.settings.castResolution == 1) R.id.cast_resolution_1080 else R.id.cast_resolution_2k)
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -202,23 +459,19 @@ class HomeFragment : Fragment() {
                 render(app.icocaBridge.state.value)
             }
         }
-        // 投屏帧率快捷档（移植自 ICCOA demo 的配置驱动理念）：30/60 直接切，与设置页 castFps 同源。
-        // 只写偏好即可 —— buildConfig 在下次 SDK init/重连时读取；会话中不打断当前连接。
+        // 投屏帧率快捷档：只写偏好，下次 SDK init/重连时读取；会话中不打断当前连接。
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_fps_tabs)?.let { tabs ->
             tabs.check(if (app.settings.castFps == 60) R.id.cast_fps_60 else R.id.cast_fps_30)
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
-                val want60 = checkedId == R.id.cast_fps_60
-                val fps = if (want60) 60 else 30
+                val fps = if (checkedId == R.id.cast_fps_60) 60 else 30
                 if (app.settings.castFps == fps) return@addOnButtonCheckedListener
                 app.settings.castFps = fps
                 AppLog.i("Home: 投屏帧率 → ${fps}fps（下次连接生效）")
                 render(app.icocaBridge.state.value)
             }
         }
-        // 热点控制工具（iCAR03，2026-11-29 由「关闭工具」更名为「控制工具」）：「热点控制工具」App（com.icar03.hotspot）内置分发。
-        // 已装 → 直接拉起；未装 → assets 复制 APK 后走 InstallDispatcher（root/Shizuku 静默装，
-        // 否则系统安装界面 —— 与应用内 OTA 同一条通道，首次需一次性「允许安装未知应用」授权）。
+        // 热点控制工具：「热点控制工具」App（com.icar03.hotspot）内置分发。
         view.findViewById<View>(R.id.hotspot_tool_button)?.setOnClickListener {
             val ctx = requireContext().applicationContext
             if (com.miauto.app.HotspotToolInstaller.installed(ctx)) {
@@ -237,37 +490,43 @@ class HomeFragment : Fragment() {
                 )
             }
         }
-        // 手动打开系统热点设置（iCAR03，2026-11-29）：车机 ROM 各异，内置「热点控制工具」未必
-        // 适配所有机型；给一个直连系统热点页的入口，让用户自行打开并固定热点（仅提示、不强制）。
+        // 手动打开系统热点设置：车机 ROM 各异，给一个直连系统热点页的兜底入口。
         view.findViewById<View>(R.id.hotspot_system_settings_button)?.setOnClickListener {
             com.andrerinas.openheadunit.utils.SystemIntentLauncher.open(
                 requireContext(),
-                android.content.Intent("com.android.settings.WIFI_TETHER_SETTINGS")
+                Intent("com.android.settings.WIFI_TETHER_SETTINGS")
             )
         }
-        // Going back to the car does not tear down a connection or disable reconnect. It must
-        // actually reach the car's own launcher though — moveTaskToBack() only revealed whatever
-        // happened to be behind us (often this very app, when a service started it at boot).
         view.findViewById<View>(R.id.exit_button).setOnClickListener {
             SystemHome.go(requireContext())
         }
         view.findViewById<View>(R.id.wifi_button).setOnClickListener { openProjection() }
-        // Disconnect lives here rather than on the mirror: the projection page is a full-screen
-        // phone image with no room for a control that cannot be mis-hit (an overlay button there
-        // swallowed its own taps and leaked the rest to the phone). Ends the session *and* stops
-        // the link — no auto-reconnect — so the card flips to "Disconnected" + "Connect".
         view.findViewById<View>(R.id.disconnect_button)?.setOnClickListener {
-            AppLog.i("Home: disconnect tapped — ending the session")
-            app.icocaBridge.disconnectSession()
+            if (currentMode == ProjectionMode.CARLIFE) {
+                // CarLife 的断开控制放在启动页（2026-12-03 用户要求，替代投屏页悬浮按钮）。
+                AppLog.i("Home: CarLife 断开连接（启动页按钮）")
+                CarLifeManager.disconnect()
+                renderCarLifeSessionUi()
+            } else {
+                AppLog.i("Home: disconnect tapped — ending the session")
+                app.icocaBridge.disconnectSession()
+            }
         }
-        // Manual "Connect": the link is deliberately stopped after a user-initiated disconnect
-        // (no advertising at all, so the phone cannot come back by itself). This is the only way
-        // to bring it back — hence a first-class button rather than a settings item.
-        //
-        // 三种「没在广播」的态共用这颗按钮，语义各不相同：
-        //   已断开 → 恢复广播（`connect()`）；等待热点 → 去系统设置开热点；
-        //   热点已就绪 → **现在才起链**（热点开关归用户，MiAuto 不自动接管）。
+        // Manual Connect：三种「没在广播」的态共用这颗按钮；CarLife 模式下它变成「打开 CarLife 投屏」。
         view.findViewById<View>(R.id.connect_button)?.setOnClickListener {
+            when (currentMode) {
+                ProjectionMode.CARLIFE -> {
+                    // 「打开投屏」：会话已在跑就直接回投屏页（不再重置链路）；
+                    // 断开连接用下面那颗「断开连接」按钮（2026-12-03 用户要求：控制放在启动页）。
+                    openCarLifeProjection()
+                    return@setOnClickListener
+                }
+                ProjectionMode.CARPLAY -> {
+                    openCarPlayProjection()
+                    return@setOnClickListener
+                }
+                ProjectionMode.CARLINK -> Unit
+            }
             when (app.icocaBridge.state.value.phase) {
                 IcocaBridge.Phase.WaitingForHotspot -> (activity as? MainActivity)?.retryLinkStart()
                 IcocaBridge.Phase.HotspotReady -> (activity as? MainActivity)?.startLinkFromReady()
@@ -276,16 +535,25 @@ class HomeFragment : Fragment() {
                 }
             }
         }
-        // Manual "refresh pairing code". The link already re-broadcasts itself every 30 seconds,
-        // but a car has no keyboard and a phone whose dialog was dismissed will not come back on
-        // its own — this gives the driver an immediate retry without waiting out the cycle.
+        // 长按 = CarPlay 能力自检（列缺项）。主流程不占入口，诊断收在长按里。
+        view.findViewById<View>(R.id.connect_button)?.setOnLongClickListener {
+            if (currentMode == ProjectionMode.CARPLAY) {
+                showCarPlayDiagnostics()
+                true
+            } else {
+                false
+            }
+        }
+        // 手动刷新配对码：立刻重播一次，不必等 30 秒看门狗。
         view.findViewById<View>(R.id.refresh_pin_button)?.setOnClickListener {
             app.icocaBridge.refreshPairing()
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                app.icocaBridge.state.collect { render(it) }
+                launch { app.icocaBridge.state.collect { render(it) } }
+                // CarLife 会话状态（2026-12-03）：启动页按钮要在「打开投屏 ⇄ 断开连接」之前切换。
+                launch { CarLifeManager.state.collect { renderCarLifeSessionUi() } }
             }
         }
 
@@ -299,37 +567,33 @@ class HomeFragment : Fragment() {
     /**
      * Paints one link state onto the standby screen.
      *
-     * The pairing code is driven purely by the presence of a code, not by the phase: the SDK hands
-     * one out a moment after the phone starts pairing and withdraws it once the session is up, so
-     * keying the visibility off the value itself keeps the card from flickering through phases.
+     * 配对码：只由 `state.pinCode` 是否存在决定显隐。保留期在 [IcocaBridge.updatePhase] 里，
+     * 一次连接尝试失败引起的 `Advertising ⇄ Pairing` 抖动不会再让码闪掉。
      */
     private fun render(state: IcocaBridge.State) {
         val view = view ?: return
+        val carlink = currentMode == ProjectionMode.CARLINK
 
-        val status = when (state.phase) {
-            IcocaBridge.Phase.Idle,
-            IcocaBridge.Phase.Advertising -> getString(R.string.da_ready)
+        val status = when {
+            currentMode == ProjectionMode.CARLIFE -> getString(R.string.mode_carlife)
+            currentMode == ProjectionMode.CARPLAY -> getString(R.string.mode_carplay)
+            else -> when (state.phase) {
+                IcocaBridge.Phase.Idle,
+                IcocaBridge.Phase.Advertising -> getString(R.string.da_ready)
 
-            // 有线档：车机不广播、只等数据线 —— 说「等待手机连接」会让司机去手机上找这台车。
-            IcocaBridge.Phase.AwaitingUsb -> getString(R.string.da_waiting_usb)
-
-            // 车载热点模式但热点没开：车机**没有**在广播，说「就绪」会让司机拿着手机白等。
-            IcocaBridge.Phase.WaitingForHotspot -> getString(R.string.da_waiting_hotspot)
-            // 热点已开但还没起链（等用户点连接）—— 同样不是在广播，不能显示「等待手机连接」。
-            IcocaBridge.Phase.HotspotReady -> getString(R.string.da_hotspot_ready)
-            IcocaBridge.Phase.Disconnected -> getString(R.string.da_stopped)
-            IcocaBridge.Phase.Pairing -> getString(R.string.da_connecting)
-            IcocaBridge.Phase.Connected -> getString(R.string.da_connected)
+                IcocaBridge.Phase.AwaitingUsb -> getString(R.string.da_waiting_usb)
+                IcocaBridge.Phase.WaitingForHotspot -> getString(R.string.da_waiting_hotspot)
+                IcocaBridge.Phase.HotspotReady -> getString(R.string.da_hotspot_ready)
+                IcocaBridge.Phase.Disconnected -> getString(R.string.da_stopped)
+                IcocaBridge.Phase.Pairing -> getString(R.string.da_connecting)
+                IcocaBridge.Phase.Connected -> getString(R.string.da_connected)
+            }
         }
         view.findViewById<TextView>(R.id.connection_status)?.text = status
 
-        // 热点提示（iCAR03，2026-11-29 修订：车载热点改为推荐方式）：
-        // · 「车载热点」连接方式（ap）：热点开着是正常态，给正向提示；关着时明确提示去打开并固定
-        //   ——不再要求用户关闭（关掉反而连不上）；
-        // · Wi-Fi 直连（p2p）：热点与 P2P 抢射频，开着用温和文案提醒「可能连不上」，仅作建议；
-        // · USB 有线档：不抢射频，只提示热点已关。
-        // 任一档都不阻塞连接动作 —— 热点开关只是提示，用户可自行决定。
+        // 热点提示（iCAR03，2026-11-29 修订：车载热点改为推荐方式）。非 CarLink 模式不显示。
         view.findViewById<TextView>(R.id.hotspot_notice)?.let { notice ->
+            if (!carlink) return@let
             val carHotspotMode = !app.settings.usbLinkPreferred &&
                 app.settings.wifiConnectionMode == 3 && app.settings.nativeApTransport == 1
             val hotspotState = com.miauto.app.CarHotspotStatus.probe(requireContext())
@@ -340,12 +604,10 @@ class HomeFragment : Fragment() {
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_ok))
                 }
                 carHotspotMode && hotspotState == com.miauto.app.HotspotState.UNKNOWN -> {
-                    // 部分车机 ROM 读不到 AP 状态：不能断言「已关闭」，只提示自行确认。
                     notice.setText(R.string.hotspot_ap_unknown_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
                 }
                 carHotspotMode -> {
-                    // 车载热点方式但热点没开：这是最常见的「配好了却连不上」原因，给出可执行指引。
                     notice.setText(R.string.hotspot_ap_off_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
                 }
@@ -354,7 +616,6 @@ class HomeFragment : Fragment() {
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
                 }
                 else -> {
-                    // USB 档不关心热点；只有 Wi-Fi 直连档才用「热点已关，射频可用」这句。
                     notice.setText(
                         if (app.settings.usbLinkPreferred) R.string.hotspot_usb_notice
                         else R.string.hotspot_off_notice
@@ -364,7 +625,7 @@ class HomeFragment : Fragment() {
             }
         }
 
-        // 热点关闭工具按钮：装好后从「安装」翻成「打开」（installer 只装不拉起，装完给个明确入口）。
+        // 热点控制工具按钮：装好后从「安装」翻成「打开」。
         view.findViewById<TextView>(R.id.hotspot_tool_button)?.let { button ->
             button.setText(
                 if (com.miauto.app.HotspotToolInstaller.installed(requireContext()))
@@ -372,73 +633,182 @@ class HomeFragment : Fragment() {
             )
         }
 
-        // Null-tolerant lookups: the layout has an orientation-specific variant, and a missing view
-        // must never take the standby screen down while it is the only thing the driver can see.
+        // 配对码块：非 CarLink 模式一律不显示（CarLife 无码，CarPlay 无会话）。
         val code = state.pinCode
-        val codeBlock = view.findViewById<View>(R.id.pairing_code_block)
-        if (codeBlock != null) {
-            if (code.isNullOrBlank()) {
-                codeBlock.visibility = View.GONE
-            } else {
-                view.findViewById<TextView>(R.id.pairing_code)?.text = code
-                codeBlock.visibility = View.VISIBLE
+        view.findViewById<View>(R.id.pairing_code_block)?.let { block ->
+            val show = carlink && !code.isNullOrBlank()
+            if (show) view.findViewById<TextView>(R.id.pairing_code)?.text = code
+            block.visibility = if (show) View.VISIBLE else View.GONE
+            // 只在「码真的变了 / 显隐真的变了」时落一行日志：判断「码是不是每 1 秒换一个」
+            // 只能靠这条，SDK 侧的 onPinCode 是 5 分钟节流过的。
+            if (show && code != lastShownPin) {
+                AppLog.i("Home: 配对码显示 → $code")
+                lastShownPin = code
+            } else if (!show && lastShownPin != null) {
+                AppLog.i("Home: 配对码隐藏（上一枚 $lastShownPin）")
+                lastShownPin = null
             }
         }
 
         val connected = state.phase == IcocaBridge.Phase.Connected
         view.findViewById<View>(R.id.wifi_button)?.visibility =
-            if (connected) View.VISIBLE else View.GONE
+            if (carlink && connected) View.VISIBLE else View.GONE
 
-        // Disconnecting only makes sense while there is a session to end.
         view.findViewById<View>(R.id.disconnect_button)?.visibility =
-            if (connected) View.VISIBLE else View.GONE
+            if (carlink && connected) View.VISIBLE
+            else if (currentMode == ProjectionMode.CARLIFE && CarLifeManager.isSessionActive()) View.VISIBLE
+            else View.GONE
 
-        // Stopped by the user: the car is no longer advertising, so "Connect" is the only way back.
-        // 「等待开启车载热点」「热点已就绪」同属「没在广播」—— 复用这颗按钮，文案与动作按阶段区分。
-        // 阶段与「SDK 是否真的起链」的一致性由 IcocaBridge.refreshHotspotReadiness() 统一收敛：
-        // 热点恢复时它以 isAdvertisingArmed 为准把界面拉回 HotspotReady。这里只读 state，
-        // 不再额外读实时字段兜底 —— 冷启动 / 刚点连接的窗口会把正常起链误判成「还没连接」。
         val stopped = state.phase == IcocaBridge.Phase.Disconnected
         val waitingHotspot = state.phase == IcocaBridge.Phase.WaitingForHotspot
         val hotspotReady = state.phase == IcocaBridge.Phase.HotspotReady
+
+        // CarLife / CarPlay 模式下这颗按钮是模式入口，不是「恢复广播」。
         view.findViewById<View>(R.id.connect_button)?.let { button ->
-            button.visibility = if (stopped || waitingHotspot || hotspotReady) View.VISIBLE else View.GONE
-            (button as? TextView)?.setText(
-                if (waitingHotspot) R.string.hotspot_gate_open_settings else R.string.da_reconnect
-            )
+            if (!carlink) {
+                // CarPlay 档这颗按钮 = 「跑一次能力自检」，告诉用户缺哪几项硬件，
+                // 而不是点一下就弹一句「不支持」（那样等于什么都没说）。
+                button.visibility = View.VISIBLE
+                (button as? TextView)?.setText(
+                    if (currentMode == ProjectionMode.CARPLAY) R.string.home_carplay_check
+                    else R.string.da_open
+                )
+            } else {
+                button.visibility = if (stopped || waitingHotspot || hotspotReady) View.VISIBLE else View.GONE
+                (button as? TextView)?.setText(
+                    if (waitingHotspot) R.string.hotspot_gate_open_settings else R.string.da_reconnect
+                )
+            }
         }
 
-        // Refresh is pointless once a session is up, so it is the mirror image of "Open projection".
-        // While stopped, waiting for the hotspot or holding a ready one, there is nothing to
-        // refresh either — advertising is off entirely. Same for the wired tab: no broadcast to
-        // refresh, so the button would only ever report a failure.
+        // 刷新配对码：会话中 / 停机 / 等热点 / 有线档都没有广播可刷。
         view.findViewById<View>(R.id.refresh_pin_button)?.visibility =
-            if (connected || stopped || waitingHotspot || hotspotReady ||
+            if (!carlink) View.GONE
+            else if (connected || stopped || waitingHotspot || hotspotReady ||
                 state.phase == IcocaBridge.Phase.AwaitingUsb
             ) View.GONE else View.VISIBLE
 
-        // The instructions under the card change with the state: while stopped, telling the driver
-        // to "open CarWith and tap this car" would be actively wrong — the car is not advertising.
-        view.findViewById<TextView>(R.id.hint_text)?.setText(
-            when {
-                stopped -> R.string.da_stopped_hint
-                waitingHotspot -> R.string.da_waiting_hotspot_hint
-                hotspotReady -> R.string.da_hotspot_ready_hint
-                state.phase == IcocaBridge.Phase.AwaitingUsb -> R.string.da_waiting_usb_hint
-                // 有线档：车机已完全静默，插线是唯一入口 —— 给司机的主指引就是插线。
-                app.settings.usbLinkPreferred -> R.string.link_mode_usb_hint
-                else -> R.string.da_hint
+        // 说明文本：三种模式各说各的。CarPlay 的结论已经在 mode_hint 里写全，
+        // 同一段话在卡片里连出两遍没有意义 —— 底部那条直接收起。
+        view.findViewById<TextView>(R.id.hint_text)?.let { hint ->
+            hint.visibility = if (currentMode == ProjectionMode.CARPLAY) View.GONE else View.VISIBLE
+            // CarLife 无线档要把本机 Wi-Fi 地址写出来：广播是 UDP、只在同一网段可见，
+            // 用户不确认这件事就永远等不到连接（2026-12-03）。
+            val cardLifeWireless = currentMode == ProjectionMode.CARLIFE &&
+                !app.settings.usbLinkPreferred
+            val text: CharSequence = when {
+                cardLifeWireless -> getString(
+                    R.string.da_hint_carlife_wireless,
+                    com.andrerinas.openheadunit.utils.NetworkAddresses
+                        .stationIpv4(requireContext()) ?: getString(R.string.home_ip_unavailable)
+                )
+                currentMode == ProjectionMode.CARLIFE -> getString(R.string.da_hint_carlife)
+                stopped -> getString(R.string.da_stopped_hint)
+                waitingHotspot -> getString(R.string.da_waiting_hotspot_hint)
+                hotspotReady -> getString(R.string.da_hotspot_ready_hint)
+                state.phase == IcocaBridge.Phase.AwaitingUsb -> getString(R.string.da_waiting_usb_hint)
+                app.settings.usbLinkPreferred -> getString(R.string.link_mode_usb_hint)
+                else -> getString(R.string.da_hint)
             }
-        )
+            hint.text = text
+        }
+
+        // CarLife 档：会话状态覆盖上面按模式写死的文案（按钮文案 / 状态行）。
+        if (currentMode == ProjectionMode.CARLIFE) renderCarLifeSessionUi()
+    }
+
+    /**
+     * 启动页 CarLife 会话 UI（2026-12-03 用户要求）：
+     *  · 「打开投屏」按钮 → 会话在跑时变「断开连接」，再点一次只断开、不进投屏页；
+     *  · 状态行 → 显示「已连接」或 CarLifeManager 的实时进度（等待手机连入 / 正在建链 N/7…）。
+     */
+    private fun renderCarLifeSessionUi() {
+        val v = view ?: return
+        if (currentMode != ProjectionMode.CARLIFE) return
+        val st = CarLifeManager.state.value
+        val active = CarLifeManager.isSessionActive()
+        // 打开投屏按钮保持「打开投屏」：会话在跑时点它 = 回投屏页，不重置链路。
+        v.findViewById<View>(R.id.connect_button)?.let { button ->
+            (button as? TextView)?.setText(R.string.da_open)
+        }
+        // 断开连接按钮跟随会话：CarLife 会话在跑就露出来（与 CarLink 的断开按钮同一位置）。
+        v.findViewById<View>(R.id.disconnect_button)?.visibility =
+            if (active) View.VISIBLE else View.GONE
+        v.findViewById<TextView>(R.id.connection_status)?.let { status ->
+            status.text = when {
+                st.connected -> getString(R.string.da_connected)
+                active && st.message.isNotBlank() -> st.message
+                else -> getString(R.string.mode_carlife)
+            }
+        }
     }
 
     private fun openProjection() {
-        // REORDER_TO_FRONT: the mirror lives in its own task, so this either re-creates it (first
-        // time) or just brings the existing instance forward — surface and decoder stay as they are.
         OwnScreenStart.start(requireActivity(), IcocaProjectionActivity.intent(requireContext()))
+    }
+
+    /** CarLife 投屏页自带 SDK init + AOA 连接（见 CarLifeProjectionActivity.onCreate）。 */
+    private fun openCarLifeProjection() {
+        CarLifeManager.init(requireContext().applicationContext)
+        OwnScreenStart.start(requireActivity(), CarLifeProjectionActivity.intent(requireActivity()))
+    }
+
+    /** CarPlay 投屏页在 surfaceCreated 里拉起协议栈（见 CarPlayProjectionActivity）。 */
+    private fun openCarPlayProjection() {
+        OwnScreenStart.start(
+            requireActivity(),
+            com.andrerinas.openheadunit.carplay.CarPlayProjectionActivity.intent(requireActivity()),
+        )
+    }
+
+    /**
+     * CarPlay 能力自检（2026-12-03）。
+     *
+     * CarPlay 会话的第一跳是 MFi 认证：iPhone 要一套 Apple 签发的 P-256 设备证书对
+     * challenge 签名，验不过就不会把 USB 枚举成 NCM 网卡，后面的 AirPlay 信令一步都走不了。
+     * 本机没有 MFi 芯片 → 这条路当前必然不通，与其给一句「不支持」，不如把缺哪几项列清楚：
+     * 用户要么去补硬件（CH341 + 认证芯片 / 板载 I2C），要么换成 CarLife/CarLink。
+     *
+     * 内容用可滚动 TextView 承载 —— 8 项全展开会超出 AlertDialog 的默认高度。
+     */
+    private fun showCarPlayDiagnostics() {
+        val ctx = requireContext()
+        val items = com.andrerinas.openheadunit.utils.CarPlayDiagnostics.run(ctx)
+        val verdict = com.andrerinas.openheadunit.utils.CarPlayDiagnostics.verdict(items)
+        val summary = com.andrerinas.openheadunit.utils.CarPlayDiagnostics.summary(items)
+        val body = buildString {
+            appendLine("CarPlay 自检 · $summary")
+            appendLine()
+            appendLine(verdict)
+            appendLine()
+            items.forEach { appendLine(it.line()) }
+        }.trimEnd()
+
+        val text = TextView(ctx).apply {
+            text = body
+            setTextIsSelectable(true)
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, pad / 2)
+            textSize = 13f
+        }
+        val scroll = android.widget.ScrollView(ctx).apply { addView(text) }
+
+        android.app.AlertDialog.Builder(ctx)
+            .setView(scroll)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     companion object {
         // Retained for existing automation entry points; self projection has no standby control.
+    }
+}
+
+/** 小桥：HomeFragment 需要在切模式时按「新起一次链」的语义拉起 ICCOA。 */
+internal object MainActivityBridge {
+    fun startLink(activity: MainActivity) {
+        // ensureIcocaStarted 是 private，这里走公开的 startLinkFromReady / 权限路径即可：
+        // 权限不齐时 MainActivity 会自己请求，链路在 onResume 里续上。
+        activity.startLinkFromReady()
     }
 }
