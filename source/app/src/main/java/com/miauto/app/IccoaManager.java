@@ -2476,7 +2476,14 @@ public class IccoaManager {
         // 但必须走「静默」版本 —— 一条辅助广播不能改写界面阶段、收掉首页「连接」按钮，
         // 否则用户看到「等待手机连接」却没有任何办法起链（见 canAdvertiseForFallback）。
         if (!fallbackAdvertiseAllowed()) return;
-        fallback.start(carIdBytes, sessionActive);
+        // Fallback advertising is an optional rescue path driven by a delayed main-thread Handler
+        // runnable. A ROM quirk or a missing high-API method there must degrade to "no broadcast",
+        // never kill the app a few seconds after the UI appears.
+        try {
+            fallback.start(carIdBytes, sessionActive);
+        } catch (Throwable t) {
+            log("✗ 兜底广播启动异常（已忽略，不影响主流程）: " + t);
+        }
     }
 
     /**

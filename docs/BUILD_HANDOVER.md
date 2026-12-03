@@ -135,6 +135,10 @@ UI 验证用 `uiautomator dump`（同样要 MSYS_NO_PATHCONV=1）。
   （0.3.14 全机型后装车机启动即崩的根因，见第 10 节）。
 - **非核心功能的启动初始化必须有 `runCatching` 总闸**：MainActivity.onCreate 里任何可选模块
   的探测失败都要降级，不得让 app 打不开。
+- **每个 Android 平台 API 调用都要查引入的 API level**：`isLeExtendedAdvertisingSupported()`
+  等 API 26+ 方法在低版本车机上直接 `NoSuchMethodError`，哪怕只用于打一行日志。用
+  `Build.VERSION.SDK_INT >= Build.VERSION_CODES.O` 守卫或走 androidx `ContextCompat`
+  （0.3.15 教训，见第 11 节）。
 
 ## 9. 崩溃反馈渠道（内置）
 
@@ -184,3 +188,50 @@ cd source && ./gradlew :app:testGithubReleaseUnitTest \
 **通用规则**：任何返回 `List`/数组/`String` 的 Android 平台 API，都按「可能返回 null」处理；
 `runCatching` 只防抛异常，不防 null。新增系统 API 调用时照 `?.orEmpty()` /
 `getOrNull() ?: emptyList()` 写。
+
+## 11. APP 侧 Android API level 守卫（0.3.15）
+
+**现象**：`alps MT8665_65_P` / API 24 / 32 位车机，0.3.13 与 0.3.14 进主界面**几秒后**崩：
+
+```
+java.lang.NoSuchMethodError: No virtual method isLeExtendedAdvertisingSupported()Z
+  in class Landroid/bluetooth/BluetoothAdapter; or its super classes
+  at com.miauto.app.FallbackBleAdvertiser.start(...:202)
+  at com.miauto.app.IccoaManager.startFallback(...:24)
+  at android.os.Handler.handleCallback / Looper.loop
+```
+
+**为什么「上一版没问题」**：不是回归。0.3.9~0.3.13 逐个修掉 dex string_ids 拒载、
+`java.util.Base64`、`Byte.toUnsignedInt` 后，SDK 初始化链第一次跑通，app 才活到
+`IccoaManager.EARLY_FALLBACK_MS = 5_000L` 的兜底广播定时器，撞上第三个 API 26 方法。
+「过几秒」就是这 5 秒 `postDelayed`。之前反馈 OK 多半是看到能进界面就回报，没等定时器，
+或当时 SDK init 成功没进 rescue 分支。
+
+前两个坑在 **SDK dex** 里（第 5 节），这个在 **app 自己的 Java 源码**里，dex patch 管不到。
+
+**根因**：`FallbackBleAdvertiser.java:167` 为打一行 BLE 能力日志裸调 API 26 方法，
+全文件没有 SDK_INT 守卫。
+
+**修复（保持现状）**：
+1. `Build.VERSION.SDK_INT >= Build.VERSION_CODES.O` 才调用，低版本输出 `n/a (API<26)`；
+   分支内再加 `try/catch (Throwable)` 兜 ROM 怪异。
+2. `IccoaManager.startFallback()` 给 `fallback.start(...)` 加总闸 `try/catch (Throwable)`。
+   兜底广播是 5 秒延迟主线程 Handler 任务，异常降级为「本次不广播」并留日志。
+
+**新增系统 API 调用时必查**：
+1. 每个 Android 平台方法确认引入的 API level，日志/诊断代码也算调用；
+2. 高于 minSdk 的调用一律 `SDK_INT >= ...` 守卫，或走 `ContextCompat`；
+3. 延迟/回调/Handler 里的可选路径再加 `try/catch (Throwable)` 总闸；
+4. 构建后 `dexdump -d classesN.dex` 验证：守卫处应有
+   `sget Build$VERSION.SDK_INT` + `const/16 #int 26` + `if-lt` 跳到低版本分支，
+   API 26 的 invoke 只在 fall-through 路径上。
+
+**反混淆 / 版本归属**：报告 `r8-map-id-<hash>` == `mapping.txt` 的 `pg_map_id`，可直接判断
+上报的是哪个构建（0.3.13 = `964a0d3e…`，0.3.14 = `c7667d26…`），避免把旧版本崩溃
+误判成新版本回归。
+
+| 版本 | API 26 崩溃 | 所在位置 |
+|---|---|---|
+| 0.3.9 | `java.util.Base64` | SDK dex（第 5 节） |
+| 0.3.13 | `Byte.toUnsignedInt` | SDK dex（第 5 节） |
+| 0.3.15 | `isLeExtendedAdvertisingSupported` | app 源码 `FallbackBleAdvertiser.java` |
