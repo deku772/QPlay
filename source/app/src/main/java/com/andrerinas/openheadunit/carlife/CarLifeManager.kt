@@ -195,7 +195,12 @@ object CarLifeManager {
                     //   → 画面压扁。重新握手才可靠（用户实测「断开重连就正常」）。
                     val negotiated = CarLifePlusBridge.negotiatedLandscape()
                     val wantLandscape = width > height
-                    if (state.value.connected && negotiated != null && negotiated != wantLandscape) {
+                    // ★ 2026-12-03：SurfaceView 旋转过程中会先量到正方形（如 1080x1080），
+                    //   这时「方向」不可判定，若拿它和已协商的 1920x886 比较就会误判成
+                    //   「方向变了」→ 连上 1 秒就整段重连（日志里 First frame 后立刻
+                    //   Disconnecting (stop) 就是这么来的）。正方形/太小一律跳过。
+                    val orientationKnown = width != height && minOf(width, height) >= 240
+                    if (state.value.connected && negotiated != null && orientationKnown && negotiated != wantLandscape) {
                         Log.i(TAG, "方向变了（${if (negotiated) "横" else "竖"} -> ${if (wantLandscape) "横" else "竖"}），断开重连以重新协商视频尺寸")
                         CarLifePlusBridge.bindSurface(surface, width, height)
                         disconnect()

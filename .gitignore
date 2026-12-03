@@ -77,3 +77,6 @@ source/app/stubs/*.jar.before-*
 # 具体权衡见 CHANGELOG 0.2.1 与 docs/。
 !source/key.properties
 !source/headunit-release-key.jks
+
+# 第三方 APK / 逆向样本，不入库（2026-12-03）
+.samples/

@@ -70,6 +70,9 @@ class CarlifeAudio(
     private val bytes = AtomicLong()
     private val dropped = AtomicLong()
     private val stalls = AtomicLong()
+
+    /** 解包失败被丢弃的包数（密文通道里解不出像 PCM 的数据）。 */
+    private val decryptFails = AtomicLong()
     private var loggedInit = 0
 
     private val lock = Any()
@@ -298,23 +301,76 @@ class CarlifeAudio(
             } else -1
             CpLog.i(tag, "audio packets=" + packets.get() + " bytes=" + bytes.get()
                     + " dropped=" + dropped.get() + " stalls=" + stalls.get()
+                    + " decryptFails=" + decryptFails.get()
                     + " underruns=" + ur + " queue=" + queue.size
                     + " track=" + (track != null) + " focus=" + hasFocus)
         }
     }
 
-    /** 按首帧判定结果解出明文；未知时先按密文试（密文长度必为 16 的倍数）。 */
+    /**
+     * 解出 PCM 明文（2026-12-03 修正版）。
+     *
+     * 实测事实：会话密钥 16B ASCII（如 `1b9ce672-d797-41`）对 CMD 通道是标准 AES/ECB/PKCS5
+     * （离线解 0x10008 body 得到 {1920,886,60}，解 0x10026 得到合法 protobuf），但 MEDIA 的
+     * DATA 每包固定 4096B，用 PKCS5 解只有 BadPadding —— 因为 4096 正好是 PCM 块大小：
+     * 要么是本机按 16 字节硬切的 NoPadding 整块密文，要么干脆就是明文 PCM（首包全 0 即静音）。
+     * 所以不再「一次解不开就丢」，而是把三种候选都算出来，用 16bit 采样平滑度挑最像 PCM 的：
+     * 真 PCM（含静音）相邻采样差远小于随机字节，错误解密的结果等价随机。
+     */
     private fun payload(body: ByteArray, key: ByteArray?): ByteArray {
-        if (crypto == 2 || key == null) {
-            return body
+        if (body.isEmpty()) return body
+        if (crypto == 2 || key == null) return evenLength(body)
+        val cands = ArrayList<ByteArray>(3)
+        if (body.size % 16 == 0) {
+            val pkcs5 = Aes.decrypt(key, body)
+            if (pkcs5 != null && pkcs5 !== body) cands.add(pkcs5)
+            Aes.decryptRaw(key, body)?.let { if (it !== body) cands.add(it) }
         }
-        if (crypto == 1 || body.size % 16 == 0) {
-            val d = Aes.decrypt(key, body)
-            if (d != null && d !== body && d.size >= 2 && (crypto == 1 || d.size % 2 == 0)) {
-                return if (d.size % 2 == 0) d else d.copyOf(d.size - 1)
+        cands.add(body)
+        var best: ByteArray? = null
+        var bestScore = Double.MAX_VALUE
+        for (c in cands) {
+            val pcm = evenLength(c)
+            if (pcm.size < 64) continue
+            val s = pcmScore(pcm)
+            if (s < bestScore) { bestScore = s; best = pcm }
+        }
+        // 真 PCM 的平滑度得分通常 < 0.3，随机/错误解密 >= 0.8；落中间时按密文通道语义丢弃
+        if (best == null || (crypto == 1 && bestScore > 0.6)) {
+            val n = decryptFails.incrementAndGet()
+            if (n == 1L || n % 200L == 0L) {
+                CpLog.w(tag, "no plausible PCM in packet, dropping (total=" + n
+                        + ", " + body.size + "B, head " + hex(body, 0, 16)
+                        + ", score=" + String.format("%.3f", bestScore) + ")")
             }
+            return ByteArray(0)
         }
-        return if (body.size % 2 == 0) body else body.copyOf(body.size - 1)
+        return best
+    }
+
+    private fun evenLength(b: ByteArray): ByteArray =
+            if (b.size % 2 == 0) b else b.copyOf(b.size - 1)
+
+    /**
+     * 16bit 小端 PCM 平滑度：平均相邻采样差 / 平均幅度。
+     * 静音（全 0）→ 0；正常音乐 → 0.05~0.3；随机字节 → ~1.0。
+     */
+    private fun pcmScore(pcm: ByteArray): Double {
+        val n = pcm.size / 2
+        if (n < 2) return Double.MAX_VALUE
+        var sum = 0.0
+        var delta = 0.0
+        var prev = ((pcm[1].toInt() shl 8) or (pcm[0].toInt() and 0xff)).toShort().toInt()
+        var i = 1
+        while (i < n) {
+            val idx = i * 2
+            val s = ((pcm[idx + 1].toInt() shl 8) or (pcm[idx].toInt() and 0xff)).toShort().toInt()
+            sum += kotlin.math.abs(s)
+            delta += kotlin.math.abs(s - prev)
+            prev = s
+            i++
+        }
+        return delta / (sum + 64.0 * (n - 1))
     }
 
     private fun onControl(id: Int) {

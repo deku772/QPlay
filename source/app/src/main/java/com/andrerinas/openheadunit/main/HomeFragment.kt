@@ -654,9 +654,10 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.wifi_button)?.visibility =
             if (carlink && connected) View.VISIBLE else View.GONE
 
+        // 「打开投屏」与「断开连接」各占一半：CarLife 档两颗按钮常驻（无会话时断开置灰）。
         view.findViewById<View>(R.id.disconnect_button)?.visibility =
-            if (carlink && connected) View.VISIBLE
-            else if (currentMode == ProjectionMode.CARLIFE && CarLifeManager.isSessionActive()) View.VISIBLE
+            if (currentMode == ProjectionMode.CARLIFE) View.VISIBLE
+            else if (carlink && connected) View.VISIBLE
             else View.GONE
 
         val stopped = state.phase == IcocaBridge.Phase.Disconnected
@@ -731,9 +732,12 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.connect_button)?.let { button ->
             (button as? TextView)?.setText(R.string.da_open)
         }
-        // 断开连接按钮跟随会话：CarLife 会话在跑就露出来（与 CarLink 的断开按钮同一位置）。
-        v.findViewById<View>(R.id.disconnect_button)?.visibility =
-            if (active) View.VISIBLE else View.GONE
+        // 断开连接与「打开投屏」各占一半：常驻显示，无会话时置灰（2026-12-03 用户要求「拆成两半」）。
+        v.findViewById<View>(R.id.disconnect_button)?.let { btn ->
+            btn.visibility = View.VISIBLE
+            btn.isEnabled = active
+            btn.alpha = if (active) 1f else 0.45f
+        }
         v.findViewById<TextView>(R.id.connection_status)?.let { status ->
             status.text = when {
                 st.connected -> getString(R.string.da_connected)
