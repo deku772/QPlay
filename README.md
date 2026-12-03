@@ -1,49 +1,109 @@
 # QPlay
 
-[English](README.en.md)
+[English](README.en.md) · [下载](https://github.com/deku772/QPlay/releases) · [问题反馈](https://github.com/deku772/QPlay/issues)
 
-QPlay 是运行在**车机端**的 ICCOA CarLink 接收端：把小米 CarWith、OPPO Car+、vivo Jovi InCar 等支持 ICCOA 的手机投屏到车机。手机端无需安装应用，车机也无需 root、刷机或额外硬件。
+**把手机投到车机大屏，车机上只装一个应用。**
 
-本仓库是 **iCAR 03** 车机适配版。
+QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：整合了 CarLink（ICCOA）、CarLife（百度）、CarPlay 三条链路，正在加入 HiCar。它不改造手机、不依赖浏览器，也不要求车机 root。
 
-当前版本：**0.3.5**（versionCode 59）
+- 许可证：AGPL-3.0
+- 车机要求：Android 7.0+，双 ABI（arm64-v8a / armeabi-v7a）
+- 当前版本：**0.5.0**（versionCode 72）
+
+---
+
+## 为什么是 QPlay
+
+**1. 用手机系统自带的车联，手机端零安装。**
+小米 CarWith、OPPO Car+、vivo Jovi InCar 这些能力本来就在手机里，QPlay 只负责在车机侧把会话接住。用户不需要在手机上装任何东西，也不用折腾配对码之外的操作。
+
+**2. 车机上只装一个 APP。**
+对比走浏览器路线的方案（例如 OpenXPlay：依赖车机浏览器环境，需要车机与手机两端各装一个应用），QPlay 只有一个 APK，装完即用；也不需要车机上有可用的浏览器内核。
+
+**3. 克制的设计语言。**
+界面延续 Apple 的简洁、优雅、克制：一屏三档协议 + 两个主按钮（打开投屏 / 断开连接），没有堆砌伪车机桌面、没有花哨动效。信息密度低、点击目标大，开车时用眼睛余光就能操作。
+
+**4. 开源、可审计。**
+AGPL-3.0。协议栈、SDK 兼容修复、崩溃报告全部公开；发现问题可以直接提 issue 或自己改。
+
+---
+
+## 三条链路，一个入口
+
+首页直接在 CarLink / CarLife / CarPlay 之间切换，连接方式可选 **无线** 或 **USB 有线**。
+
+| 链路 | 面向手机 | 连接方式 | 状态 |
+|------|----------|----------|------|
+| **CarLink**（ICCOA） | 小米 CarWith、OPPO Car+、vivo Jovi InCar 等 | 无线（Wi-Fi Direct / 车载热点）、USB 有线 | 稳定可用 |
+| **CarLife**（百度） | 百度 CarLife+、厂商内置 CarLife | 无线 CarLife+、USB（AOA） | 可用 |
+| **CarPlay** | iPhone | 无线（AirPlay + MFi）、USB | 实验中，无线握手仍在打磨 |
+| **HiCar** | 华为手机 | — | 规划中 |
+
+三条链路互斥：同一时刻只允许一条会话占用 USB / 射频，切换到另一条前会先断开旧链路（首页会给出提示）。
+
+---
 
 ## 下载与安装
 
-- 下载地址：[Gitee Releases](https://gitee.com/deku772/MiAuto/releases)
-- 如果系统提示「签名不一致 / 无法安装」，先卸载旧版再安装（安装包签名在早期版本变更过）。
-- 应用内「检查更新」只负责下载并校验安装包，随后拉起**系统安装界面**，由你手动点击安装，不会静默安装。
+- **GitHub Releases**：https://github.com/deku772/QPlay/releases
+- **Gitee 镜像**：https://gitee.com/deku772/MiAuto/releases
+- 只有一个 APK，直接装到车机即可；已装旧版可直接覆盖升级（包名不变）。
+- 若系统提示「签名不一致」，请先卸载旧版（早期版本换过签名密钥）。
+- 应用内「检查更新」只负责下载并校验安装包，随后拉起系统安装界面，由你手动确认，不会静默安装。
 
-## 连接方式
+## 连接指南
 
-### Wi-Fi 直连（推荐）
+### CarLink
 
-- 兼容性最好：小米 CarWith、OPPO Car+、vivo Jovi InCar 都支持；**OPPO 只能使用这种方式**。
-- 连接前请**关闭车机热点**：热点与 Wi-Fi Direct 共用射频，热点开着时直连可能失败。
-- 无线直连在滑动列表、地图时可能有约 100–300 ms 的固有延迟，这是 ICCOA 无线协议栈决定的。
+1. 车机打开 QPlay，选 **CarLink**，选无线或 USB 有线，点「打开投屏」。
+2. 手机打开系统自带的车联：小米「CarWith」/ OPPO「Car+ 车连」/ vivo「Jovi InCar」。
+3. 在手机列表里选择这台车机即可。
 
-### 车载热点（备选）
+- 无线推荐 **Wi-Fi Direct**：连接前请关闭车机热点（热点与直连共用射频）。
+- OPPO 的 Car+ 只支持 Wi-Fi Direct。
+- 车载热点模式适合支持「配对后自动加入热点」的手机（如 CarWith），QPlay 不会替你开关热点。
+- USB 有线最稳、延迟最低，插线即连、拔线回待机。
 
-- 需要手机支持“自动加入车机热点”：CarWith 会在配对后通过蓝牙自动加入，手机不需要手动连 Wi-Fi。
-- 用内置的「热点控制工具」（v1.4）一键开启并**固定**热点，车机重启后会自动把名称密码写回；车机 Wi-Fi 与热点可以同时工作，开热点不会断网。
-- 车机没有网络也没关系，手机会自动使用移动数据。
-- 注意：OPPO 等部分手机的 Car+ 在连接时会关闭 Wi-Fi，只能使用「Wi-Fi 直连」，请不要选这一项。
-- QPlay 不会替你开关热点，热点始终由你控制。
+### CarLife
 
-### USB 有线
+- **无线**：手机端打开 CarLife+ / Car+ 车连，手动进入「车连」发起；车机保持「等待手机连入」。
+- **有线**：车机切到「USB 有线」，插线后由 AOA 建立会话。
+- 说明文档：[docs/CarLife连接说明.md](docs/CarLife连接说明.md)
 
-- 插线即连、拔线回待机，最流畅、最稳定。
-- 适合长时间投屏或对操作跟手要求高的场景。
+### CarPlay（实验性）
 
-## 主要功能
+- 车机选 **CarPlay**，iPhone 需先与车机蓝牙配对（且蓝牙列表里只有这一台 iPhone）。
+- 无线走 Wi-Fi P2P + AirPlay；有线走 USB（IAP2 / NCM）。
+- 目前无线链路在 AirPlay 会话阶段仍会被 iPhone 主动断开，正在对照参考实现继续排查；有线链路实现完整但尚未在真机打通。
 
-- 无线 / USB 有线 ICCOA CarLink 接收（CarWith、Car+、Jovi InCar 等）。
-- 自动配对码、30 秒重播看门狗、首页手动刷新。
-- 投屏分辨率 2K / 1080p、帧率 30 / 60 快捷切换。
-- 首页显示车机 IP:5555，可直接 `adb connect`。
-- 内置「热点控制工具」（v1.4），可打开系统热点设置并固定热点；侧栏另有「语音唤醒」（停用腾讯语音引擎，重启后省约 385 MB）与「Root 权限」（开/关厂商 root 通道，局域网 23 端口始终封禁）两页。
-- 应用内检查更新：同一版本下载一次后复用安装包，不重复下载；调用系统安装器。
-- 完整设置项：连接、显示、视频、输入、音频、备份与重置；中英双语界面。
+---
+
+## 车机适配
+
+QPlay 的目标是「一台 Android 7.0 以上的车机，装一个 APK 就能用」——不需要 root、刷机、外接盒子。对低端车机的系统性缺陷也做了针对性修复：
+
+- 蓝牙扩展广播不支持的芯片：并行发出兼容的传统广播帧，保证手机能发现车机。
+- 热点权限受限的车机：只声明 Wi-Fi P2P，绕开系统级热点 API。
+- 触控不跟手：接管手势并锁定整段手势，坐标按 Surface 真实像素校正。
+- 崩溃可定位：崩溃页直接显示版本号与完整堆栈，方便反馈。
+- 32 位 / 低版本 Android 兼容：Android 7.0–14 实测覆盖，arm64-v8a 与 armeabi-v7a 双 ABI。
+
+把安卓手机 / 平板当车机使用也可以，适配方式相同。**后续将提供手机端的最小适配应用**，让原生不带车联能力的 Android 手机也能接入。
+
+---
+
+## 主要特性
+
+- 三模式：CarLink / CarLife / CarPlay，一个首页切换。
+- 无线（Wi-Fi Direct / 车载热点）与 USB 有线两条通道。
+- 分辨率 2K / 1080p、帧率 30 / 60 快捷切换。
+- 反向触控（UIBC）、方向盘按键转发、音频回传（含抖动缓冲）。
+- 自动配对码、重播看门狗、会话仲裁与 AOA 残留提示。
+- 车机 IP:5555 直显，可直接 `adb connect`。
+- 内置热点控制工具、语音引擎省电开关、Root 通道开关（局域网 23 端口始终封禁）。
+- 中英双语界面，应用内检查更新。
+
+---
 
 ## 构建
 
@@ -55,16 +115,46 @@ cd source
 ./gradlew assembleGithubRelease    # 签名发布包
 ```
 
-产物位于 `source/app/build/outputs/apk/github/{debug,release}/`。
+产物在 `source/app/build/outputs/apk/github/{debug,release}/`。
 
 ## 目录
 
 | 路径 | 内容 |
 |------|------|
-| `source/` | 车机端 Android 工程 |
-| `decompiled-sdk/` | 车机 `icar-sdk.dex` 的反编译参考 |
-| `docs/` | 适配说明与方案评估 |
-| `releases/` | 各版本 APK 的 SHA-256 校验值（APK 走 Releases 附件） |
+| `source/` | 车机端 Android 工程（Kotlin + 少量 Java） |
+| `docs/` | 适配说明、协议梳理与方案评估 |
+| `releases/` | 各版本 APK 的 SHA-256 |
+| `marketing/` | 发布用图文素材 |
+| `decompiled-sdk/` | 车机 SDK 的反编译参考（仅研究用） |
 | `tools/` | 发布与自检脚本 |
 
-本仓库包含基于 GPL 授权的上游代码，许可证全文见 [LICENSE](LICENSE)。
+---
+
+## 路线图
+
+- **HiCar** 接收链路。
+- **CarPlay** 无线 + 有线真机打通。
+- **手机端最小适配应用**：给原生不带 CarLink 的 Android 手机用。
+- 更多车机型号的适配与低端机性能优化。
+
+## 许可证与致谢
+
+本项目以 **AGPL-3.0** 发布，完整文本见 [LICENSE](LICENSE)。包含的 GPL-3.0 代码说明见 [CARPLAY-STACK-NOTICE.txt](source/app/src/main/assets/CARPLAY-STACK-NOTICE.txt)。
+
+参考与借用的开源项目：
+
+- Headunit Revived（andrerinas）——本 fork 的上游
+- wheelplay（fython，GPL-3.0）——CarPlay / AirPlay 协议栈
+- DiPlay、xcertplay 5415——CarPlay / MFi 参考实现
+- BYDMate（AndyShaman）——比亚迪 HUD 参考
+
+SDK 与基础库：ICCOA CarLink SDK（小米 CarWith）、百度 CarLife SDK、BouncyCastle、jMDNS、EasyLogger、AndroidX 与 Material Components。
+
+CarPlay 由开源实现提供，**未使用 Apple MFi 认证硬件**，使用风险自负；相关 SDK 的版权归各自厂商所有。
+
+## 捐助名单
+
+如果这个项目帮到了你，欢迎在应用内「关于」页扫码支持。每一笔捐赠的捐助者名字都会刻在这里：
+
+<!-- 捐助名单：按时间追加，格式 - 名字（日期） -->
+_暂无。_

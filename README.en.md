@@ -1,70 +1,160 @@
-# MiAuto
+# QPlay
 
-[简体中文](README.md)
+[简体中文](README.md) · [Download](https://github.com/deku772/QPlay/releases) · [Issues](https://github.com/deku772/QPlay/issues)
 
-MiAuto turns a car head unit into an **ICCOA CarLink receiver**: it mirrors Xiaomi CarWith, OPPO Car+, vivo Jovi InCar and other ICCOA-capable phones onto the car screen. Nothing is installed on the phone, and the head unit needs no root, custom firmware or extra hardware.
+**Mirror your phone onto the head unit — with a single app on the car side.**
 
-This repository is the **iCAR 03** head-unit edition.
+QPlay is an open-source projection receiver that runs on **Android head units**. It brings together three links — CarLink (ICCOA), CarLife (Baidu) and CarPlay — with HiCar on the roadmap. No phone-side installation, no browser runtime, no root.
 
-Current version: **0.3.5** (versionCode 59)
+- License: AGPL-3.0
+- Head unit: Android 7.0+, both ABIs (arm64-v8a / armeabi-v7a)
+- Current version: **0.5.0** (versionCode 72)
+
+---
+
+## Why QPlay
+
+**1. Use the car link the phone already has.**
+Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar live in the phone's system. QPlay just accepts the session on the head-unit side, so there is nothing to install on the phone.
+
+**2. One app on the head unit.**
+Browser-based approaches (for example OpenXPlay, which needs a browser runtime and one app on each side) require two installations. QPlay is a single APK: install, pick a mode, project.
+
+**3. A restrained design language.**
+The UI keeps Apple's simplicity, elegance and restraint: one screen with three protocols and two primary buttons (Start / Disconnect). No fake car desktop, no decorative animation — large targets, low visual noise, usable with a glance.
+
+**4. Open source and auditable.**
+AGPL-3.0. Protocol stacks, SDK compatibility fixes and crash reporting are all public; open an issue or fork it.
+
+---
+
+## Three links, one entry point
+
+Switch between CarLink / CarLife / CarPlay on the home screen; choose wireless or USB.
+
+| Link | Phone side | Transport | Status |
+|------|------------|-----------|--------|
+| **CarLink** (ICCOA) | Xiaomi CarWith, OPPO Car+, vivo Jovi InCar, … | Wi-Fi Direct / car hotspot / USB | Stable |
+| **CarLife** (Baidu) | Baidu CarLife+, vendor-built-in CarLife | Wireless CarLife+ / USB (AOA) | Usable |
+| **CarPlay** | iPhone | Wireless (AirPlay + MFi) / USB | Experimental, wireless handshake still being tuned |
+| **HiCar** | Huawei phones | — | Planned |
+
+Links are mutually exclusive: only one session may own USB / the radio at a time, and switching tears the previous link down first.
+
+---
 
 ## Download & install
 
-- [Gitee Releases](https://gitee.com/deku772/MiAuto/releases)
-- If Android reports a signature mismatch, uninstall the old build first and install again (the signing key changed in early releases).
-- **Check for updates** only downloads and verifies the APK, then opens the **system package installer** for you to confirm. It never installs silently.
+- **GitHub Releases**: https://github.com/deku772/QPlay/releases
+- **Gitee mirror**: https://gitee.com/deku772/MiAuto/releases
+- A single APK; install it on the head unit. Upgrades install over the old build (same package id).
+- If Android reports a signature mismatch, uninstall the old build first.
+- In-app update only downloads and verifies the APK, then opens the system installer for you to confirm.
 
-## Connection modes
+## Connecting
 
-### Wi-Fi Direct (recommended)
+### CarLink
 
-- Best compatibility: Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar all support it; **OPPO supports only this mode**.
-- Turn the car hotspot **off** before connecting: hotspot and Wi-Fi Direct share the radio, and Direct may fail while the hotspot is on.
-- Wireless Direct has an inherent 100-300 ms interaction latency when scrolling lists or maps, imposed by the ICCOA wireless stack.
+1. Open QPlay on the head unit, choose **CarLink**, pick wireless or USB, tap **Start**.
+2. Open the phone's built-in car link: Xiaomi CarWith / OPPO Car+ / vivo Jovi InCar.
+3. Select this head unit from the list.
 
-### Car hotspot (fallback)
+- Wireless prefers **Wi-Fi Direct**: turn the car hotspot off before connecting (they share the radio).
+- OPPO Car+ supports Wi-Fi Direct only.
+- The car-hotspot mode suits phones that join it automatically after pairing; QPlay never toggles the hotspot itself.
+- USB is the most stable and lowest-latency path: plug in to connect, unplug to return to standby.
 
-- Requires a phone that can join the car hotspot automatically: CarWith joins over Bluetooth after pairing, with no manual Wi-Fi step.
-- Use the bundled hotspot control tool (v1.4) to open and **pin** the hotspot; the name and password are restored after a car reboot. Wi-Fi and hotspot can run together.
-- The car may stay offline; the phone falls back to mobile data.
-- Note: some phones (e.g. OPPO Car+) turn Wi-Fi off while connecting and therefore only work with Wi-Fi Direct.
-- MiAuto never toggles the hotspot - it stays under your control.
+### CarLife
 
-### USB cable
+- **Wireless**: open CarLife+ / Car+ on the phone and enter its car-link screen manually; the head unit waits for the connection.
+- **Wired**: choose USB on the head unit and plug in; the session is established over AOA.
+- Notes: [docs/CarLife连接说明.md](docs/CarLife连接说明.md) (Chinese).
 
-- Plug in to connect, unplug to return to standby. The smoothest and most reliable mode.
-- Best for long sessions or latency-sensitive use.
+### CarPlay (experimental)
+
+- Choose **CarPlay**; the iPhone must be Bluetooth-paired first (and be the only paired iPhone).
+- Wireless uses Wi-Fi P2P + AirPlay; wired uses USB (IAP2 / NCM).
+- The wireless session is still torn down by the iPhone during AirPlay setup; the wired path is implemented but not yet validated on device.
+
+---
+
+## Head-unit compatibility
+
+QPlay aims at "any Android 7.0+ head unit, one APK, no root, no custom firmware, no dongle". It also works around common low-end head-unit defects:
+
+- Bluetooth chips without extended advertising: a traditional advertising frame is sent in parallel so the phone can still discover the car.
+- Hotspot APIs unavailable to normal apps: the app advertises Wi-Fi P2P only.
+- Laggy touch: gestures are captured and locked, coordinates are corrected against the real Surface pixels.
+- Crash reports show the app version and the full stack trace.
+- 32-bit and old-Android compatibility: Android 7.0–14 tested, arm64-v8a + armeabi-v7a.
+
+Using an Android phone or tablet as the head unit works the same way. **A minimal phone-side companion app is planned** for Android phones without a built-in car link.
+
+---
 
 ## Features
 
-- Wireless and USB (AOA) ICCOA CarLink reception (CarWith, Car+, Jovi InCar, ...).
-- Automatic pairing code, 30-second re-advertise watchdog, manual refresh on the home screen.
-- 2K / 1080p cast resolution and 30 / 60 fps shortcuts.
-- Head-unit IP:5555 on the home screen for `adb connect`.
-- Bundled hotspot control tool that opens system hotspot settings and can pin the hotspot.
-- In-app update check: a downloaded version is reused instead of downloaded again, then the system installer is opened.
-- Full settings tree (connection, display, video, input, audio, backup/reset); English and Simplified Chinese UI.
+- Three modes (CarLink / CarLife / CarPlay) on one screen.
+- Wireless (Wi-Fi Direct / car hotspot) and USB.
+- 2K / 1080p and 30 / 60 fps quick toggles.
+- Reverse touch (UIBC), steering-wheel key forwarding, audio playback with a jitter buffer.
+- Auto pairing code, re-advertise watchdog, session arbitration, AOA residue hint.
+- Head-unit IP:5555 shown on screen for `adb connect`.
+- Built-in hotspot tool, voice-engine power saving, root-channel toggle (LAN port 23 stays blocked).
+- Bilingual UI, in-app update check.
+
+---
 
 ## Build
 
-Requires JDK 21 and the Android SDK:
+JDK 21 and the Android SDK are required:
 
 ```bash
 cd source
-./gradlew assembleGithubDebug      # debug build
-./gradlew assembleGithubRelease    # signed release build
+./gradlew assembleGithubDebug
+./gradlew assembleGithubRelease
 ```
 
-Artifacts: `source/app/build/outputs/apk/github/{debug,release}/`.
+Outputs land in `source/app/build/outputs/apk/github/{debug,release}/`.
 
 ## Layout
 
 | Path | Contents |
 |------|----------|
-| `source/` | Android project for the head unit |
-| `decompiled-sdk/` | Decompiled reference of the car `icar-sdk.dex` |
-| `docs/` | Adaptation notes and design evaluations |
-| `releases/` | SHA-256 checksums of released APKs (APKs live in Releases) |
+| `source/` | Android head-unit app (Kotlin + some Java) |
+| `docs/` | Compatibility notes, protocol write-ups, design evaluations |
+| `releases/` | SHA-256 of each APK |
+| `marketing/` | Release artwork |
+| `decompiled-sdk/` | Decompiled SDK reference (research only) |
 | `tools/` | Release and self-check scripts |
 
-This repository contains upstream code under the GPL; see [LICENSE](LICENSE) for the full text.
+---
+
+## Roadmap
+
+- HiCar receiver.
+- CarPlay wireless + wired working on real hardware.
+- Minimal phone-side companion app for Android phones without a native car link.
+- More head-unit models and low-end performance work.
+
+## License & credits
+
+Released under **AGPL-3.0** — see [LICENSE](LICENSE). Bundled GPL-3.0 components are described in [CARPLAY-STACK-NOTICE.txt](source/app/src/main/assets/CARPLAY-STACK-NOTICE.txt).
+
+Open-source projects this work builds on:
+
+- Headunit Revived (andrerinas) — the upstream this fork grew from
+- wheelplay (fython, GPL-3.0) — CarPlay / AirPlay stack
+- DiPlay, xcertplay 5415 — CarPlay / MFi references
+- BYDMate (AndyShaman) — BYD HUD reference
+
+SDKs and libraries: ICCOA CarLink SDK (Xiaomi CarWith), Baidu CarLife SDK, BouncyCastle, jMDNS, EasyLogger, AndroidX and Material Components.
+
+CarPlay is provided by an open-source implementation and **does not use Apple MFi certified hardware**; use at your own risk. SDK copyrights remain with their vendors.
+
+## Donation wall
+
+If QPlay helped you, you can support it from the About screen. Every donor's name will be engraved here:
+
+<!-- Donations: append as - name (date) -->
+_None yet._
