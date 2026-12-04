@@ -1,0 +1,75 @@
+# HiCar 集成方案（第三种连接方式）
+
+> 状态：计划中，尚未开始编码。目标版本排在 0.6.0；先用真机确认链路可用，再动 QPlay 的代码。
+
+## 目标
+
+在首页现有的 **CarLink（ICCOA）/ CarPlay** 之外，增加第三种连接方式 **HiCar**：
+车机上装 QPlay 一个 APK，华为/荣耀手机用系统自带 HiCar 直接投屏，手机端零安装。
+
+## 参考实现
+
+[GGBondLab/OpenHC](https://github.com/GGBondLab/OpenHC) —— 开源的 HiCar **车机端**，Kotlin，AGPL-3.0
+（与 QPlay 同许可证，可参考/移植，但需保留版权与来源声明）。
+
+模块划分（`settings.gradle.kts`）：
+
+- `core/auth`：HiCar 认证与连接码（首次配对码、免码回连）。
+- `core/nearby`：蓝牙发现与配对（车机被手机发现、自动连接已配对手机）。
+- `core/dmsdp`：HiCar 的 DMSDP 通道（设备发现、会话协商）。
+- `core/hisight`：投屏通道（HiCar 的 HiSight 协议，视频/触控/音频）。
+- `core/session`：会话状态机。
+- `platform` / `tools`：车机适配与诊断工具。
+- `app`：示例车机应用（首页、设置、投屏页）。
+
+能力覆盖：有线（USB）与无线（车机开热点 / 车机自带热点 / 5 GHz 直连）三种无线拓扑、
+连接码、自动连接、音频分轨（导航/音乐）、方向盘按键、多指触控。
+已知限制（对 QPlay 有直接影响）：
+
+- 无线「车机开热点」会断开原 Wi-Fi；「车机自带热点」要求车机热点开着且部分安卓 11+ 车机读不到网卡地址。
+- 通话与车机麦克风未验证。
+- 作者只在比亚迪安卓 10 车机 + 纯血鸿蒙手机上验证过。
+
+## 集成策略（推荐）
+
+把 OpenHC 的 `core/*` 作为**库模块**引入 QPlay，不直接搬它的 UI：
+
+1. **传输层抽象**：QPlay 已有 `IccoaManager`（ICCOA）与 CarPlay 实现；为 HiCar 新增
+   `HiCarManager`，对外暴露与 ICCOA 一致的接口面（start/stop/setSurface/sendTouch/
+   状态流/音频回调），首页只多一个 `Transport.HICAR` 枚举。
+2. **复用现有投屏页**：HiCar 与 ICCOA 一样输出到 `SurfaceView`，直接复用
+   `IcocaProjectionActivity` 的 Surface 绑定、旋转跟随（`followCanvasOrientation`）、
+   触控转发与断连退出逻辑；差异只在 Manager 实现。
+3. **服务与权限**：HiCar 需要蓝牙（发现/配对）、位置（部分车机扫描）、USB（有线）、
+   前台服务与悬浮窗（自动连接）。按需申请，避免影响 CarLink 现有权限路径。
+4. **共存**：三种方式互斥启动（同一时刻只跑一个 Manager），HiCar 档同样要遵守
+   「车机热点归用户」原则；OpenHC 的「自动打开车机热点」需要网络 ADB，QPlay 不采用。
+5. **合规**：保留 OpenHC 的 LICENSE 与来源说明，新增文件头注明移植来源；README/关于页
+   致谢补一行。
+
+## 里程碑
+
+- **M0（明天）**：真机验证。装 OpenHC 原版到车机，用 HiCar 手机走通有线/无线，
+  抓 `logcat` 与连接码流程，确认车机型号、Android 版本、手机 HiCar 版本。
+- **M1**：把 `core/auth` + `core/nearby` + `core/session` 编进 QPlay，只做发现与配对，
+  不投屏；确认不影响 CarLink 广播。
+- **M2**：接 `core/hisight` 有线链路，复用投屏页出画面、触控。
+- **M3**：无线链路（先「车机自带热点」，再 5 GHz 直连），补齐旋转与分辨率上报。
+- **M4**：音频分轨、方控、自动连接、设置页与首页第三档 UI。
+- **M5**：与 ICCOA/CarPlay 的互斥、崩溃恢复、文档与发布。
+
+## 明天测试清单
+
+1. 车机：K20 Pro（Android 17，`192.168.5.3`）先装 OpenHC 官方包，确认能装、能起。
+2. 手机：确认是华为/荣耀且系统设置里有 HiCar；记录型号与系统版本。
+3. 有线：手机插车机 USB（关闭「USB 调试」），记录是否出现连接码、画面是否出。
+4. 无线：分别试「车机开热点」「车机自带热点」；记录车机 Wi-Fi 是否被断开、热点名/密码要求。
+5. 抓日志：`adb logcat -b all | grep -iE "hicar|hisight|dmsdp|openhc"`，连同车机型号一起留档，
+   作为 M1 的输入。
+
+## 风险
+
+- HiCar 协议栈体量大（认证、DMSDP、HiSight、音频），移植不是「加一个 Activity」的量级；
+  若 core 模块与 QPlay 的 AGP/Kotlin 版本差异大，需要先做一次独立编译验证。
+- 无线拓扑与车机热点控制强相关，老车机（安卓 8 以下）可能只能走有线。
+- 与 ICCOA 的 BLE 广播/蓝牙配对可能争用同一适配器，需要分时或分通道策略。
