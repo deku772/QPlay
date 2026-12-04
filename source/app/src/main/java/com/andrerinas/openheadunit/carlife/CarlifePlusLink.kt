@@ -1029,7 +1029,9 @@ class CarlifePlusLink {
             }
         } catch (e: Throwable) {
             CpLog.e("CarLife+", "Cannot bind listener ports (round " + round + "): " + e.message
-                    + " — another instance may still hold them", e)
+                    + " — another CarLife host app is holding " + (CarlifeChannel.CMD.port + portOffset)
+                    + " (+offset " + portOffset + "); frames would be stolen by it."
+                    + " Stop it first, e.g. adb shell am force-stop com.baidu.carlifevehicle", e)
             servers.values.forEach { runCatching { it.close() } }
             return false
         }
