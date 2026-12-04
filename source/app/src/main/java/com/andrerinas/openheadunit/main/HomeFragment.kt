@@ -265,9 +265,7 @@ class HomeFragment : Fragment() {
         view?.findViewById<Button>(R.id.mode_carlink)?.setOnClickListener {
             switchMode(ProjectionMode.CARLINK)
         }
-        view?.findViewById<Button>(R.id.mode_carlife)?.setOnClickListener {
-            switchMode(ProjectionMode.CARLIFE)
-        }
+        // CarLife 档 2026-12-04 下线：按钮在布局里已 visibility=gone，这里不再挂点击。
         view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener {
             switchMode(ProjectionMode.CARPLAY)
         }

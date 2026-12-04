@@ -4,11 +4,11 @@
 
 **把手机投到车机大屏，车机上只装一个应用。**
 
-QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：整合了 CarLink（ICCOA）、CarLife（百度）、CarPlay 三条链路，正在加入 HiCar。它不改造手机、不依赖浏览器，也不要求车机 root。
+QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：整合了 CarLink（ICCOA）与 CarPlay 两条链路（百度 CarLife 档自 0.5.4 下线，见下），正在加入 HiCar。它不改造手机、不依赖浏览器，也不要求车机 root。
 
 - 许可证：AGPL-3.0
 - 车机要求：Android 7.0+，双 ABI（arm64-v8a / armeabi-v7a）
-- 当前版本：**0.5.3**（versionCode 75）
+- 当前版本：**0.5.4**（versionCode 76）
 
 ---
 
@@ -30,16 +30,15 @@ AGPL-3.0。协议栈、SDK 兼容修复、崩溃报告全部公开；发现问�
 
 ## 三条链路，一个入口
 
-首页直接在 CarLink / CarLife / CarPlay 之间切换，连接方式可选 **无线** 或 **USB 有线**。
+首页直接在 CarLink / CarPlay 之间切换，连接方式可选 **无线** 或 **USB 有线**。
 
 | 链路 | 面向手机 | 连接方式 | 状态 |
 |------|----------|----------|------|
 | **CarLink**（ICCOA） | 小米 CarWith、OPPO Car+、vivo Jovi InCar 等 | 无线（Wi-Fi Direct / 车载热点）、USB 有线 | 稳定可用 |
-| **CarLife**（百度） | 百度 CarLife+、厂商内置 CarLife | 无线 CarLife+、USB（AOA） | 可用 |
 | **CarPlay** | iPhone | 无线（AirPlay + MFi）、USB | 实验中，无线握手仍在打磨 |
 | **HiCar** | 华为手机 | — | 规划中 |
 
-三条链路互斥：同一时刻只允许一条会话占用 USB / 射频，切换到另一条前会先断开旧链路（首页会给出提示）。
+两条链路互斥：同一时刻只允许一条会话占用 USB / 射频，切换到另一条前会先断开旧链路（首页会给出提示）。
 
 ---
 
@@ -70,11 +69,14 @@ AGPL-3.0。协议栈、SDK 兼容修复、崩溃报告全部公开；发现问�
 - 车载热点模式适合支持「配对后自动加入热点」的手机（如 CarWith），QPlay 不会替你开关热点。
 - USB 有线最稳、延迟最低，插线即连、拔线回待机。
 
-### CarLife
+### CarLife（0.5.4 起下线）
 
-- **无线**：手机端打开 CarLife+ / Car+ 车连，手动进入「车连」发起；车机保持「等待手机连入」。
-- **有线**：车机切到「USB 有线」，插线后由 AOA 建立会话。
-- 说明文档：[docs/CarLife连接说明.md](docs/CarLife连接说明.md)
+CarLife 档已从首页移除。这条路做不到和 CarLink 一样的体验：
+
+- **无线只能由手机端发起**：OPPO Car+ / 百度 CarLife 组件要求用户手动进入「设置 → 车+ 车连 → 无线连接 → CarLife → 连接」，车机侧无论怎么广播都不会让它自动发现（自动发现是 CarLink/ICCOA 才有的能力）；而且组件只在「热点拓扑」下才能算出车机 IP（手机开热点让车机接入，或车机开热点让手机连上），普通同一局域网走不通。
+- **USB 有线**能建立会话、能出画面，但音频回传在真机上没有声音，尚未修完。
+
+所以 0.5.4 把精力集中到 CarLink 与 CarPlay。CarLife 的代码与布局仍保留在仓库里，日后要恢复只需把首页 `mode_carlife` 按钮改回 `visible`。历史说明见 [docs/CarLife连接说明.md](docs/CarLife连接说明.md)。
 
 ### CarPlay（实验性）
 
@@ -100,7 +102,7 @@ QPlay 的目标是「一台 Android 7.0 以上的车机，装一个 APK 就能�
 
 ## 主要特性
 
-- 三模式：CarLink / CarLife / CarPlay，一个首页切换。
+- 双模式：CarLink / CarPlay，一个首页切换（CarLife 档 0.5.4 起下线）。
 - 无线（Wi-Fi Direct / 车载热点）与 USB 有线两条通道。
 - 分辨率 2K / 1080p、帧率 30 / 60 快捷切换。
 - 反向触控（UIBC）、方向盘按键转发、音频回传（含抖动缓冲）。

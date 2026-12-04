@@ -22,8 +22,16 @@ enum class ProjectionMode(val label: String, val description: String) {
         fun fromName(name: String?): ProjectionMode =
             values().firstOrNull { it.name == name } ?: CARLINK
 
-        fun current(context: Context): ProjectionMode =
-            fromName(Settings(context).projectionMode)
+        fun current(context: Context): ProjectionMode {
+            val saved = fromName(Settings(context).projectionMode)
+            // 2026-12-04 CarLife 档下线（首页入口已隐藏）：老版本存过 CARLIFE 的机器如果原样读回，
+            // 首页会高亮一个看不见的档位、状态区还按 CarLife 渲染。这里直接回落到 CarLink 并覆盖存档。
+            if (saved == CARLIFE) {
+                save(context, CARLINK)
+                return CARLINK
+            }
+            return saved
+        }
 
         fun save(context: Context, mode: ProjectionMode) {
             Settings(context).projectionMode = mode.name

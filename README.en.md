@@ -4,11 +4,11 @@
 
 **Mirror your phone onto the head unit — with a single app on the car side.**
 
-QPlay is an open-source projection receiver that runs on **Android head units**. It brings together three links — CarLink (ICCOA), CarLife (Baidu) and CarPlay — with HiCar on the roadmap. No phone-side installation, no browser runtime, no root.
+QPlay is an open-source projection receiver that runs on **Android head units**. It brings together two links — CarLink (ICCOA) and CarPlay — with HiCar on the roadmap. (The Baidu CarLife mode was retired in 0.5.4, see below.) No phone-side installation, no browser runtime, no root.
 
 - License: AGPL-3.0
 - Head unit: Android 7.0+, both ABIs (arm64-v8a / armeabi-v7a)
-- Current version: **0.5.3** (versionCode 75)
+- Current version: **0.5.4** (versionCode 76)
 
 ---
 
@@ -30,12 +30,11 @@ AGPL-3.0. Protocol stacks, SDK compatibility fixes and crash reporting are all p
 
 ## Three links, one entry point
 
-Switch between CarLink / CarLife / CarPlay on the home screen; choose wireless or USB.
+Switch between CarLink / CarPlay on the home screen; choose wireless or USB.
 
 | Link | Phone side | Transport | Status |
 |------|------------|-----------|--------|
 | **CarLink** (ICCOA) | Xiaomi CarWith, OPPO Car+, vivo Jovi InCar, … | Wi-Fi Direct / car hotspot / USB | Stable |
-| **CarLife** (Baidu) | Baidu CarLife+, vendor-built-in CarLife | Wireless CarLife+ / USB (AOA) | Usable |
 | **CarPlay** | iPhone | Wireless (AirPlay + MFi) / USB | Experimental, wireless handshake still being tuned |
 | **HiCar** | Huawei phones | — | Planned |
 
@@ -70,11 +69,14 @@ Links are mutually exclusive: only one session may own USB / the radio at a time
 - The car-hotspot mode suits phones that join it automatically after pairing; QPlay never toggles the hotspot itself.
 - USB is the most stable and lowest-latency path: plug in to connect, unplug to return to standby.
 
-### CarLife
+### CarLife (retired in 0.5.4)
 
-- **Wireless**: open CarLife+ / Car+ on the phone and enter its car-link screen manually; the head unit waits for the connection.
-- **Wired**: choose USB on the head unit and plug in; the session is established over AOA.
-- Notes: [docs/CarLife连接说明.md](docs/CarLife连接说明.md) (Chinese).
+The CarLife mode has been removed from the home screen; it could never match the CarLink experience:
+
+- **Wireless can only be started from the phone.** OPPO Car+ / the Baidu CarLife component requires the user to walk through Settings → Car+ Connect → Wireless connect → CarLife → Connect. No broadcast from the head unit makes it appear automatically — that auto-discovery is a CarLink/ICCOA feature. The component also only resolves the head-unit IP in a hotspot topology (phone hotspot with the head unit joining it, or head-unit hotspot joined by the phone); a plain shared LAN does not work.
+- **USB (AOA)** establishes the session and the picture, but audio playback is silent on real devices and is not fixed yet.
+
+So 0.5.4 focuses on CarLink and CarPlay. The CarLife code and layout are still in the repository; restoring the entry only needs `mode_carlife` switched back to `visible`. Historical notes: [docs/CarLife连接说明.md](docs/CarLife连接说明.md) (Chinese).
 
 ### CarPlay (experimental)
 
@@ -100,7 +102,7 @@ Using an Android phone or tablet as the head unit works the same way. **A minima
 
 ## Features
 
-- Three modes (CarLink / CarLife / CarPlay) on one screen.
+- Two modes (CarLink / CarPlay) on one screen; the CarLife mode was retired in 0.5.4.
 - Wireless (Wi-Fi Direct / car hotspot) and USB.
 - 2K / 1080p and 30 / 60 fps quick toggles.
 - Reverse touch (UIBC), steering-wheel key forwarding, audio playback with a jitter buffer.

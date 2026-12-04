@@ -116,7 +116,7 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <!-- ── 投屏模式（CarLink / CarLife / CarPlay） ── -->
+            <!-- ── 投屏模式（CarLink / CarPlay；CarLife 于 2026-12-04 下线） ── -->
             <TextView
                 android:id="@+id/mode_selection_title"
                 android:layout_width="match_parent"
@@ -145,6 +145,9 @@
                     android:textColor="@color/da_text"
                     android:textSize="15sp" />
 
+                <!-- CarLife 档 2026-12-04 下线（用户决定只做 CarLink + CarPlay）：
+                     无线必须由用户在手机「车+ 车连」里手点、USB 有线声音未解决，
+                     入口先隐藏，代码与布局保留以便日后恢复（改成 visible 即可）。 -->
                 <Button
                     android:id="@+id/mode_carlife"
                     android:layout_width="0dp"
@@ -155,7 +158,8 @@
                     android:text="@string/mode_carlife"
                     android:textAllCaps="false"
                     android:textColor="@color/da_text"
-                    android:textSize="15sp" />
+                    android:textSize="15sp"
+                    android:visibility="gone" />
 
                 <Button
                     android:id="@+id/mode_carplay"
