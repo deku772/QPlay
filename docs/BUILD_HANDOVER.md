@@ -40,10 +40,10 @@
 ## 4. 构建
 
 ```bash
-cd D:/projects/ICAR03/repos/QPlay/source
+cd D:/projects/ICAR03/repos/MiAuto/source
 # 版本号改在 app/build.gradle.kts: versionCode（单调 +1）/ versionName
 ./gradlew assembleGithubRelease --no-daemon
-# 产物：app/build/outputs/apk/github/release/com.qplay.app_<versionName>.apk
+# 产物：app/build/outputs/apk/github/release/QPlay-<versionName>.apk
 ```
 
 校验三件套（每次构建后必做）：
