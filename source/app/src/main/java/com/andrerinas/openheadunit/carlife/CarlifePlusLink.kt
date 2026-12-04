@@ -968,7 +968,9 @@ class CarlifePlusLink {
 
         CpLog.i("CarLife+", "Channel result: " + ok + " connected, host " + host
                 + "; now logging every peer byte, no bytes within 20s means the peer stays silent")
-        notifyState("已连接", ok, CHANNEL_COUNT)
+        // 2026-12-04：链路层「已连接」≠ 画面出来。通道连上只代表握手完成，
+        //   真正的画面要等手机开始推流（onFirstFrame 才翻「投屏中」）。
+        notifyState("链路已连接，等待手机推流…", ok, CHANNEL_COUNT)
 
         // 开场包必须等七条通道就位再发，否则可能因「通道不全」被丢弃。
         startHandshake(session)
@@ -1086,7 +1088,7 @@ class CarlifePlusLink {
         }
         CpLog.i("CarLife+", "All required channels accepted (" + accepted.size
                 + "), starting handshake (session " + session + ")")
-        notifyState("已连接", need.size, need.size)
+        notifyState("链路已连接，等待手机推流…", need.size, need.size)
         startHandshake(session)
         return true
     }

@@ -319,7 +319,7 @@ object CarLifeManager {
         CarLifePlusBridge.onFirstFrame = {
             handler.post {
                 update {
-                    it.copy(connected = true, failed = false, progress = 100, message = "已连接")
+                    it.copy(connected = true, failed = false, progress = 100, message = "投屏中")
                 }
                 Log.i(TAG, "CarLife+ first frame -> connected")
             }
