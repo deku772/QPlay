@@ -16,9 +16,9 @@ import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.SystemIntentLauncher
-import com.miauto.app.ApReusePrefs
-import com.miauto.app.CarHotspotStatus
-import com.miauto.app.HotspotState
+import com.qplay.app.ApReusePrefs
+import com.qplay.app.CarHotspotStatus
+import com.qplay.app.HotspotState
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -121,7 +121,7 @@ class ConnectionSetupFragment : Fragment() {
                 // 「自动开启热点」开关已移除（2026-10-30）：热点开关的所有权交还用户。
                 // 该开关从来没有实现过（代码里没有任何 setWifiApEnabled/startTethering 调用），
                 // 摆在这里只会让人以为 QPlay 会替自己开关热点；而一旦真的去接管，AP 复用判定
-                // 失败时 SDK 会先 stopTethering 把用户刚打开的热点关掉（实测 caller:com.miauto.app）。
+                // 失败时 SDK 会先 stopTethering 把用户刚打开的热点关掉（实测 caller:com.qplay.app）。
 
                 // --- AP 通道复用不再单设任何入口（2026-10-24 用户决策）---
                 // 复用车机热点 = 「车载热点」连接方式本身：selectMode 写 transport=ap 并保证 flag 默认开；
@@ -278,7 +278,7 @@ class ConnectionSetupFragment : Fragment() {
     private fun addHotspotReadButton(box: LinearLayout) {
         val ctx = requireContext()
         button(box, getString(R.string.setup_read_car_hotspot)) {
-            val viaReflection = com.miauto.app.CarHotspotConfig.readConfigOrNull(ctx)
+            val viaReflection = com.qplay.app.CarHotspotConfig.readConfigOrNull(ctx)
             val readDone = fun(ssid: String?, pass: String?): Unit {
                 if (!isAdded) return
                 if (ssid.isNullOrBlank()) {
@@ -293,7 +293,7 @@ class ConnectionSetupFragment : Fragment() {
                 readDone(viaReflection.first, viaReflection.second)
                 return@button
             }
-            if (!com.miauto.app.HotspotA11yService.isEnabled(ctx)) {
+            if (!com.qplay.app.HotspotA11yService.isEnabled(ctx)) {
                 hotspotActionResult = getString(R.string.setup_read_need_a11y)
                 render()
                 openSystem(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -301,7 +301,7 @@ class ConnectionSetupFragment : Fragment() {
             }
             hotspotActionResult = getString(R.string.setup_read_working)
             render()
-            com.miauto.app.HotspotA11yService.requestRead(ctx, readDone)
+            com.qplay.app.HotspotA11yService.requestRead(ctx, readDone)
         }
     }
 

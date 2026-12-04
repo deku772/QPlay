@@ -12,7 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.R
 import com.google.android.material.appbar.MaterialToolbar
-import com.miauto.app.DeviceInfoReport
+import com.qplay.app.DeviceInfoReport
 
 /**
  * 设置 → 信息 → 「查看设备信息」。

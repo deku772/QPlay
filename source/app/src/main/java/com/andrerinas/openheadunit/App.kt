@@ -14,7 +14,7 @@ import androidx.multidex.MultiDex
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.AppThemeManager
 import com.andrerinas.openheadunit.utils.Settings
-import com.miauto.app.update.UpdateChecker
+import com.qplay.app.update.UpdateChecker
 import android.os.SystemClock
 import java.io.File
 
@@ -35,15 +35,15 @@ class App : Application() {
 
         // 0.3.8：崩溃报告页跑在 :crash 独立进程。该进程只加载 Application 类，
         // 绝不执行任何业务初始化，否则报告页自己也会被同一处崩溃拖死。
-        if (com.miauto.app.CrashCollector.isCrashReportProcess(this)) return
+        if (com.qplay.app.CrashCollector.isCrashReportProcess(this)) return
 
         // 0.3.7：崩溃兜底。必须在任何可能抛异常的启动代码之前装好，
         // 这样老车机「打开就闪退」时堆栈能落盘（外部 files/crash/），事后可取。
-        com.miauto.app.CrashCollector.install(this)
+        com.qplay.app.CrashCollector.install(this)
 
         // 0.3.8：连续崩溃（60s 内 >=2 次）→ 安全模式。
         // 跳过所有「非启动必需」的初始化，保证 App 至少能打开、能截图反馈。
-        safeMode = com.miauto.app.CrashCollector.shouldEnterSafeMode(this)
+        safeMode = com.qplay.app.CrashCollector.shouldEnterSafeMode(this)
         if (safeMode) {
             android.util.Log.w("QPlay", "连续崩溃 -> 安全模式：跳过非必需初始化")
         }
@@ -111,7 +111,7 @@ class App : Application() {
 
         // 在线更新：冷启动后台延迟检测（避开启动关键路径）。总开关 miauto_update_check
         // 默认关，灰度期只有手动入口生效；开关打开且节流允许时才真正发起检测。
-        // 会话中不提示，只在设置页入口留红点（com.miauto.app.update）。
+        // 会话中不提示，只在设置页入口留红点（com.qplay.app.update）。
         Handler(Looper.getMainLooper()).postDelayed({
             try {
                 UpdateChecker.maybeAutoCheck(this)
@@ -123,7 +123,7 @@ class App : Application() {
         // 稳定存活 5 秒视为启动成功，清掉连续崩溃计数；再崩按新的 1 次算。
         Handler(Looper.getMainLooper()).postDelayed({
             try {
-                com.miauto.app.CrashCollector.clearCrashCount(this)
+                com.qplay.app.CrashCollector.clearCrashCount(this)
             } catch (ignored: Throwable) {
             }
         }, 5_000L)

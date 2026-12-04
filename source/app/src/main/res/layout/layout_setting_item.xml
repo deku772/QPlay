@@ -65,7 +65,7 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent" />
 
-    <!-- 红点徽标：仅「检查更新」在发现新版本时可见（com.miauto.app.update） -->
+    <!-- 红点徽标：仅「检查更新」在发现新版本时可见（com.qplay.app.update） -->
     <View
         android:id="@+id/settingBadge"
         android:layout_width="8dp"

@@ -544,7 +544,7 @@ class Settings(private val context: Context) {
      *   [com.andrerinas.openheadunit.aap.P2pOperatingChannelPolicy]，请求是禁用频率表：P2P 固件
      *   撑不起 5G GO 的车机不会回落 2.4G 而是建不出组，bring-up 会清掉限制重试一次）；
      *   关 = Android 10+ 直接按 2.4 GHz 频段建组且不重建，Android 9 及 below 不做任何信道请求。
-     * - **CarWith（ICCOA 路，不限系统版本）**：开 = 建组前经 [com.miauto.app.IccoaFiveGhzGate] 请求
+     * - **CarWith（ICCOA 路，不限系统版本）**：开 = 建组前经 [com.qplay.app.IccoaFiveGhzGate] 请求
      *   5G 信道，组建起后读实际频率，落在 2.4G 就停机（UCar SDK 会自行复位信道，只能尽力而为）；
      *   关 = 不偏置不校验。
      *
@@ -564,7 +564,7 @@ class Settings(private val context: Context) {
      * Both are non-DFS and channel 36 is what the reference implementations use, so this exists only
      * for a regulatory domain that refuses the lower range. Applies wherever a 5 GHz **channel** is
      * requested: the Wi-Fi Direct legacy request (API < 29, [com.andrerinas.openheadunit.aap.P2pOperatingChannelPolicy])
-     * and the ICCOA pre-group bias on any Android version ([com.miauto.app.IccoaFiveGhzGate]). The
+     * and the ICCOA pre-group bias on any Android version ([com.qplay.app.IccoaFiveGhzGate]). The
      * car hotspot's and Android 10+'s band requests choose a band only (5 GHz vs 2.4 GHz) and have
      * no channel choice, so this item cannot reach them.
      *
@@ -1588,7 +1588,7 @@ class Settings(private val context: Context) {
 
     /**
      * 屏幕方向设置。**只作用于互联投屏的画布上报序**（见
-     * [com.miauto.app.ScreenSizePolicy]），不转 App 自身界面 ——  App 方向跟随系统，
+     * [com.qplay.app.ScreenSizePolicy]），不转 App 自身界面 ——  App 方向跟随系统，
      * 因此这里不再需要 ActivityInfo 方向常量。
      *
      * <p>六档全部保留：AUTO / *_REVERSE 是历史设置值（备份导入 / 旧版残留）的落点，

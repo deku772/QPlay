@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设置页「检查更新」红点：发现新版本时显示（com.miauto.app.update） -->
+<!-- 设置页「检查更新」红点：发现新版本时显示（com.qplay.app.update） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
     <solid android:color="@color/update_badge" />

@@ -7,8 +7,8 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.connection.IcocaBridge
 import com.andrerinas.openheadunit.utils.SystemIntentLauncher
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.miauto.app.AdvertiseGate
-import com.miauto.app.HotspotState
+import com.qplay.app.AdvertiseGate
+import com.qplay.app.HotspotState
 
 /**
  * 热点闸的界面部分：弹窗、跳系统设置、Toast。

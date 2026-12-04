@@ -82,7 +82,7 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- 在线更新：无 root/Shizuku 时回退系统安装界面需要本权限（Android 8+ 另需用户�?         「允许安装未知应用」里给本 App 单选授权，�?com.miauto.app.update.InstallDispatcher�?-->
+    <!-- 在线更新：无 root/Shizuku 时回退系统安装界面需要本权限（Android 8+ 另需用户�?         「允许安装未知应用」里给本 App 单选授权，�?com.qplay.app.update.InstallDispatcher�?-->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.BROADCAST_STICKY" />
@@ -97,7 +97,7 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- iCAR03 方控：让微车流不再拦截方向盘媒体键的全局�?setting_global_fullscreen_tencentiot�?         该位�?ROM 的「腾�?IoT 全屏」开关，副作用是隐藏系统状态栏（实�?bit=1 �?StatusBar
          窗口直接不可见），因此只�?*投屏页可见期�?*置位、离开即还原（CheryCanKeyBridge），
-         绝不能跟着会话走。签名级权限，普通安装需一次�?adb 授权�?         adb shell pm grant com.miauto.app android.permission.WRITE_SECURE_SETTINGS
+         绝不能跟着会话走。签名级权限，普通安装需一次�?adb 授权�?         adb shell pm grant com.qplay.app android.permission.WRITE_SECURE_SETTINGS
          未授权时只降级为"车机与手机各切一�?，不影响 CAN 按键转发本身�?-->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -133,7 +133,7 @@
 
         <!-- 崩溃报告页跑在独立进程：主进程闪退被杀后仍能显示堆栈，用户截图即可反馈�?-->
         <activity
-            android:name="com.miauto.app.CrashReportActivity"
+            android:name="com.qplay.app.CrashReportActivity"
             android:process=":crash"
             android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
@@ -161,7 +161,7 @@
             iCAR03 热点读写助手（WeCar 兜底通道）：系统�?get/setWifiApConfiguration 挡在
             签名权限之后，反射不通的 ROM 上由它自动打开热点设置页抓�?填写名称密码再返回�?            用户在连接设置页点按钮时动态启用；不在系统无障碍列表里时相关按钮只走反射通道�?        -->
         <service
-            android:name="com.miauto.app.HotspotA11yService"
+            android:name="com.qplay.app.HotspotA11yService"
             android:exported="true"
             android:label="@string/hotspot_a11y_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -188,7 +188,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:resizeableActivity="${windowResizeable}"
-            android:taskAffinity="com.miauto.app.projection"
+            android:taskAffinity="com.qplay.app.projection"
             android:theme="@style/ProjectionTheme" />
 
         <!-- CarLife 投屏页：百度 CarLife 协议车机端接收端，单�?task 避免切屏重建 Surface�?-->
@@ -199,7 +199,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:resizeableActivity="${windowResizeable}"
-            android:taskAffinity="com.miauto.app.carlife"
+            android:taskAffinity="com.qplay.app.carlife"
             android:theme="@style/ProjectionTheme" />
 
         <!-- CarPlay Ͷ��ҳ��2026-12-03����Э��ջ�� Wi-Fi Direct/�ȵ� + AirPlay��
@@ -211,7 +211,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:resizeableActivity="${windowResizeable}"
-            android:taskAffinity="com.miauto.app.carplay"
+            android:taskAffinity="com.qplay.app.carplay"
             android:theme="@style/ProjectionTheme" />
 
         <!--

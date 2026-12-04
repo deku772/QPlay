@@ -23,10 +23,10 @@ MiAuto 以 [DiAuto Pro](https://github.com/zutaozhong-hash/DiAuto-Pro) 为基座
 | 设置体系 | DiAuto | `main/SettingsActivity.kt` / `SettingsFragment.kt`：常规 · 无线连接 · 深色模式 · 自动化 · 导航 · 图形 · 视频 · 输入 · 音频 · 备份 · 重置 · 调试 · 信息 |
 | BYD 仪表 + HUD 输出 | DiAuto | `hud/` + `cluster/`；`BydNavigationOutputs.available()` 就是「HUD 未识别则不显示开关」的门控 |
 | 投影渲染 | DiAuto | `view/`（SurfaceView / TextureView / GLES）+ `aap/AapProjectionActivity` |
-| 手机协议 | **ICCOA（新）** | `connection/IcocaBridge.kt` + `com.miauto.app.IccoaManager` + `app/libs/icar-sdk.dex` |
+| 手机协议 | **ICCOA（新）** | `connection/IcocaBridge.kt` + `com.qplay.app.IccoaManager` + `app/libs/icar-sdk.dex` |
 
 > 内部 Java 包名仍为 `com.andrerinas.openheadunit`（沿用基座，避免 275 个源文件 + JNI/proto/AIDL
-> 的批量改名风险）；**对外的 `applicationId` 是 `com.miauto.app`**，与 DiAuto
+> 的批量改名风险）；**对外的 `applicationId` 是 `com.qplay.app`**，与 DiAuto
 > （`com.andrerinas.headunitrevived`）独立共存。
 
 ## 3. 移植 SDK 时必须一起搬的三样东西
@@ -68,7 +68,7 @@ MiAuto 只把 `AapService` 当前台保活，并用 `BuildConfig.ICCOA_ONLY = tr
 **根因**：车机「一直在广播」不等于「手机能重新发现」。BLE 广播帧内容不变时，手机端 CarWith
 **不会重新弹出**配对界面。
 
-**解法**（`com.miauto.app.IccoaManager`）：
+**解法**（`com.qplay.app.IccoaManager`）：
 
 | 机制 | 说明 |
 |---|---|

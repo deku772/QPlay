@@ -126,6 +126,11 @@ object RtspMessage {
         val body = response.body
         val headers = LinkedHashMap<String, String>(response.headers)
         request.headers["cseq"]?.let { headers["CSeq"] = it }
+        // 2026-12-05：补 Server 头。iPhone 侧用 AirTunes 版本号判断对端是否为可用接收端，
+        // 上游 wheelplay/DiPlay 的每条应答都带 Server，我们此前一条都不带（P1，零风险）。
+        if (!headers.keys.any { it.equals("Server", ignoreCase = true) }) {
+            headers["Server"] = "AirTunes/950.7.1"
+        }
         headers["Content-Length"] = body.size.toString()
 
         val head = buildString {

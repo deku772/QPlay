@@ -9,8 +9,8 @@ import android.view.SurfaceView
 import com.andrerinas.openheadunit.main.ProjectionArbiter
 import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.AppLog
-import com.miauto.app.HotspotState
-import com.miauto.app.IccoaManager
+import com.qplay.app.HotspotState
+import com.qplay.app.IccoaManager
 import com.ucar.vehiclesdk.UCarCommon
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -157,7 +157,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         onHotspotLost = { handleHotspotLost() },
         onHotspotRestored = {
             // **只刷新界面状态，绝不自动起链**：一起链 SDK 就会接管热点，不可复用时
-            // `stopTethering()` 把用户刚打开的热点直接关掉（实机日志：caller:com.miauto.app）。
+            // `stopTethering()` 把用户刚打开的热点直接关掉（实机日志：caller:com.qplay.app）。
             // 热点开关归用户，QPlay 只在他点「连接」之后才广播。
             // 刷新必须以「SDK 是否真的广播过」为准（见 refreshHotspotReadiness）：否则一条
             // 兜底广播就能把界面写成「广播中」并收掉「连接」按钮，用户从设置回来无按钮可点。

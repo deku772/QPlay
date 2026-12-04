@@ -34,7 +34,7 @@ import com.andrerinas.openheadunit.utils.ScreenOrientationLock
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.SystemHome
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.miauto.app.update.UpdatePromptController
+import com.qplay.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
 
 /**
@@ -694,14 +694,14 @@ class HomeFragment : Fragment() {
             if (!carlink) return@let
             val carHotspotMode = !app.settings.usbLinkPreferred &&
                 app.settings.wifiConnectionMode == 3 && app.settings.nativeApTransport == 1
-            val hotspotState = com.miauto.app.CarHotspotStatus.probe(requireContext())
-            val hotspotOn = hotspotState == com.miauto.app.HotspotState.ENABLED
+            val hotspotState = com.qplay.app.CarHotspotStatus.probe(requireContext())
+            val hotspotOn = hotspotState == com.qplay.app.HotspotState.ENABLED
             when {
                 carHotspotMode && hotspotOn -> {
                     notice.setText(R.string.hotspot_ap_on_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_ok))
                 }
-                carHotspotMode && hotspotState == com.miauto.app.HotspotState.UNKNOWN -> {
+                carHotspotMode && hotspotState == com.qplay.app.HotspotState.UNKNOWN -> {
                     notice.setText(R.string.hotspot_ap_unknown_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
                 }

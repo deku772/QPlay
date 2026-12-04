@@ -48,8 +48,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
 import com.andrerinas.openheadunit.utils.BluetoothHelper
-import com.miauto.app.update.UpdateChecker
-import com.miauto.app.update.UpdatePromptController
+import com.qplay.app.update.UpdateChecker
+import com.qplay.app.update.UpdatePromptController
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -3209,7 +3209,7 @@ class SettingsFragment : Fragment() {
 
 
     // ==================================================================
-    // 检查更新（com.miauto.app.update）
+    // 检查更新（com.qplay.app.update）
     //
     // 提示通道（技术方案 §5.7）：本入口显示红点 → 点击弹对话框 → 下载+校验通过后按
     // §5.6 分发。会话中（isCastActive）不提示、不安装 —— 硬门禁，root 静默装会杀进程

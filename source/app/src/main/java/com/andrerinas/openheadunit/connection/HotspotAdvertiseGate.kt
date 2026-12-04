@@ -5,11 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import com.andrerinas.openheadunit.utils.AppLog
-import com.miauto.app.AdvertiseAction
-import com.miauto.app.AdvertiseGate
-import com.miauto.app.CarHotspotStatus
-import com.miauto.app.HotspotState
-import com.miauto.app.LinkMode
+import com.qplay.app.AdvertiseAction
+import com.qplay.app.AdvertiseGate
+import com.qplay.app.CarHotspotStatus
+import com.qplay.app.HotspotState
+import com.qplay.app.LinkMode
 
 /**
  * 热点闸的「设备侧」：探测热点、记住用户跳过的决定、监听热点开关广播。

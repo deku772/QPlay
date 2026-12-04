@@ -45,7 +45,7 @@ import android.os.Bundle
  *
  * - 前台通知（保活）
  * - 夜动模式（NightModeManager 构造 + 夜间切换按键的 REQUEST_NIGHT_MODE_UPDATE 响应；
- *   ICCOA 会话的昼夜判定走 com.miauto.app.DayNightProbe 独立链路）
+ *   ICCOA 会话的昼夜判定走 com.qplay.app.DayNightProbe 独立链路）
  * - 唤醒/自启（SCREEN_ON、OEM ACC 意图、Hibernate 检测 → 启动 MainActivity）
  * - 日志后端同步（AppLog/LogExporter）
  * - 动态注册的自启辅助接收器（WifiAutoStartReceiver、蓝牙链路观测）
@@ -326,7 +326,7 @@ class AapService : Service() {
         nightModeManager = NightModeManager(this, App.provide(this).settings) { isNight ->
             AppLog.i("NightMode update: $isNight")
             // Also notify local components (the ICCOA session's own day/night channel is
-            // driven by com.miauto.app.DayNightProbe, independently of this callback).
+            // driven by com.qplay.app.DayNightProbe, independently of this callback).
             val intent = Intent(ACTION_NIGHT_MODE_CHANGED).apply {
                 setPackage(packageName)
                 putExtra("isNight", isNight)
@@ -359,8 +359,8 @@ class AapService : Service() {
         // 静态注册的那条（AutoStartReceiver）只处理 ACL_CONNECTED，掉线时刻在报表里是空白 ——
         // 而 ICCOA 的控制通道跑在蓝牙上，断连原因的头号嫌疑正好落在那个空白里。
         ContextCompat.registerReceiver(
-            this, com.miauto.app.BtLinkMonitor(),
-            com.miauto.app.BtLinkMonitor.filter(),
+            this, com.qplay.app.BtLinkMonitor(),
+            com.qplay.app.BtLinkMonitor.filter(),
             ContextCompat.RECEIVER_EXPORTED
         )
         AppLog.i("Registered dynamic BT link monitor (ACL 连/断 + A2DP/HFP)")

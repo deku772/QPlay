@@ -215,9 +215,9 @@ public class NightSourceTest {
         // 转发的纯策略直接引用本类的 MODE_*（不再重抄一份），这里只需确认它取到的名字一致，
         // 防止将来有人把其中一边改成自己的副本。
         assertEquals(NightSource.modeName(NightSource.MODE_CAR_SIGNAL),
-                com.miauto.app.IccoaNightSourcePolicy.modeName(NightSource.MODE_CAR_SIGNAL));
+                com.qplay.app.IccoaNightSourcePolicy.modeName(NightSource.MODE_CAR_SIGNAL));
         assertEquals(NightSource.modeName(NightSource.MODE_LOCATION),
-                com.miauto.app.IccoaNightSourcePolicy.modeName(NightSource.MODE_LOCATION));
+                com.qplay.app.IccoaNightSourcePolicy.modeName(NightSource.MODE_LOCATION));
     }
 
     @Test

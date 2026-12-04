@@ -28,7 +28,7 @@ class AppComponent(private val app: App) {
     /**
      * QPlay's ICCOA CarLink (Xiaomi CarWith) link. Process-scoped: the SDK must be initialised
      * once per process, so this bridge outlives any single activity and is the single owner of the
-     * [com.miauto.app.IccoaManager] instance.
+     * [com.qplay.app.IccoaManager] instance.
      */
     val icocaBridge = IcocaBridge(app)
 

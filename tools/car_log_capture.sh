@@ -44,8 +44,8 @@ LOGPID=$!
 
 sleep 3
 echo "==> 启动 MiAuto（注意：请在车机上确认它已打开，若停在权限页请点允许）"
-adb shell "monkey -p com.miauto.app -c android.intent.category.LAUNCHER 1" >/dev/null 2>&1 \
-  || adb shell "am start -n com.miauto.app/.main.MainActivity" >/dev/null 2>&1
+adb shell "monkey -p com.qplay.app -c android.intent.category.LAUNCHER 1" >/dev/null 2>&1 \
+  || adb shell "am start -n com.qplay.app/.main.MainActivity" >/dev/null 2>&1
 
 sleep "$WAIT"
 kill "$LOGPID" 2>/dev/null

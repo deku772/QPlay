@@ -40,8 +40,8 @@ import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.SystemUI
 import com.bumptech.glide.Glide
-import com.miauto.app.DeviceDisplay
-import com.miauto.app.ScreenSizePolicy
+import com.qplay.app.DeviceDisplay
+import com.qplay.app.ScreenSizePolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest

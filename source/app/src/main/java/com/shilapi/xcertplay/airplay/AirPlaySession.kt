@@ -484,11 +484,20 @@ class AirPlaySession(
         if (dict["keepAliveLowPower"] == true || dict["keepAliveLowPower"] == 1L) {
             response["keepAlivePort"] = openKeepAlive()
         }
-        val features = mutableListOf<String>()
-        if (config.hevc) features.add("hevc")
-        features.add("iAPChannel")
-        features.add("viewAreas")
-        if (config.cluster != null) features.add("altScreen")
+        val supported = mutableListOf<String>()
+        if (config.hevc) supported.add("hevc")
+        supported.add("iAPChannel")
+        supported.add("viewAreas")
+        if (config.cluster != null) supported.add("altScreen")
+        // 2026-12-05（P3）：iPhone 在 SETUP 里会提议一组 features，上游实现是与本机能力求交集，
+        // 我们此前无条件回全部能力。这里只在请求确实给出字符串数组时求交集；其它形态（整数位
+        // 掩码 / 缺失）保持原样，避免在无真机可立刻验证时改变行为。日志留证据供下一轮判定 H2。
+        val proposed = (dict["features"] as? List<*>)?.mapNotNull { it as? String }?.toSet()
+        val features = if (proposed.isNullOrEmpty()) supported else supported.filter { it in proposed }
+        debugLog(
+            "airplay SETUP features supported=$supported proposed=$proposed chosen=$features " +
+                "rawType=" + (dict["features"]?.javaClass?.simpleName ?: "absent"),
+        )
         response["enabledFeatures"] = features
         return RtspMessage.Response(
             headers = mapOf("Content-Type" to PLIST_CONTENT_TYPE),

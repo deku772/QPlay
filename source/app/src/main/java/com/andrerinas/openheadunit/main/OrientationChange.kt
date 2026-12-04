@@ -7,8 +7,8 @@ import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.Settings
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.miauto.app.DeviceDisplay
-import com.miauto.app.ScreenSizePolicy
+import com.qplay.app.DeviceDisplay
+import com.qplay.app.ScreenSizePolicy
 
 /**
  * 屏幕方向设置变更的统一落点 —— 设置页（[com.andrerinas.openheadunit.main.SettingsFragment]）
@@ -20,7 +20,7 @@ import com.miauto.app.ScreenSizePolicy
  *  2. **按需**弹「需重新连接生效」。
  *
  * <p>第 2 条的两个前提（都与 ICCOA 的 init-once 架构有关，见
- * [com.miauto.app.IccoaManager.start] 的守门注释）：
+ * [com.qplay.app.IccoaManager.start] 的守门注释）：
  * <ul>
  *   <li>SDK 已初始化或链路已启动 —— 协商画布（UCarConfig 的 screen/video 尺寸）在本进程内
  *       已经定死，改方向不会重新协商；</li>

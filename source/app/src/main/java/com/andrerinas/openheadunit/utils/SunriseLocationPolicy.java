@@ -38,7 +38,7 @@ package com.andrerinas.openheadunit.utils;
  * <h3>为什么最后一级仍然给坐标（本次修复起）</h3>
  *
  * <p>前三档都没有时，旧实现返回 {@code null} → 判定链给 {@code known=false} →
- * {@link com.miauto.app.IccoaNightSourcePolicy} 回退深色。但 ICCOA 侧本来就常常没有定位来源
+ * {@link com.qplay.app.IccoaNightSourcePolicy} 回退深色。但 ICCOA 侧本来就常常没有定位来源
  * （{@code GpsLocationService} 只在 AA 回调里启动，系统 last-known 也可能因权限组异常读不到），
  * 结果不是"偶尔回退"，而是<b>整场会话恒深色、且再没有回到白天的机会</b>；
  * 更糟的是回退日志被 {@code sendMode == lastSent} 的去重提前挡掉，现场完全静默。

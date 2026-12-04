@@ -50,16 +50,16 @@ adb -s CAR_IP:5555 install -r MiAuto-0.1.9.apk
 ./scripts/install.sh CAR_IP:5555 /absolute/path/to/MiAuto-0.1.9.apk
 ```
 
-装的是 debug 构建时，包名是 `com.miauto.app.debug`，用 `PKG=` 覆盖 —— 自 0.1.8 起发布件
+装的是 debug 构建时，包名是 `com.qplay.app.debug`，用 `PKG=` 覆盖 —— 自 0.1.8 起发布件
 不再附带 debug 包，需要它请自行 `./gradlew assembleGithubDebug`：
 
 ```sh
-PKG=com.miauto.app.debug ./scripts/install.sh CAR_IP:5555 MiAuto-0.1.9-debug.apk
+PKG=com.qplay.app.debug ./scripts/install.sh CAR_IP:5555 MiAuto-0.1.9-debug.apk
 ```
 
 ## 升级与签名
 
-MiAuto 使用**自己的**包名（`com.miauto.app`）和**自己的**发布签名密钥，与它所基于的项目相互独立。
+MiAuto 使用**自己的**包名（`com.qplay.app`）和**自己的**发布签名密钥，与它所基于的项目相互独立。
 本仓库发布的版本由同一把密钥签名，因此后续公开版本可以原地覆盖升级。
 
 自行构建的 APK 若用的是另一把密钥，Android 会拒绝覆盖安装。此时请先从既有应用导出设置，

@@ -23,7 +23,7 @@ import com.andrerinas.openheadunit.main.MainActivity
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.OwnScreenStart
 import com.andrerinas.openheadunit.utils.SystemHome
-import com.miauto.app.IccoaManager
+import com.qplay.app.IccoaManager
 import kotlinx.coroutines.launch
 
 /**

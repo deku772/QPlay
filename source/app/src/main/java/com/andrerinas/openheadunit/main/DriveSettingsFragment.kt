@@ -9,8 +9,8 @@ import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.andrerinas.openheadunit.R
 import com.google.android.material.appbar.MaterialToolbar
-import com.miauto.app.update.UpdateChecker
-import com.miauto.app.update.UpdatePromptController
+import com.qplay.app.update.UpdateChecker
+import com.qplay.app.update.UpdatePromptController
 
 class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
 

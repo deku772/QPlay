@@ -272,13 +272,23 @@ class CarPlayMediaEngine(
             throw error
         }
         streams[StreamKey(session, STREAM_TYPE_DATA)] = if (handler != null) bridge else tunnel
-        // OpenXPlay-Relay（最新参考实现）对 type=130 的应答恒带 streamConnectionID，
-        // 请求里没有时写 0；上游 wheelplay 是「有才回显」。iPhone 27.2.1 收到不带该键的
-        // 应答后 8 ms 就 TEARDOWN（抓包确认它从未连 dataPort），先按参考实现对齐。
-        return linkedMapOf<String, Any?>("type" to STREAM_TYPE_DATA, "streamID" to 1L, "dataPort" to port)
-            .apply {
-                this["streamConnectionID"] = unsignedPlistInteger(stream["streamConnectionID"] ?: 0L)
-            }
+        // 2026-12-05（P2）：改回「请求带了才回显 streamConnectionID」——上游 wheelplay 与同机
+        // DiPlay 都是条件回显；此前恒回显（没带就写 0）抄自 OpenXPlay-Relay，而现场是
+        // iPhone 27.2.1 收到应答后约 8ms 主动 TEARDOWN、且从不连 dataPort。先按上游语义对齐，
+        // 并打一行日志定性「请求到底带没带该键」，下一轮真机抓包即可判定 H1。
+        val requestedConnId = stream["streamConnectionID"]
+        val response =
+            linkedMapOf<String, Any?>("type" to STREAM_TYPE_DATA, "streamID" to 1L, "dataPort" to port)
+        if (requestedConnId != null) {
+            response["streamConnectionID"] = unsignedPlistInteger(requestedConnId)
+        }
+        Log.i(
+            TAG,
+            "data SETUP type=$STREAM_TYPE_DATA dataPort=$port streamID=1 " +
+                "requestedConnId=${requestedConnId ?: "absent"} echoed=${requestedConnId != null} " +
+                "streamKeys=${stream.keys.sorted()}",
+        )
+        return response
     }
 
     override fun onSetupResponseSent(session: AirPlaySession) {

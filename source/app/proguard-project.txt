@@ -72,13 +72,13 @@
 
 # Keep the glue that talks to the SDK. The SDK invokes it by name across the AIDL
 # boundary and through AndroidManifest component names, both of which R8 cannot trace.
--keep class com.miauto.app.** { *; }
+-keep class com.qplay.app.** { *; }
 
 # --- java.util.Base64 兼容垫片（ICCOA SDK / API < 26）---
-# SDK dex 里的 Ljava/util/Base64*; 引用在构建时被等长替换为Lcom/miauto/aB64x*;。
+# SDK dex 里的 Ljava/util/Base64*; 引用在构建时被等长替换为Lcom/qplay/aB64xx*;。
 # R8 看不到 SDK dex 的调用，会当作未使用类删掉，必须显式 keep 类名与方法名。
--keep class com.miauto.aB64x { *; }
--keep class com.miauto.aB64x$** { *; }
+-keep class com.qplay.aB64xx { *; }
+-keep class com.qplay.aB64xx$** { *; }
 -dontwarn java.util.Base64
 -keep class com.andrerinas.openheadunit.connection.IcocaBridge { *; }
 -keep class com.andrerinas.openheadunit.icoca.** { *; }

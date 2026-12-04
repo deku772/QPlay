@@ -28,7 +28,7 @@ plugins {
 // is injected into BuildConfig, and release builds fail if the two drift apart.
 //
 // Debug variants are deliberately absent: they are never installed in a car, so the gate must
-// keep refusing them (`com.miauto.app.debug` is not a release identity).
+// keep refusing them (`com.qplay.app.debug` is not a release identity).
 //
 // A Set because this list is only ever membership-tested; `distinct()` keeps a stray duplicate from
 // reaching BuildConfig, where it would be invisible.
@@ -37,7 +37,7 @@ val bydHudAllowedPackages = setOf(
     "com.shihab.diplay",
     "com.andrerinas.headunitrevived.bydhudtest",
     "com.shihab.diplay.hudtest",
-    "com.miauto.app",
+    "com.qplay.app",
 )
 
 // ---- 双版本构建（iCAR03，2026-11-17）----
@@ -107,14 +107,14 @@ android {
 
     defaultConfig {
         // QPlay installs as its own package so it can sit alongside DiAuto / DiPlay.
-        applicationId = "com.miauto.app"
+        applicationId = "com.qplay.app"
         minSdk = 16
         targetSdk = 36
         versionCode = 76
         versionName = "0.5.4"
         setProperty(
             "archivesBaseName",
-            if (floatingWindow) "${applicationId}_${versionName}_floating" else "${applicationId}_${versionName}"
+            if (floatingWindow) "QPlay-${versionName}_floating" else "QPlay-${versionName}"
         )
         // 清单里 application / 投屏页的 resizeableActivity 都取这个占位符（见文件头部说明）。
         manifestPlaceholders["windowResizeable"] = windowResizeable
@@ -269,9 +269,11 @@ android {
         variant.outputs
             .map { it as com.android.build.gradle.internal.api.BaseVariantOutputImpl }
             .forEach { output ->
-                var outputFileName = "${variant.applicationId}_${variant.versionName}_debug.apk"
+                // 2026-12-05：产物名统一用 QPlay（不再带 applicationId / miauto），
+                // debug 的 versionName 本身已带 "-debug" 后缀，这里不再重复追加。
+                var outputFileName = "QPlay-${variant.versionName}.apk"
                 if(variant.buildType.name == "release") {
-                    outputFileName = "${variant.applicationId}_${variant.versionName}.apk"
+                    outputFileName = "QPlay-${variant.versionName}.apk"
                 }
                 // 浮窗版与全屏版同版本号，靠后缀区分，避免互相覆盖。
                 if (floatingWindow) {
@@ -412,16 +414,16 @@ val sdkDex = file("libs/icar-sdk.dex")
  *
  * 一）java.util.Base64：SDK dex 的 CarVerificationData.build() 调用
  *     getEncoder()/getDecoder()，API 24 老车机（alps MT8665_65_P）NoClassDefFoundError。
- *     字符串池**等长**替换，指向 app dex 里的 com.miauto.aB64x：
- *       Ljava/util/Base64;         (18 B) -> Lcom/miauto/aB64x;         (18 B)
- *       Ljava/util/Base64$Encoder; (26 B) -> Lcom/miauto/aB64x$Encoder; (26 B)
- *       Ljava/util/Base64$Decoder; (26 B) -> Lcom/miauto/aB64x$Decoder; (26 B)
+ *     字符串池**等长**替换，指向 app dex 里的 com.qplay.aB64xx：
+ *       Ljava/util/Base64;         (18 B) -> Lcom/qplay/aB64xx;         (18 B)
+ *       Ljava/util/Base64$Encoder; (26 B) -> Lcom/qplay/aB64xx$Encoder; (26 B)
+ *       Ljava/util/Base64$Decoder; (26 B) -> Lcom/qplay/aB64xx$Decoder; (26 B)
  *     不能靠 app 源码定义 java.util.Base64 —— D8 认为与 android.jar 重复而丢弃。
  *
  * 二）java.lang.Byte.toUnsignedInt(B)I：API 26 才有，AOAPreambleBuilder.encodeVersion /
  *     ProtocolParser.parseVersionToString 共 4 处调用，API 24 车机 NoSuchMethodError。
  *     见 redirectByteToUnsignedInt()：只改那一个 method_id 的 class_idx（2 字节），
- *     重定向到已存在的 aB64x type_id。**不能**全量替换 "Ljava/lang/Byte;" 字符串——
+ *     重定向到已存在的 aB64xx type_id。**不能**全量替换 "Ljava/lang/Byte;" 字符串——
  *     该描述符还被 Guava Bytes$ByteArrayAsList.get()/set() 与 protobuf
  *     ByteString$AbstractByteIterator.next() 的 proto 签名共用，改了会污染返回类型，
  *     ART verifier 拒载整个 dex。
@@ -431,9 +433,9 @@ val sdkDex = file("libs/icar-sdk.dex")
  */
 fun patchSdkDex(bytes: ByteArray): ByteArray {
     val replacements = listOf(
-        "Ljava/util/Base64;\u0000" to "Lcom/miauto/aB64x;\u0000",
-        "Ljava/util/Base64\$Encoder;\u0000" to "Lcom/miauto/aB64x\$Encoder;\u0000",
-        "Ljava/util/Base64\$Decoder;\u0000" to "Lcom/miauto/aB64x\$Decoder;\u0000"
+        "Ljava/util/Base64;\u0000" to "Lcom/qplay/aB64xx;\u0000",
+        "Ljava/util/Base64\$Encoder;\u0000" to "Lcom/qplay/aB64xx\$Encoder;\u0000",
+        "Ljava/util/Base64\$Decoder;\u0000" to "Lcom/qplay/aB64xx\$Decoder;\u0000"
     )
     var out = bytes
     replacements.forEach { (from, to) ->
@@ -452,7 +454,7 @@ fun patchSdkDex(bytes: ByteArray): ByteArray {
         }
         if (count == 0) throw GradleException("SDK dex 未找到预期描述符: $from（SDK 版本变了？）")
     }
-    // API 26: Byte.toUnsignedInt -> aB64x.toUnsignedInt（定点改 method_id 的 class_idx）。
+    // API 26: Byte.toUnsignedInt -> aB64xx.toUnsignedInt（定点改 method_id 的 class_idx）。
     // 必须在重算校验之前做，method_ids 位于 byte[0x20:] 范围内。
     redirectByteToUnsignedInt(out)
     // API < 26: WifiP2pService.initialize() 里的 invoke-virtual Channel.close()V
@@ -523,7 +525,7 @@ fun dexString(b: ByteArray, strOff: Int, i: Int): String {
 
 /**
  * 把 SDK dex 里「Ljava/lang/Byte;->toUnsignedInt(B)I」的 method_id 定点重定向到
- *「Lcom/miauto/aB64x;->toUnsignedInt(B)I」。
+ *「Lcom/qplay/aB64xx;->toUnsignedInt(B)I」。
  *
  * 为什么只改 class_idx：
  *  - 4 处调用点（AOAPreambleBuilder.encodeVersion ×2、ProtocolParser.parseVersionToString ×2）
@@ -532,7 +534,7 @@ fun dexString(b: ByteArray, strOff: Int, i: Int): String {
  *    方法声明返回类型 → ART verifier 拒载（比 0.3.9 的 string_ids 乱序更隐蔽）；
  *  - 只覆写 method_ids 项的 2 字节 class_idx，不动字符串池/proto/code，DEX 偏移零变化。
  *
- * aB64x 的 type_id 由上面的 Base64 字符串替换引入（原 Base64 method_id 已指向它），
+ * aB64xx 的 type_id 由上面的 Base64 字符串替换引入（原 Base64 method_id 已指向它），
  * 因此这里无需新增任何表项，直接复用该 type_idx。
  */
 fun redirectByteToUnsignedInt(out: ByteArray) {
@@ -548,12 +550,12 @@ fun redirectByteToUnsignedInt(out: ByteArray) {
     var nameStr = -1
     for (i in 0 until strSize) {
         when (dexString(out, strOff, i)) {
-            "Lcom/miauto/aB64x;" -> shimStr = i
+            "Lcom/qplay/aB64xx;" -> shimStr = i
             "Ljava/lang/Byte;" -> byteStr = i
             "toUnsignedInt" -> nameStr = i
         }
     }
-    if (shimStr < 0) throw GradleException("SDK dex 缺少 aB64x 字符串：Base64 替换未生效？")
+    if (shimStr < 0) throw GradleException("SDK dex 缺少 aB64xx 字符串：Base64 替换未生效？")
     if (byteStr < 0 || nameStr < 0)
         throw GradleException("SDK dex 缺少 Byte/toUnsignedInt 字符串（SDK 版本变了？重新评估此补丁）")
 
@@ -564,7 +566,7 @@ fun redirectByteToUnsignedInt(out: ByteArray) {
         if (si == shimStr) shimType = i
         if (si == byteStr) byteType = i
     }
-    if (shimType < 0) throw GradleException("SDK dex 缺少 aB64x type_id")
+    if (shimType < 0) throw GradleException("SDK dex 缺少 aB64xx type_id")
     if (byteType < 0) throw GradleException("SDK dex 缺少 Ljava/lang/Byte; type_id")
 
     var patched = 0
@@ -578,7 +580,7 @@ fun redirectByteToUnsignedInt(out: ByteArray) {
     }
     if (patched == 0)
         throw GradleException("SDK dex 未找到 Byte.toUnsignedInt method_id（SDK 版本变了？）")
-    logger.lifecycle(">>> SDK dex: $patched 个 Byte.toUnsignedInt 重定向到 aB64x (type_idx=$shimType)")
+    logger.lifecycle(">>> SDK dex: $patched 个 Byte.toUnsignedInt 重定向到 aB64xx (type_idx=$shimType)")
 }
 
 /**
@@ -753,7 +755,7 @@ val iccoaApksignerJar = iccoaBuildToolsDir.resolve("lib/apksigner.jar")
 val iccoaDebugKeystore = file(System.getProperty("user.home")).resolve(".android/debug.keystore")
 
 /**
- * 等长字符串替换后 string_ids 不再升序：'Lcom/miauto/aB64x;' ('c') 排在 'Ljava/util/Arrays;' ('j') 之前。
+ * 等长字符串替换后 string_ids 不再升序：'Lcom/qplay/aB64xx;' ('c') 排在 'Ljava/util/Arrays;' ('j') 之前。
  * ART 的 DexFileVerifier 强制 string_ids 升序，乱序 → 整个 classesN.dex 拒载 → SDK 全部类
  * ClassNotFoundException（0.3.9/0.3.10 在所有机型上「打开就崩」的根因，0.3.7 无 patch 不受影响）。
  * 字节级自检（checksum/signature/引用计数）验不出这种结构问题 —— 必须 D8 重写。
@@ -782,8 +784,8 @@ fun rewriteWithD8(patched: ByteArray): ByteArray {
         // 自检：旧引用必须清零，新引用必须存在（d8 成功 ≠ 替换成功，兜底防 SDK 换版）
         if (indexOfBytes(rewritten, "Ljava/util/Base64".toByteArray(), 0) >= 0)
             throw GradleException("D8 重写后仍存在 Ljava/util/Base64 引用")
-        if (indexOfBytes(rewritten, "Lcom/miauto/aB64x".toByteArray(), 0) < 0)
-            throw GradleException("D8 重写后丢失 com.miauto.aB64x 引用")
+        if (indexOfBytes(rewritten, "Lcom/qplay/aB64xx".toByteArray(), 0) < 0)
+            throw GradleException("D8 重写后丢失 com.qplay.aB64xx 引用")
         logger.lifecycle(">>> SDK dex D8 重写完成: ${patched.size}B -> ${rewritten.size}B")
         return rewritten
     } finally {

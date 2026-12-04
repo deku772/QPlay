@@ -10,11 +10,11 @@
 > - 2026-10-02 晚 —— 依据真实样本 `智慧车联_v1.5.3-支持方控.apk` 的逆向结果，**技术路线由 CarLife 改为 ICCOA CarLink**。详见 [`APK_ANALYSIS_ZHL-v1.5.3.md`](./APK_ANALYSIS_ZHL-v1.5.3.md)。
 > - 2026-10-03 —— **POC-1 编译与打包打通**：SDK 改由 **smali 往返**提取，最小工程 `repos/MiAuto/poc1/` 产出可安装 APK（7.10 MB）。§9.2 / §9.4 / §9.5 按实测重写，三处 API 推测被证伪（无 `stopCast()`、`setCarBrMac(byte[])`、`onInitFailed(int)`）。真机验证待做。
 > - 2026-10-03 晚 —— **真机反馈修复 + 逻辑对齐样本**。用户实测报告两点：①「点启动按钮就闪退」②「样本打开时显示一个链接码，你的 DEMO 怎么不是这个逻辑？」。逐条修复：**坑 4**（跨 dex 漏 86 个 Tink 类 + 3 个 `easy.logger` 类 → `init()` 时 `NoClassDefFoundError`）已补齐，dex 4,232 → **4,740 类**；**存根字段 `static` 丢失**（§9.4.1.1）已修，`WorkMode.*` 静态常量可正常引用；启动改为**打开即自动初始化**、`onPinCode` 参数语义按 smali 铁证修正为 `(pinCode, carDeviceName)`、`onSelectWorkMode` 改为挑单一模式 —— 三项对齐见 **§9.4.3**。
-> - 2026-10-03 深夜 —— **MiAuto 主工程从 poc1 派生完成并本地编译出完整可装 APK**：包名 `com.miauto.app`；`IccoaManager` 用 **init-once 状态机**根治用户报的「停止→启动不弹链接码」（SDK 的 `init()` 进程一次性，重启只 `reAdvertise()`，绝不重复 init；修复同步落到 poc1）；`app/build.gradle.kts` 内建 `injectIccoaDex` 任务（纯 `java.util.zip`，取代 `tools/package-poc.sh`）把 SDK dex 追加为 `classes4.dex` + `zipalign -p -f 4` + `apksigner` 重签；`NavigationCluster` 作为 **POC-2 接入位**已接 `onNavigationInfoReceived`（屏上浮层显示）。主工程 APK **7,271,616 B** / SHA-256 `ff4e442a…`。详见 **§9.2.1.1**。
+> - 2026-10-03 深夜 —— **MiAuto 主工程从 poc1 派生完成并本地编译出完整可装 APK**：包名 `com.qplay.app`；`IccoaManager` 用 **init-once 状态机**根治用户报的「停止→启动不弹链接码」（SDK 的 `init()` 进程一次性，重启只 `reAdvertise()`，绝不重复 init；修复同步落到 poc1）；`app/build.gradle.kts` 内建 `injectIccoaDex` 任务（纯 `java.util.zip`，取代 `tools/package-poc.sh`）把 SDK dex 追加为 `classes4.dex` + `zipalign -p -f 4` + `apksigner` 重签；`NavigationCluster` 作为 **POC-2 接入位**已接 `onNavigationInfoReceived`（屏上浮层显示）。主工程 APK **7,271,616 B** / SHA-256 `ff4e442a…`。详见 **§9.2.1.1**。
 > - 2026-10-03（午）—— **真机复验通过 + POC-2 导航卡 v2 + 应用图标**。用户实测主工程「**断开重连一切正常**」。`NavigationCluster` 重构为**车机仪表级导航卡**（方向图标 / 距离 / 操作 / 路名 / 目的地 / 导航状态 + HUD 镜像）；**★ `NavigationInfo.getDirectionIcon()` 返回 `byte[]`**（`javap` 从 stub 确认）→ 采用**位图解码优先 + 文本箭头回退**的防御式渲染 + 字节诊断日志。新增 **launcher 图标**（「MA」logo，A 底对齐 M 底；自适应图标 + 各密度）。构建通过、签名有效，新 APK **7,785,091 B** / SHA-256 `32277c531c375d4b7f8d46003ca36355f20ab53c87d30acb3ba8e4e7a8b4bb53`。详见 **§9.2.1.2**。
 > - 2026-10-03（下午）—— **应用图标换版 + 毛玻璃底**。用户提供新 logo `branding/MA.png`（宝蓝底 `(63,72,204)` + 橙白「MA」字标）并要求**给蓝底加毛玻璃效果**。做法：从纯平底色软边抠出字形作 alpha 遮罩 → 按「乳白化 + 斜向柔光 + 暗角 + 高光 + 多尺度霜面颗粒（低频云+中频起伏+逐像素细粒）」重建毛玻璃底 → 字形柔光 bloom → 合成母图。自适应图标改为 **`ic_launcher_background`（毛玻璃位图）+ `ic_launcher_foreground`（字形按 0.45×108dp 居中）** 分层；5 密度方形/圆形/前景/背景共 22 个条目。新 APK **7,998,544 B** / SHA-256 `05ee4e789daa44a0ee8f1ef000756711eb75d22f5fbbbbdd3a520a71068ded00`。详见 **§9.2.1.2**。
 > - 2026-10-03（下午·续）—— **车机显示名改为 `MiAutoCar`**。用户要求改掉手机端链接码下方显示的「ICCOA汽车」。根因（smali 铁证）：`com.share.connect.Device.getPName()` / `getShortName()` **无条件硬编码 `return "ICCOA汽车"`**（不读字段，`setPName` 形同虚设）；SDK 内**唯一调用者**是 `UCarConnectProxy.readCarName()`，其结果经 Intent `car_name`/`car_short_name` 交给 `ShareLinkService` → 下发手机显示。解法：baksmali 反汇编 → patch `Device.smali` 两处常量 → `tools/smali/smali.jar` 重汇编 → 新 dex（**7,084,144 B** / SHA-256 `e5236eb6…`）→ 部署 MiAuto + poc1 → 重建 APK（**7,998,544 B** / SHA-256 `f10fe5be…`）。**往返无损已验证**（4740 类反汇编回来 `diff -rq` 零差异）。详见 **§9.2.1.3**。
-> - 2026-10-03（夜·架构重建）—— **MiAuto 由「poc1 派生的极简工程」改为「以 DiAuto 为基座重建」**。起因：用户发现 MiAuto 里**没有设置页**，DiAuto 那套「常规 + 高级」设置（`仪表投屏` / `投屏时机` / `HUD 未识别不显示`）全都不存在。根因：MiAuto 是从 POC-1 派生的最小 Java 工程（仅 4 个类 + 1 个布局 + 275 行 MainActivity）。决策与执行：把 `repos/DiAuto` **完整派生**为 MiAuto 基座 → 品牌化（`applicationId=com.miauto.app`、名称 MiAuto、MA 毛玻璃图标、独立密钥 `miauto-release-key.jks`）→ 保留 DiAuto 全部 UI 与 **13 分类设置体系** → 移植 ICCOA SDK（`compileOnly` stubs + `injectIccoaDex` 把 SDK dex 追加为 **`classes4.dex`**）。**DiAuto 原工程原样保留在 `repos/DiAuto`**，旧 poc 版 MiAuto 归档在 `repos/MiAuto-poc-legacy`。详见 **§9.6**。产物：`com.miauto.app.debug_0.1.0-debug_debug.apk`，**20,738,640 B** / SHA-256 `1c060f38463e3f6089edeaab08c13cc3c6d2824b298535f39ef3c49cd5ff727a`。
+> - 2026-10-03（夜·架构重建）—— **MiAuto 由「poc1 派生的极简工程」改为「以 DiAuto 为基座重建」**。起因：用户发现 MiAuto 里**没有设置页**，DiAuto 那套「常规 + 高级」设置（`仪表投屏` / `投屏时机` / `HUD 未识别不显示`）全都不存在。根因：MiAuto 是从 POC-1 派生的最小 Java 工程（仅 4 个类 + 1 个布局 + 275 行 MainActivity）。决策与执行：把 `repos/DiAuto` **完整派生**为 MiAuto 基座 → 品牌化（`applicationId=com.qplay.app`、名称 MiAuto、MA 毛玻璃图标、独立密钥 `miauto-release-key.jks`）→ 保留 DiAuto 全部 UI 与 **13 分类设置体系** → 移植 ICCOA SDK（`compileOnly` stubs + `injectIccoaDex` 把 SDK dex 追加为 **`classes4.dex`**）。**DiAuto 原工程原样保留在 `repos/DiAuto`**，旧 poc 版 MiAuto 归档在 `repos/MiAuto-poc-legacy`。详见 **§9.6**。产物：`com.qplay.app.debug_0.1.0-debug_debug.apk`，**20,738,640 B** / SHA-256 `1c060f38463e3f6089edeaab08c13cc3c6d2824b298535f39ef3c49cd5ff727a`。
 > - 2026-10-03（深夜·协议接线 + 真机「连不上」根因）—— 用户实测反馈两点：①「**装上就是 DiAuto，没有任何不同，也没有链接码**」②「**手机不弹窗连接、点开始配对无效**」。逐条定位并修复**四个根因**（详见 **§9.7**）：**(a)** ICCOA SDK 全工程**零调用**（`IccoaManager` 无人 new，SDK 装进去却从未启动）→ 新增 `connection/IcocaBridge.kt` 桥接 + `MainActivity` 启动广播；**(b)** 首页文案仍是 `DiAuto`/`Android Auto` → 5 语言包重写为 MiAuto + ICCOA 语义，并跳过 AA 设置向导；**(c)** ★ **SDK 的清单组件与权限随清单合并一起丢失** —— 4 个 `com.share.connect.*` Service（BLE 广播 / 会话共享 / WiFi-AP / WiFi-P2P）+ `androidx.room.MultiInstanceInvalidationService` 未注册、`TETHER_PRIVILEGED` / `OVERRIDE_WIFI_CONFIG` / `NETWORK_SETTINGS` / `NETWORK_STACK` / `LOCAL_MAC_ADDRESS` 等权限缺失 → **`startAdvertise()` 静默失败，手机根本发现不到车机**（这才是「不弹窗、无配对码」的直接根因）；**(d)** ★ **SDK 的运行期传递依赖丢失** —— dex 解析确认 SDK dex 内 `androidx/room/*` **定义数 = 0**（仅引用），缺 `androidx.room:room-runtime` → 补 `implementation("androidx.room:room-runtime:2.4.3")`。同时按用户要求把首页改为**荣耀车联式全自动**（移除「开始配对」「通过蓝牙配对」按钮；配对码自动出现、断开后自动重新广播并刷新），并用 `BuildConfig.ICCOA_ONLY` 关掉 `AapService` 抢 WiFi P2P/SoftAP 的 AA 副作用。产物：**20,816,877 B** / SHA-256 `6f6f4b6befd18d5a0d0ad0cda33f097be490995c8e9b8c39c592100fe97d0c9c`（注入 dex 顺延为 **`classes5.dex`**）。
 > - 2026-10-03（深夜·续：配对码周期重播 + 文案合规）—— 用户真机反馈 **「能正常连接了」**（§9.7 修复生效），并提出两点：①「**断开后刷新的链接码如果当时没人连，后面就不再刷新；手机关掉弹窗后就再也连不上**」② 首页文案要去掉「小米」字样、加免责声明。逐条处理（详见 **§9.8**）：**(a) ★ 配对码 30 秒看门狗** —— 根因是「车机一直在广播」**不等于**「手机能重新发现」（**BLE 广播帧不变时手机端 CarWith 不会重新弹窗**），故只做「断开刷新一次」必然断链；**且重播必须是 `stopAdvertise()` → `startAdvertise()`**（对已广播链路重复 `startAdvertise()` 会被 SDK 直接忽略），并加 `sessionActive` / `castStarted` 避让与 `onPinCode` 计时重置，另加「刷新配对码」手动按钮；**(b)** 首页文案去厂商名：`MiAutoCar · 车机端` / `MIAUTO CARLINK · CARWITH` /「把手机投屏到这块车机屏幕或仪表盘/HUD。」，5 语言同步；**(c)** 首页底部新增法务声明 `da_legal`（非 BYD 官方、与 ICCOA / 小米无隶属或授权关系、仅供学习交流、禁止商用）；**(d)** 顺带修掉 `tryStartCast()` 的**无上限 500ms 自我重试**（待机页无 Surface → 永不停止的定时器 = 持续耗电）。产物：**20,825,069 B** / SHA-256 `917fe3eaa0c46a5f5890b7cf36d295a5f80288673d4fc8103b6164a17d785163`，`apksigner verify` EXIT=0。
 > - 2026-10-13 —— **公开仓库落地 + 文案口径放宽（v0.1.1）**。仓库发布到 `github.com/PiggyBackBayonet/MiAuto`（站点 + Release 见 README）。用户指出「手机端不应该只写小米」：ICCOA CarLink 是小米/OPPO/vivo 联合发起，故把**所有对外文案**统一为「小米 CarWith / OPPO Car+ 车联 / vivo Jovi InCar」。v0.1.1 覆盖的是 v0.1.0 里**打包进 APK、当时未及同步**的部分：首页 `da_description` / `da_hint` / `da_wireless`、五语言 `da_legal`（并补上 ICCOA CarLink 的归属说明）、`support_rules_phone_desc`（3 语言）、`AboutFragment` 正文与免责句、`CHANGELOG*.md`、`docs/INSTALL.md`；另**新增 `values-zh-rTW/diauto.xml`**（原先 zh-TW 下 `da_*` 整组回退英文）。**纯文案，行为与 0.1.0 一致**。
@@ -496,12 +496,12 @@ POC-0 ─ 基准验证（10 分钟）          ← 已有事实：用户实测�
 
 POC-1 ─ 最小可编程载体（✅ 编译打包已通 / ⏳ 真机待验）  ← 决定"能否自己控制"
   ☑ 导出 SDK：jadx 对本样本挂起 → 改走 **smali 往返**（baksmali→筛包→smali assemble）
-  ☑ 新建空工程（`applicationId=com.miauto.poc1`），只保留 SDK dex + 2 个 so + ccd.data
+  ☑ 新建空工程（`applicationId=com.qplay.poc1`），只保留 SDK dex + 2 个 so + ccd.data
   ☑ 生成编译存根 jar（`compileOnly`，不进 APK）
   ☑ 写 MainActivity：UCarAdapter.init() + startAdvertise() + 纯色 Surface 上 startCast()
   ☑ 打包出 `app-debug-poc.apk`（7.10 MB；`classes4.dex` 注入 + zipalign + 重签）
   ☑ 静态校验：13 项跨 dex 关键类全部解析
-  ☑ **MiAuto 主工程（`repos/MiAuto/`，包名 `com.miauto.app`）已从 poc1 派生并本地编译出完整可装 APK**（7.27 MB；内建 `injectIccoaDex` 任务自动注入 `classes4.dex` + zipalign + apksigner 重签；init-once 状态机根治「停止→启动不弹链接码」；`NavigationCluster` 已接 `onNavigationInfoReceived` 作 POC-2 接入位）。详见 §9.2.1.1
+  ☑ **MiAuto 主工程（`repos/MiAuto/`，包名 `com.qplay.app`）已从 poc1 派生并本地编译出完整可装 APK**（7.27 MB；内建 `injectIccoaDex` 任务自动注入 `classes4.dex` + zipalign + apksigner 重签；init-once 状态机根治「停止→启动不弹链接码」；`NavigationCluster` 已接 `onNavigationInfoReceived` 作 POC-2 接入位）。详见 §9.2.1.1
   ☐ **真机**：手机连上来 → 看到纯色画面 = 前半身打通
   ☐ 逐项测试 8 个私有权限在普通安装下是否被拒（R3）
 
@@ -556,7 +556,7 @@ P5 ─ CarWith 特有 UI 特性（按需）
 
 **目标**：证明"我们自己写的 App 也能被小米手机识别"—— 与"直接用现成 demo"的本质区别。
 
-**工程位置**：`repos/MiAuto/poc1/`（`applicationId = com.miauto.poc1`，**与样本 `com.geely.carlink` 不同**；变量只有一个：包名）。
+**工程位置**：`repos/MiAuto/poc1/`（`applicationId = com.qplay.poc1`，**与样本 `com.geely.carlink` 不同**；变量只有一个：包名）。
 **操作手册（最详细）**：见 `poc1/README.md` —— 该 POC 工程已不在本仓库内（旧版归档于
 `repos/MiAuto-poc-legacy`），此处仅作溯源。
 
@@ -580,7 +580,7 @@ P5 ─ CarWith 特有 UI 特性（按需）
 
 ##### 9.2.1.1 MiAuto 主工程（从 poc1 派生，2026-10-03 本地编译通过）
 
-**工程位置**：`repos/MiAuto/`（`applicationId = com.miauto.app`，version `0.1.0`，minSdk 27 / targetSdk 30 / compileSdk 34）。
+**工程位置**：`repos/MiAuto/`（`applicationId = com.qplay.app`，version `0.1.0`，minSdk 27 / targetSdk 30 / compileSdk 34）。
 
 从 `poc1/` 复制脚手架（gradle wrapper、assets、jniLibs、`icar-sdk.dex`、stubs、res），新建 `AndroidManifest.xml` 与 4 个 Java 类：
 
@@ -882,7 +882,7 @@ isSupportDataTransfer()       → DATA_TRANSFER
 **执行（可复现）**：
 
 1. 归档旧版 → `repos/MiAuto-poc-legacy`；`tar` 排除 `.git/.github/build/.gradle/.cxx/site` 复制 DiAuto → `repos/MiAuto`（275 个 `.kt/.java` + `cpp` + `jniLibs` + `contract` 模块）。
-2. 品牌化：`settings.gradle.kts` `rootProject.name=MiAuto`；`app/build.gradle.kts` `applicationId=com.miauto.app` / `versionName=0.1.0` / debug 后缀 `.debug`；`app/src/debug/res/xml/shortcuts.xml` 7 处 `targetPackage` 同步（否则 `androidComponents` 的漂移检查会让构建失败）→ 21 个语言包的 `title`/`app_name` → `MiAuto`；debug manifest 的 `android:label` → `MiAuto (debug)`。
+2. 品牌化：`settings.gradle.kts` `rootProject.name=MiAuto`；`app/build.gradle.kts` `applicationId=com.qplay.app` / `versionName=0.1.0` / debug 后缀 `.debug`；`app/src/debug/res/xml/shortcuts.xml` 7 处 `targetPackage` 同步（否则 `androidComponents` 的漂移检查会让构建失败）→ 21 个语言包的 `title`/`app_name` → `MiAuto`；debug manifest 的 `android:label` → `QPlay (debug)`。
 3. 图标：删 DiAuto 的 `mipmap-*/*.webp` + `mipmap-anydpi/` + `values/ic_launcher_background.xml`，换入 MA 毛玻璃 PNG + 自适应 XML（`@mipmap/ic_launcher_background` + `@mipmap/ic_launcher_foreground`）。
 4. 签名：删除 DiAuto 的 `headunit-release-key.jks`，`keytool` 生成 `miauto-release-key.jks`（alias `miauto`），更新 `key.properties`。
 5. 移植 ICCOA：`app/libs/icar-sdk.dex`（7,084,144 B，含 `MiAutoCar`）+ `app/stubs/icar-sdk-stubs.jar` + `jniLibs/arm64-v8a/{libovmsink,libusbio}.so` + `assets/ccd.data`；
@@ -893,8 +893,8 @@ isSupportDataTransfer()       → DATA_TRANSFER
 
 | 项 | 值 |
 |---|---|
-| APK | `com.miauto.app.debug_0.1.0-debug_debug.apk`，**20,738,640 B**，SHA-256 `1c060f38463e3f6089edeaab08c13cc3c6d2824b298535f39ef3c49cd5ff727a` |
-| 包名 / 名称 | `com.miauto.app.debug` / `MiAuto (debug)` |
+| APK | `com.qplay.app.debug_0.1.0-debug_debug.apk`，**20,738,640 B**，SHA-256 `1c060f38463e3f6089edeaab08c13cc3c6d2824b298535f39ef3c49cd5ff727a` |
+| 包名 / 名称 | `com.qplay.app.debug` / `QPlay (debug)` |
 | 图标 | `application: icon='res/mipmap-anydpi-v26/ic_launcher.xml'`，22 个图标条目 |
 | dex | `classes.dex` + `classes2` + `classes3` + **`classes4.dex`(7,084,144 = ICCOA SDK)**；`MiAutoCar`×1、`ICCOA汽车`×0 |
 | 原生库 | `lib/arm64-v8a/libovmsink.so`、`libusbio.so`（+ 基座自带 `libavcodec/avutil/swscale/libusb1.0`） |
@@ -1008,9 +1008,9 @@ SDK 用 Room 维护「信任设备(Peer)」表，而 `androidx.room` 来自 **Gr
 
 | 项 | 值 |
 |---|---|
-| APK | `app/build/outputs/apk/github/debug/com.miauto.app.debug_0.1.0-debug_debug.apk` |
+| APK | `app/build/outputs/apk/github/debug/com.qplay.app.debug_0.1.0-debug_debug.apk` |
 | 大小 / SHA-256 | **20,816,877 B** / `6f6f4b6befd18d5a0d0ad0cda33f097be490995c8e9b8c39c592100fe97d0c9c` |
-| 包名 / label | `com.miauto.app.debug` / `MiAuto (debug)` |
+| 包名 / label | `com.qplay.app.debug` / `QPlay (debug)` |
 | **合并清单 5 个 SDK 服务** | ✅ 全部在册（`aapt2 dump xmltree` 核对） |
 | **Room 类进 APK** | ✅ `androidx/room` **184 类**（classes / classes2），`RoomDatabase` + `MultiInstanceInvalidationService` 均已定义 |
 | **ICCOA SDK** | ✅ `classes5.dex`（7,084,144 B）：`com/ucar/vehiclesdk` **223 类** + `com/share/connect` **205 类** |
@@ -1049,7 +1049,7 @@ SDK 用 Room 维护「信任设备(Peer)」表，而 `androidx.room` 来自 **Gr
 
 这正是荣耀车联 / HiCar 车机端要做**周期性重播**的原因 —— 用一次「广播内容的变化」把手机的发现流程重新触发一遍。
 
-#### 9.8.3 实现（`com.miauto.app.IccoaManager`）
+#### 9.8.3 实现（`com.qplay.app.IccoaManager`）
 
 | 机制 | 实现要点 |
 |---|---|
@@ -1078,10 +1078,10 @@ Surface 稍后就绪的常见情形由 `setSurface()` 兜底触发。
 #### 9.8.6 产物校验
 
 ```
-com.miauto.app.debug_0.1.0-debug_debug.apk
+com.qplay.app.debug_0.1.0-debug_debug.apk
   大小    20,825,069 B
   SHA-256 917fe3eaa0c46a5f5890b7cf36d295a5f80288673d4fc8103b6164a17d785163
-  包名    com.miauto.app.debug    label  MiAuto (debug)
+  包名    com.qplay.app.debug    label  QPlay (debug)
   dex     classes.dex(2,197,404) + classes2(9,648,168) + classes3(9,215,400) + classes4(493,492)
           + classes5.dex(7,084,144 = ICCOA SDK，含 MiAutoCar)
   附加    libovmsink.so / libusbio.so / assets/ccd.data

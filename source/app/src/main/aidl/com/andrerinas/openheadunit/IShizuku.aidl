@@ -7,7 +7,7 @@ package com.andrerinas.openheadunit;
  *
  * 原先只返回 int 退出码；在线更新安装需要解析 {@code pm install} 的
  * "Success" / "Failure [INSTALL_FAILED_*]" 输出才能回退系统安装界面（见
- * com.miauto.app.update.InstallDispatcher），故改为回传输出。服务端与客户端
+ * com.qplay.app.update.InstallDispatcher），故改为回传输出。服务端与客户端
  * 均在本应用内，无跨端兼容问题。
  */
 interface IShizuku {
