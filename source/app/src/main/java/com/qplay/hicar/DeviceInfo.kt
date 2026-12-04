@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Point
 import android.hardware.display.DisplayManager
+import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Display
 import io.github.gcbond.openhc.platform.media.DisplayRefreshRate
@@ -12,18 +13,37 @@ import io.github.gcbond.openhc.platform.media.DisplayRefreshRate
 internal object DeviceInfo {
 
     /**
-     * 按顺序读系统属性 [BluetoothAddressPolicy.SYSTEM_PROPERTY_KEYS]，取第一个有效的地址，都读不到返回 null。
-     * 系统属性的读取接口没有公开，只能反射。安卓 9 起非公开接口受限，这个接口属于允许调用、系统只记一行警告的那一类；
-     * 将来的系统要是拦了，这里返回 null，退回手填地址。
+     * 读车机蓝牙地址，依次尝试：
+     * 1. 系统设置里的 [BluetoothAddressPolicy.SECURE_SETTING_KEY]（部分车机/ROM 把真实地址存在这里，普通应用可读）；
+     * 2. 系统属性 [BluetoothAddressPolicy.SYSTEM_PROPERTY_KEYS]（德赛西威等车机写在 persist.* 里）。
+     * 都读不到返回 null，由调用方退回手填地址。系统属性的读取接口没有公开，只能反射；安卓 9 起受限，但这类调用属于
+     * 允许调用、系统只记一行警告的一类，将来被拦也只影响这里。
      */
     @SuppressLint("PrivateApi")
-    fun systemBluetoothAddress(): String? = try {
-        val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-        BluetoothAddressPolicy.firstValid(BluetoothAddressPolicy.SYSTEM_PROPERTY_KEYS.map { get.invoke(null, it) as? String })
-    } catch (e: ReflectiveOperationException) {
-        null
-    } catch (e: RuntimeException) {
-        null
+    fun systemBluetoothAddress(context: Context? = null): String? {
+        val fromSettings = context?.let {
+            try {
+                Settings.Secure.getString(it.contentResolver, BluetoothAddressPolicy.SECURE_SETTING_KEY)
+            } catch (e: RuntimeException) {
+                null
+            } catch (e: SecurityException) {
+                null
+            }
+        }
+        val fromProperties = try {
+            val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            BluetoothAddressPolicy.SYSTEM_PROPERTY_KEYS.map { get.invoke(null, it) as? String }
+        } catch (e: ReflectiveOperationException) {
+            emptyList()
+        } catch (e: RuntimeException) {
+            emptyList()
+        }
+        val resolved = BluetoothAddressPolicy.firstValid(listOf(fromSettings) + fromProperties)
+        android.util.Log.i(
+            "OpenHC-DeviceInfo",
+            "蓝牙地址：Secure=${fromSettings ?: "null"} 属性=${fromProperties.joinToString(",") { it ?: "null" }} → ${resolved ?: "null"}",
+        )
+        return resolved
     }
 
     /** 默认屏幕（车机主屏）的实际像素、DPI 和按刷新率算出的帧率。 */

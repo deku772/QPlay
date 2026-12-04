@@ -116,3 +116,20 @@
 - 已编译并装机验证：`QPlay-0.5.5-debug` 启动正常、首页可进、`HiCarActivity` 正常；清单里三个组件均已注册。
 - 未做：`HiCarActivity` 还没有「有线/无线」切换与无线状态面板（下一步），无线运行时权限（BLUETOOTH_SCAN/CONNECT/
   ADVERTISE、NEARBY_WIFI_DEVICES）也还没有在页面里请求；无线真机联调需要华为/荣耀手机。
+
+## 无线 UI 与蓝牙地址（2026-12-05 晚）
+
+- `HiCarActivity` 已改成双模式页：顶部「有线（USB）/无线（热点）」切换；无线模式负责运行时权限
+  （`BLUETOOTH_SCAN/CONNECT/ADVERTISE`、`NEARBY_WIFI_DEVICES`，安卓 12L 及以下再加 `ACCESS_FINE_LOCATION`）、
+  二维码（zxing `QRCodeWriter`，内容由 `WirelessController.state.qrCode` 给出）、连接码大字显示、阶段/步骤中文文案。
+  同一套 `ProjectionView` 按模式转发触摸，解码器也按模式 attach，切换模式会先停掉另一种链路。
+- **车机蓝牙地址**：无线握手要用车机本机真实蓝牙地址（手机扫码后按它回连）。`DeviceInfo.systemBluetoothAddress()`
+  现在依次读 `Settings.Secure["bluetooth_address"]`、`persist.sys.bt_addr`、`persist.vehicle.bt.mac_addr`；
+  Redmi K20 Pro 上普通应用读不到（Secure 返回 null，属性为空），页面会出现「填写车机蓝牙地址」按钮，
+  手动填入 `AA:BB:CC:DD:EE:FF` 后保存到 `AppSettings.manualBluetoothAddress`，再点开始即可。
+- 实测（K20 Pro，无 HiCar 手机）：进入无线模式 → 点开始 → 状态「用手机的 HiCar 扫描二维码」、显示二维码与 6 位连接码，
+  日志确认 `[1] 广播：广播已开始`（GATT 服务 FE35/046A 已注册）、`状态 WAITING_FOR_SCAN`；点停止后广播正常收尾。
+  当时本地热点没开成（`系统不让再开一个热点`，因为车机热点仍开着），这条只在手机认证通过后才影响网络建立，
+  测试前应关掉车机自带热点或改用「车机热点」配置。
+- 仍待真机：华为/荣耀手机扫码后的配对、认证、热点加入与投屏画面；`WirelessController` 的自动回连/开机静默连接
+  默认关闭，暂不涉及。

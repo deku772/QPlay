@@ -1,86 +1,109 @@
 package com.qplay.hicar
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import com.qplay.hicar.wireless.WirelessController
+import com.qplay.hicar.wireless.WirelessNotice
+import com.qplay.hicar.wireless.WirelessPermissions
+import com.qplay.hicar.wireless.WirelessPhase
+import com.qplay.hicar.wireless.WirelessStep
+import com.qplay.hicar.wireless.WirelessUiState
 import io.github.gcbond.openhc.platform.media.VideoDecoder
 import io.github.gcbond.openhc.platform.net.VpnConsent
 import kotlinx.coroutines.launch
 
 /**
- * HiCar 第三种连接方式的入口页：插上华为/荣耀手机走有线投屏。
+ * HiCar 第三种连接方式的入口页：有线（USB 数据线）与无线（车机开热点 + 手机扫码）两种。
  *
- * 连接的调度全部在 [ConnectionController]（从 OpenHC 移植）；本页只做三件事：
- * 把状态画成字、把解码器的 Surface 交给 [ProjectionView]、把触摸转发给手机。
+ * 连接的调度全部在 [ConnectionController] / [WirelessController]（从 OpenHC 移植）；本页只做四件事：
+ * 切换有线/无线、把状态画成字（无线额外显示二维码与连接码）、把解码器的 Surface 交给 [ProjectionView]、
+ * 把触摸转发给手机。
  */
 class HiCarActivity : ComponentActivity() {
 
-    private lateinit var controller: ConnectionController
+    private enum class Mode { WIRED, WIRELESS }
+
+    private lateinit var wired: ConnectionController
+    private lateinit var wireless: WirelessController
     private lateinit var projection: ProjectionView
     private lateinit var overlay: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var pinText: TextView
+    private lateinit var qrImage: ImageView
+    private lateinit var hintText: TextView
+    private lateinit var addressButton: Button
     private lateinit var action: Button
+    private lateinit var wiredModeButton: Button
+    private lateinit var wirelessModeButton: Button
+
+    private var mode = Mode.WIRED
     private var autoStartOffered = false
+    private var lastQr: String? = null
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            if (mode != Mode.WIRELESS) return@registerForActivityResult
+            val missing = WirelessPermissions.missing(Build.VERSION.SDK_INT) { granted(it) }
+            if (missing.isEmpty()) {
+                beginWireless()
+            } else {
+                statusText.text = "缺少权限：${missing.joinToString("、")}"
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        controller = HiCarHost.controller(this)
+        wired = HiCarHost.controller(this)
+        wireless = (application as HiCarApp).wireless
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         projection = ProjectionView(this).apply {
             visibility = View.GONE
-            onInput = { input -> controller.sendInput(input) }
+            onInput = { input ->
+                if (mode == Mode.WIRED) wired.sendInput(input) else wireless.sendInput(input)
+            }
         }
-        root.addView(projection, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(
+            projection,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
 
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(64, 64, 64, 64)
-        }
-        statusText = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 20f
-            gravity = Gravity.CENTER
-        }
-        pinText = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 56f
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-        }
-        action = Button(this).apply {
-            text = "开始连接"
-            setOnClickListener { toggleConnection() }
+            setPadding(64, 48, 64, 48)
         }
         overlay.addView(
             TextView(this).apply {
                 setTextColor(Color.WHITE)
                 textSize = 26f
                 gravity = Gravity.CENTER
-                text = "HiCar（USB 有线）"
-            },
-        )
-        overlay.addView(statusText)
-        overlay.addView(pinText)
-        overlay.addView(
-            action,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = 48
+                text = "HiCar"
             },
         )
         overlay.addView(
@@ -88,49 +111,174 @@ class HiCarActivity : ComponentActivity() {
                 setTextColor(Color.parseColor("#9E9E9E"))
                 textSize = 14f
                 gravity = Gravity.CENTER
-                setPadding(0, 32, 0, 0)
-                text = "用 USB 数据线把手机接到车机。首次连接手机上会弹出授权/连接码。"
+                setPadding(0, 8, 0, 0)
+                text = "第三种连接方式（实验）：有线插 USB，无线用车机热点 + 手机扫码"
             },
         )
-        root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 0)
+        }
+        wiredModeButton = Button(this).apply {
+            text = "有线（USB）"
+            setOnClickListener { switchMode(Mode.WIRED) }
+        }
+        wirelessModeButton = Button(this).apply {
+            text = "无线（热点）"
+            setOnClickListener { switchMode(Mode.WIRELESS) }
+        }
+        modeRow.addView(wiredModeButton)
+        modeRow.addView(wirelessModeButton)
+        overlay.addView(modeRow)
+
+        statusText = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 0)
+        }
+        overlay.addView(statusText)
+
+        pinText = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 52f
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        overlay.addView(pinText)
+
+        qrImage = ImageView(this).apply {
+            visibility = View.GONE
+            setPadding(0, 16, 0, 16)
+        }
+        overlay.addView(
+            qrImage,
+            LinearLayout.LayoutParams(360, 360).apply { gravity = Gravity.CENTER_HORIZONTAL },
+        )
+
+        action = Button(this).apply {
+            text = "开始连接"
+            setOnClickListener { toggleConnection() }
+        }
+        overlay.addView(
+            action,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = 32
+                gravity = Gravity.CENTER_HORIZONTAL
+            },
+        )
+
+        hintText = TextView(this).apply {
+            setTextColor(Color.parseColor("#9E9E9E"))
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 0)
+            text = "用 USB 数据线把手机接到车机。首次连接手机上会弹出授权/连接码。"
+        }
+        overlay.addView(hintText)
+
+        addressButton = Button(this).apply {
+            text = "填写车机蓝牙地址"
+            visibility = View.GONE
+            setOnClickListener { editBluetoothAddress() }
+        }
+        overlay.addView(
+            addressButton,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = 16
+                gravity = Gravity.CENTER_HORIZONTAL
+            },
+        )
+
+        root.addView(
+            overlay,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
         setContentView(root)
 
         onBackPressedDispatcher.addCallback(this) {
-            if (controller.state.value.active) controller.stop() else finish()
+            when {
+                mode == Mode.WIRED && wired.state.value.active -> wired.stop()
+                mode == Mode.WIRELESS && wireless.state.value.active -> wireless.stop()
+                else -> finish()
+            }
         }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { controller.state.collect { render(it) } }
-                launch { controller.decoder.collect { decoder -> attachDecoder(decoder) } }
+                launch { wired.state.collect { if (mode == Mode.WIRED) renderWired(it) } }
+                launch { wireless.state.collect { if (mode == Mode.WIRELESS) renderWireless(it) } }
+                launch { wired.decoder.collect { if (mode == Mode.WIRED) attachDecoder(it) } }
+                launch { wireless.decoder.collect { if (mode == Mode.WIRELESS) attachDecoder(it) } }
                 launch {
-                    controller.touchResets.collect { key ->
-                        if (key != 0) projection.resetTouches()
+                    wired.touchResets.collect { key ->
+                        if (key != 0 && mode == Mode.WIRED) projection.resetTouches()
+                    }
+                }
+                launch {
+                    wireless.touchResets.collect { key ->
+                        if (key != 0 && mode == Mode.WIRELESS) projection.resetTouches()
                     }
                 }
             }
         }
 
-        // 已插好线就直接开始，否则等用户点按钮。
-        controller.checkPlug { plugged ->
-            if (plugged && !autoStartOffered) {
+        switchMode(Mode.WIRED)
+
+        // 已插好线就直接开始，否则等用户点按钮（只对有线生效）。
+        wired.checkPlug { plugged ->
+            if (plugged && !autoStartOffered && mode == Mode.WIRED) {
                 autoStartOffered = true
-                runOnUiThread { startConnection() }
+                runOnUiThread { startWired() }
             }
         }
     }
 
-    private fun toggleConnection() {
-        if (controller.state.value.active) {
-            controller.stop()
+    private fun switchMode(target: Mode) {
+        if (target == mode && target == Mode.WIRED) {
+            // 首次进入：只刷新按钮状态。
+            updateModeButtons()
+            return
+        }
+        if (target == mode) return
+        // 切换前停掉另一种，避免两条链路同时占着解码器/音频。
+        if (mode == Mode.WIRED && wired.state.value.active) wired.stop()
+        if (mode == Mode.WIRELESS && wireless.state.value.active) wireless.stop()
+        mode = target
+        lastQr = null
+        qrImage.visibility = View.GONE
+        projection.visibility = View.GONE
+        attachDecoder(null)
+        updateModeButtons()
+        if (mode == Mode.WIRED) {
+            hintText.text = "用 USB 数据线把手机接到车机。首次连接手机上会弹出授权/连接码。"
+            renderWired(wired.state.value)
         } else {
-            startConnection()
+            hintText.text = "先在车机系统设置里打开热点；点「开始连接」后，用手机的 HiCar 扫描二维码（或输入连接码）。"
+            renderWireless(wireless.state.value)
+        }
+        updateAddressButton()
+    }
+
+    private fun updateModeButtons() {
+        wiredModeButton.alpha = if (mode == Mode.WIRED) 1f else 0.5f
+        wirelessModeButton.alpha = if (mode == Mode.WIRELESS) 1f else 0.5f
+    }
+
+    private fun toggleConnection() {
+        when (mode) {
+            Mode.WIRED -> if (wired.state.value.active) wired.stop() else startWired()
+            Mode.WIRELESS -> if (wireless.state.value.active) wireless.stop() else startWireless()
         }
     }
 
-    private fun startConnection() {
+    // ---------------------------------------------------------------- 有线
+
+    private fun startWired() {
         when (val consent = VpnConsent.check(this)) {
-            VpnConsent.Status.Granted -> begin()
+            VpnConsent.Status.Granted -> beginWired()
             is VpnConsent.Status.NeedsUserConsent -> startActivityForResult(consent.intent, VPN_REQUEST)
             is VpnConsent.Status.Unavailable -> statusText.text = "这台车机不能用有线连接：${consent.reason}"
         }
@@ -139,42 +287,155 @@ class HiCarActivity : ComponentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == VPN_REQUEST && resultCode == RESULT_OK) begin()
+        if (requestCode == VPN_REQUEST && resultCode == RESULT_OK) beginWired()
     }
 
-    private fun begin() {
+    private fun beginWired() {
         ContextCompat.startForegroundService(this, Intent(this, ConnectionService::class.java))
-        controller.start()
+        wired.start()
     }
+
+    // ---------------------------------------------------------------- 无线
+
+    private fun startWireless() {
+        val missing = WirelessPermissions.missing(Build.VERSION.SDK_INT) { granted(it) }
+        if (missing.isEmpty()) {
+            beginWireless()
+            return
+        }
+        val request = LinkedHashSet<String>()
+        // 安卓 12/12L 上精确位置要和大致位置一起申请，系统框里才给「精确」选项。
+        request += missing
+        if (Build.VERSION.SDK_INT < 33) request += Manifest.permission.ACCESS_COARSE_LOCATION
+        if (Build.VERSION.SDK_INT >= 31) request += WirelessPermissions.BLUETOOTH_ADVERTISE
+        permissionLauncher.launch(request.toTypedArray())
+    }
+
+    private fun beginWireless() {
+        // WirelessService 会自己进前台；这里只负责把调度器拉起来。
+        ContextCompat.startForegroundService(
+            this,
+            Intent(this, com.qplay.hicar.wireless.WirelessService::class.java),
+        )
+        wireless.start()
+    }
+
+    private fun granted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    // ---------------------------------------------------------------- 渲染
 
     private fun attachDecoder(decoder: VideoDecoder?) {
-        // 有画面才显示投影层；解码器建不起来时状态里会写原因。
         projection.attachDecoder(decoder)
         projection.visibility = if (decoder != null) View.VISIBLE else View.GONE
     }
 
-    private fun render(state: ConnectionUiState) {
+    private fun renderWired(state: ConnectionUiState) {
         projection.setVideoSize(state.videoWidth, state.videoHeight)
         val projecting = state.phase == Phase.PROJECTING
         overlay.visibility = if (projecting && state.firstFrame) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
 
+        qrImage.visibility = View.GONE
         pinText.visibility = if (state.pinCode != null) View.VISIBLE else View.GONE
         pinText.text = state.pinCode.orEmpty()
-
         action.text = if (state.active) "停止" else "开始连接"
 
-        val step = state.step?.let { " · ${stepText(it)}" }.orEmpty()
+        val step = state.step?.let { " · ${wiredStepText(it)}" }.orEmpty()
         statusText.text = when {
             state.decoderProblem != null -> "解码器不可用：${state.decoderProblem}"
-            state.notice != null -> noticeText(state.notice)
+            state.notice != null -> wiredNoticeText(state.notice)
             projecting -> if (state.firstFrame) "投屏中" else "已连接，等待画面$step"
             state.pinCode != null -> "请在手机上输入连接码"
-            else -> "${phaseText(state.phase)}$step"
+            else -> "${wiredPhaseText(state.phase)}$step"
         }
     }
 
-    private fun phaseText(phase: Phase): String = when (phase) {
+    private fun updateAddressButton() {
+        val known = BluetoothAddressPolicy.normalize(AppSettings(this).manualBluetoothAddress) != null
+        addressButton.visibility = if (mode == Mode.WIRELESS && !known) View.VISIBLE else View.GONE
+    }
+
+    /** 无线要车机本机蓝牙地址；系统里读不到时让车主手填（手机扫码后按这个地址回连）。 */
+    private fun editBluetoothAddress() {
+        val input = EditText(this).apply {
+            setText(AppSettings(this@HiCarActivity).manualBluetoothAddress.orEmpty())
+            hint = "AA:BB:CC:DD:EE:FF"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setSingleLine()
+        }
+        AlertDialog.Builder(this)
+            .setTitle("车机蓝牙地址")
+            .setMessage(
+                "无线 HiCar 需要车机本机的蓝牙地址（手机扫码后按这个地址回连）。\n\n" +
+                    "在车机的「设置 → 关于本机 / 状态信息」里能看到，形如 AA:BB:CC:DD:EE:FF。",
+            )
+            .setView(input)
+            .setPositiveButton("保存") { _, _ ->
+                val normalized = BluetoothAddressPolicy.normalize(input.text.toString())
+                if (normalized == null) {
+                    Toast.makeText(this, "地址格式不对：应为 AA:BB:CC:DD:EE:FF", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                AppSettings(this).manualBluetoothAddress = normalized
+                updateAddressButton()
+                if (wireless.state.value.active) {
+                    wireless.stop()
+                    startWireless()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun renderWireless(state: WirelessUiState) {
+        val proj = state.projection
+        projection.setVideoSize(proj.videoWidth, proj.videoHeight)
+        val projecting = state.phase == WirelessPhase.PROJECTING
+        overlay.visibility = if (projecting && proj.firstFrame) View.GONE else View.VISIBLE
+        projection.visibility = if (projecting) View.VISIBLE else View.GONE
+
+        val qr = state.qrCode.takeIf { state.phase == WirelessPhase.WAITING_FOR_SCAN }
+        if (qr != lastQr) {
+            lastQr = qr
+            if (qr != null) {
+                qrImage.setImageBitmap(qrBitmap(qr, 960))
+                qrImage.visibility = View.VISIBLE
+            } else {
+                qrImage.visibility = View.GONE
+                qrImage.setImageDrawable(null)
+            }
+        }
+
+        pinText.visibility = if (state.pinCode != null) View.VISIBLE else View.GONE
+        pinText.text = state.pinCode.orEmpty()
+        action.text = if (state.active) "停止" else "开始连接"
+
+        val step = state.step?.let { " · ${wirelessStepText(it)}" }.orEmpty()
+        statusText.text = when {
+            proj.decoderProblem != null -> "解码器不可用：${proj.decoderProblem}"
+            state.notice != null -> wirelessNoticeText(state.notice)
+            projecting -> if (proj.firstFrame) "投屏中" else "已连接，等待画面$step"
+            state.phase == WirelessPhase.WAITING_FOR_SCAN -> "用手机的 HiCar 扫描二维码"
+            state.pinCode != null -> "请在手机上输入连接码"
+            else -> "${wirelessPhaseText(state.phase)}$step"
+        }
+    }
+
+    private fun qrBitmap(content: String, size: Int): Bitmap {
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
+        val pixels = IntArray(size * size)
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                pixels[y * size + x] = if (matrix[x, y]) Color.BLACK else Color.WHITE
+            }
+        }
+        return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }
+
+    // ---------------------------------------------------------------- 文案
+
+    private fun wiredPhaseText(phase: Phase): String = when (phase) {
         Phase.IDLE -> "未连接"
         Phase.PREPARING -> "准备中"
         Phase.WAITING_FOR_PHONE -> "请插上手机"
@@ -188,7 +449,7 @@ class HiCarActivity : ComponentActivity() {
         Phase.REPLUG_REQUIRED -> "请拔线等 5 秒再插"
     }
 
-    private fun stepText(step: Step): String = when (step) {
+    private fun wiredStepText(step: Step): String = when (step) {
         Step.USB_PERMISSION_PHONE -> "手机端 USB 授权"
         Step.USB_PERMISSION_NETWORK -> "网络端 USB 授权"
         Step.SENDING_CAR_INFO -> "发送车机信息"
@@ -206,7 +467,7 @@ class HiCarActivity : ComponentActivity() {
         Step.REPLUG_WAIT -> "等待重新插入"
     }
 
-    private fun noticeText(notice: Notice): String = when (notice) {
+    private fun wiredNoticeText(notice: Notice): String = when (notice) {
         Notice.IdentityMissing -> "缺少 HiCar 身份文件（identity），无法连接"
         is Notice.IdentityInvalid -> "身份文件不可用：${notice.reason}"
         Notice.VpnConsentRequired -> "需要允许 QPlay 使用 VPN 才能有线连接"
@@ -215,6 +476,46 @@ class HiCarActivity : ComponentActivity() {
         is Notice.TrustStoreUnavailable -> "配对记录不可用：${notice.reason}"
         is Notice.StartFailed -> "启动失败：${notice.reason}"
         is Notice.Ended -> "上次连接结束：${notice.cause}"
+    }
+
+    private fun wirelessPhaseText(phase: WirelessPhase): String = when (phase) {
+        WirelessPhase.IDLE -> "未连接"
+        WirelessPhase.PREPARING -> "准备中"
+        WirelessPhase.WAITING_FOR_SCAN -> "等待手机扫码"
+        WirelessPhase.CONNECTING -> "正在连接"
+        WirelessPhase.PROJECTING -> "投屏中"
+        WirelessPhase.STOPPING -> "正在断开"
+    }
+
+    private fun wirelessStepText(step: WirelessStep): String = when (step) {
+        WirelessStep.BLUETOOTH_HANDSHAKE -> "蓝牙握手"
+        WirelessStep.WAITING_AUTH -> "等待认证"
+        WirelessStep.CONFIRM_ON_PHONE -> "请在手机上确认"
+        WirelessStep.AUTH_PAIRING -> "首次配对"
+        WirelessStep.AUTH_TRUSTED -> "免码回连"
+        WirelessStep.NEGOTIATING_WIFI -> "协商网络"
+        WirelessStep.SENDING_NETWORK -> "发送网络信息"
+        WirelessStep.WAITING_PHONE_JOIN -> "等待手机加入热点"
+        WirelessStep.WIFI_HANDSHAKE -> "网络握手"
+        WirelessStep.DEVICE_SESSION -> "设备会话"
+        WirelessStep.WAITING_PROJECTION -> "等待投屏"
+        WirelessStep.NEGOTIATING_PROJECTION -> "协商画面"
+    }
+
+    private fun wirelessNoticeText(notice: WirelessNotice): String = when (notice) {
+        WirelessNotice.IdentityMissing -> "缺少 HiCar 身份文件（identity），无法连接"
+        is WirelessNotice.IdentityInvalid -> "身份文件不可用：${notice.reason}"
+        WirelessNotice.BluetoothAddressMissing -> "读不到车机蓝牙地址：请在设置里手动填写"
+        WirelessNotice.BluetoothUnsupported -> "这台车机不支持蓝牙，无法无线连接"
+        WirelessNotice.BluetoothOff -> "请打开车机蓝牙"
+        WirelessNotice.HotspotUnsupported -> "这台车机是安卓 8.0 以下，用不了无线连接"
+        is WirelessNotice.PermissionsDenied -> "缺少权限：${notice.missing.joinToString("、")}"
+        WirelessNotice.WiredActive -> "有线连接正在进行，先停止有线再用无线"
+        WirelessNotice.WiredOnly -> "设置里开着「只用数据线连接」，无线已关闭"
+        is WirelessNotice.TrustStoreCorrupt -> "配对记录损坏：${notice.reason}"
+        is WirelessNotice.TrustStoreUnavailable -> "配对记录不可用：${notice.reason}"
+        is WirelessNotice.StartFailed -> "启动失败：${notice.reason}"
+        is WirelessNotice.Ended -> "上次连接结束：${notice.cause}"
     }
 
     private companion object {

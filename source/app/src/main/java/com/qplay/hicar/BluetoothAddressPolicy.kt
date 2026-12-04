@@ -32,6 +32,9 @@ object BluetoothAddressPolicy {
     /** 存车机蓝牙地址的系统属性，按顺序读，取第一个有效的。 */
     val SYSTEM_PROPERTY_KEYS = listOf("persist.sys.bt_addr", "persist.vehicle.bt.mac_addr")
 
+    /** 部分 ROM 把本机蓝牙地址放在系统设置里（`Settings.Secure`），普通应用可读。 */
+    const val SECURE_SETTING_KEY = "bluetooth_address"
+
     /** 几个系统属性读到的值（按 [SYSTEM_PROPERTY_KEYS] 的顺序）里第一个有效的地址；都无效返回 null。 */
     fun firstValid(values: List<String?>): String? = values.firstNotNullOfOrNull { normalize(it) }
 
