@@ -455,6 +455,13 @@ fun patchSdkDex(bytes: ByteArray): ByteArray {
     // API 26: Byte.toUnsignedInt -> aB64x.toUnsignedInt（定点改 method_id 的 class_idx）。
     // 必须在重算校验之前做，method_ids 位于 byte[0x20:] 范围内。
     redirectByteToUnsignedInt(out)
+    // API < 26: WifiP2pService.initialize() 里的 invoke-virtual Channel.close()V
+    // 在 Android 7.1.2 (API 25) 上抛 NoSuchMethodError（close() 是 API 26 才加入
+    // WifiP2pManager.Channel 的），而 SDK 的 try/catch(Exception) 捕不住 Error ——
+    // 无线 CarPlay 创建组时直接崩。定点把这条 6 字节指令换成 const/4 v0,0 + nop：
+    // 旧 Channel 对象丢弃（SDK 紧接着用 mP2pManager.initialize 重建 channel）。
+    // 只改指令字节，不动任何 id 表 → 零偏移变化。
+    patchWifiP2pChannelClose(out)
     // DEX header 校验：signature = SHA1(byte[0x20:])，checksum = adler32(byte[0x0C:])。
     // checksum 范围覆盖 signature 字段本身 —— 必须先写 signature 再算 checksum，顺序反了会校验失败。
     val sha = MessageDigest.getInstance("SHA-1")
@@ -572,6 +579,148 @@ fun redirectByteToUnsignedInt(out: ByteArray) {
     if (patched == 0)
         throw GradleException("SDK dex 未找到 Byte.toUnsignedInt method_id（SDK 版本变了？）")
     logger.lifecycle(">>> SDK dex: $patched 个 Byte.toUnsignedInt 重定向到 aB64x (type_idx=$shimType)")
+}
+
+/**
+ * 把 WifiP2pService.initialize() 里唯一一条 invoke-virtual
+ * Channel;->close()V（API 26+ 才有）定点改写为「const/4 v0, #+0 + 4×nop」：
+ * 6 字节对 6 字节，v0（旧 Channel 对象）被清成 null，SDK 后续 iput 把 mChannel
+ * 置空、紧接着 mP2pManager.initialize 重建 channel —— 与原逻辑（close 后置空）
+ * 净效果一致，且不依赖 dex 里任何现成方法。
+ * 曾经指向 Platform.checkGwtRpcEnabled（invoke-static），在 API 26+ 设备上因
+ * 包可见性抛 IllegalAccessError（com.share.connect.wifip2p 访问不了
+ * com.google.common.base 的 package-private 类），已废弃。
+ * 只改指令字节，不动任何 id 表 → 全部偏移不变。
+ * 定位全部按内容查表（class/name/proto 三元组），不硬编码 method_idx ——
+ * SDK 换版本后若结构变化直接 GradleException 报错，不会静默打错字节。
+ */
+fun patchWifiP2pChannelClose(out: ByteArray) {
+    val strOff = dexU32(out, 0x3C).toInt()
+    val strSize = dexU32(out, 0x38).toInt()
+    val typeOff = dexU32(out, 0x44).toInt()
+    val typeSize = dexU32(out, 0x40).toInt()
+    val protoOff = dexU32(out, 0x4C).toInt()
+    val protoSize = dexU32(out, 0x48).toInt()
+    val methOff = dexU32(out, 0x5C).toInt()
+    val methSize = dexU32(out, 0x58).toInt()
+    val classOff = dexU32(out, 0x64).toInt()
+    val classSize = dexU32(out, 0x60).toInt()
+
+    fun strIdx(s: String): Int {
+        for (i in 0 until strSize) if (dexString(out, strOff, i) == s) return i
+        return -1
+    }
+    val closeStr = strIdx("close")
+    val initName = strIdx("initialize")
+    val channelDesc = strIdx("Landroid/net/wifi/p2p/WifiP2pManager\$Channel;")
+    val svcDesc = strIdx("Lcom/share/connect/wifip2p/WifiP2pService;")
+    val shortyV = strIdx("V")
+    require(closeStr >= 0 && initName >= 0 && channelDesc >= 0 &&
+        svcDesc >= 0 && shortyV >= 0) {
+        "SDK dex 缺少补丁所需字符串（SDK 版本变了？）"
+    }
+
+    fun typeIdx(desc: Int): Int {
+        for (i in 0 until typeSize) if (dexU32(out, typeOff + 4 * i).toInt() == desc) return i
+        return -1
+    }
+    val channelType = typeIdx(channelDesc)
+    val svcType = typeIdx(svcDesc)
+    val voidType = typeIdx(shortyV)
+    require(channelType >= 0 && svcType >= 0 && voidType >= 0) {
+        "SDK dex 缺少 Channel/WifiP2pService/V type_id"
+    }
+
+    // proto ()V：shorty="V"，返回 void，无参数（parameters_off 为 0/NO_INDEX）
+    var voidProto = -1
+    var protoCount = 0
+    for (i in 0 until protoSize) {
+        val o = protoOff + 12 * i
+        if (dexU32(out, o).toInt() == shortyV && dexU32(out, o + 4).toInt() == voidType) {
+            val params = dexU32(out, o + 8)
+            if (params == 0L || params == 0xFFFFFFFFL) { voidProto = i; protoCount++ }
+        }
+    }
+    require(protoCount == 1) { "SDK dex ()V proto_id 命中 $protoCount 个（SDK 版本变了？）" }
+
+    // method_id_item：class_idx u16 | proto_idx u16 | name_idx u32
+    fun findMethod(cls: Int, name: Int, proto: Int): List<Int> {
+        val hits = mutableListOf<Int>()
+        for (i in 0 until methSize) {
+            val o = methOff + 8 * i
+            if (dexU16(out, o) == cls && dexU16(out, o + 2) == proto && dexU32(out, o + 4).toInt() == name) {
+                hits += i
+            }
+        }
+        return hits
+    }
+    val closeIds = findMethod(channelType, closeStr, voidProto)
+    val initIds = findMethod(svcType, initName, voidProto)
+    require(closeIds.size == 1) { "SDK dex Channel.close method_id 命中 ${closeIds.size} 个（SDK 版本变了？）" }
+    require(initIds.size == 1) { "SDK dex WifiP2pService.initialize method_id 命中 ${initIds.size} 个（SDK 版本变了？）" }
+    val closeIdx = closeIds[0]
+    val initIdx = initIds[0]
+
+    // class_defs（32B）→ class_data → WifiP2pService.initialize 的 code_off
+    var codeOff = -1
+    for (i in 0 until classSize) {
+        val o = classOff + 32 * i
+        if (dexU32(out, o).toInt() == svcType) {
+            val dataOff = dexU32(out, o + 24).toInt()
+            if (dataOff != 0) {
+                var p = dataOff
+                val (sf, q1) = dexUleb(out, p); p = q1
+                val (inf, q2) = dexUleb(out, p); p = q2
+                val (dm, q3) = dexUleb(out, p); p = q3
+                val (vm, q4) = dexUleb(out, p); p = q4
+                var fields = (sf + inf).toInt()
+                for (f in 0 until fields) {
+                    val (_, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                }
+                var methods = (dm + vm).toInt()
+                var cur = 0
+                for (m in 0 until methods) {
+                    val (diff, a) = dexUleb(out, p); p = a
+                    val (_, b) = dexUleb(out, p); p = b
+                    val (code, c) = dexUleb(out, p); p = c
+                    cur += diff.toInt()
+                    if (cur == initIdx) { codeOff = code.toInt(); break }
+                }
+            }
+            break
+        }
+    }
+    require(codeOff > 0) { "SDK dex 未找到 WifiP2pService.initialize 的 code_off" }
+
+    // code_item 头 16B；insns_size 以 16 位为单位。
+    val insnsOff = codeOff + 16
+    val insnsEnd = insnsOff + dexU32(out, codeOff + 12).toInt() * 2
+    val lo = closeIdx and 0xFF
+    val hi = (closeIdx ushr 8) and 0xFF
+    var site = -1
+    var hits = 0
+    var i = insnsOff
+    while (i + 4 <= insnsEnd) {
+        if ((out[i].toInt() and 0xFF) == 0x6E &&
+            (out[i + 2].toInt() and 0xFF) == lo && (out[i + 3].toInt() and 0xFF) == hi) {
+            site = i
+            hits++
+        }
+        i++
+    }
+    require(hits == 1 && site >= 0) { "SDK dex Channel.close 指令命中 $hits 个（SDK 版本变了？）" }
+
+    // 6 字节整体替换：const/4 v0, #+0（12 00）+ 4× nop（00×4）。
+    // v0 被清成 null；后续 iput 把 mChannel 置空、SDK 重建 channel，净效果
+    // 与原逻辑一致；且不触碰任何 method_id，杜绝跨包可见性 IllegalAccessError。
+    out[site] = 0x12
+    out[site + 1] = 0x00
+    out[site + 2] = 0x00
+    out[site + 3] = 0x00
+    out[site + 4] = 0x00
+    out[site + 5] = 0x00
+    logger.lifecycle(">>> SDK dex: WifiP2pService.initialize 的 Channel.close()V -> const/4 v0,0 + nop (site=0x${site.toString(16)}, method_id $closeIdx 不变)")
 }
 
 // SDK 根目录探测顺序：ANDROID_HOME / ANDROID_SDK_ROOT 环境变量 → local.properties 的 sdk.dir

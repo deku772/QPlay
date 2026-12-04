@@ -23,12 +23,23 @@ object ScreenOrientationLock {
     const val LANDSCAPE = 1
     const val PORTRAIT = 2
 
-    /** 按持久化的偏好给 Activity 上锁。必须在 `setContentView` 之前调用。 */
-    fun apply(activity: Activity) {
-        val want = when (Settings(activity).homeOrientation) {
-            LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    /**
+     * 按持久化的偏好给 Activity 上锁。必须在 setContentView 之前调用。
+     *
+     * @param projectionScope true = 投屏页：优先用 Settings.projectionOrientation
+     *                        （0 时跟随 Settings.homeOrientation，即「跟随启动页」）；
+     *                        false = App 界面（首页等），只看 Settings.homeOrientation。
+     */
+    fun apply(activity: Activity, projectionScope: Boolean = false) {
+        val forced = Settings(activity).projectionOrientation
+        val want = when {
+            projectionScope && forced == 1 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            projectionScope && forced == 2 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else -> when (Settings(activity).homeOrientation) {
+                LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
         }
         if (activity.requestedOrientation != want) {
             activity.requestedOrientation = want
@@ -47,6 +58,11 @@ object ScreenOrientationLock {
         val targetLandscape = !nowLandscape
 
         settings.homeOrientation = if (targetLandscape) LANDSCAPE else PORTRAIT
+        // 投屏页跟随启动页：没被手动锁定过（projectionOrientation==0）时，首页旋转按钮
+        // 一转，投屏画布也跟着转，避免「界面转过去了、画面还是老方向」。
+        if (settings.projectionOrientation == 0) {
+            settings.projectionOrientation = if (targetLandscape) 1 else 2
+        }
         // 画布跟着转：不写的话投屏仍按旧方向协商，画面会被压扁 / 只占半屏。
         settings.screenOrientation = if (targetLandscape) {
             Settings.ScreenOrientation.LANDSCAPE

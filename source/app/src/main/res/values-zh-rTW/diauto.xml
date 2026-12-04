@@ -14,10 +14,7 @@
     <string name="cast_res_1080">1080p</string>
     <string name="cast_res_changed">解析度已切換，重新連線後生效</string>
     <!-- 熱點控制工具分發（iCAR03，2026-11-17）：APK 內建 assets，點擊即裝/拉起。 -->
-    <string name="hotspot_tool_install">安裝熱點控制工具</string>
-    <string name="hotspot_tool_open">開啟熱點控制工具</string>
-    <string name="hotspot_tool_installed">熱點控制工具已安裝</string>
-    <string name="hotspot_tool_failed">熱點工具不可用，請重試</string>
+
     <string name="da_connecting">正在連線手機…</string>
     <string name="da_connected">手機已連線</string>
     <string name="da_pin">配對碼：%1$s</string>

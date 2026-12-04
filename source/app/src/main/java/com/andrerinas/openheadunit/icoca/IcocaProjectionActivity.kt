@@ -172,7 +172,8 @@ class IcocaProjectionActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // 首页「旋转显示」锁定的方向必须同样作用到投屏页（2026-12-03）：投屏页若跟随系统，
         // 手机横放 / 车机竖屏时画面和触摸坐标系会对不上（UIBC 偏移）。
-        com.andrerinas.openheadunit.utils.ScreenOrientationLock.apply(this)
+        // 投屏页方向：优先用 Settings.projectionOrientation（默认跟随启动页）。
+        com.andrerinas.openheadunit.utils.ScreenOrientationLock.apply(this, projectionScope = true)
         AppLog.i("ICCOA projection: onCreate ${Integer.toHexString(System.identityHashCode(this))}")
         // A projection session can run for a long time; never let the panel sleep mid-drive.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

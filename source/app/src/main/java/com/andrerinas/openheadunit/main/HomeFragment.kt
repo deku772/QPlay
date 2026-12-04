@@ -57,6 +57,9 @@ class HomeFragment : Fragment() {
     /** 当前投屏模式；[render] 据此决定哪些控件有意义。 */
     private var currentMode: ProjectionMode = ProjectionMode.CARLINK
 
+    /** CarLife 无线档「连上即自动拉起投屏页」的一次性守卫（断开后复位，允许重连再拉）。 */
+    private var carlifeProjectionAutoLaunched = false
+
     /** 上一枚已画到屏幕上的配对码，用于「只在真的变了才记日志」。 */
     private var lastShownPin: String? = null
 
@@ -394,14 +397,17 @@ class HomeFragment : Fragment() {
         val v = view ?: return
         val carlink = mode == ProjectionMode.CARLINK
         val carlife = mode == ProjectionMode.CARLIFE
+        val carplay = mode == ProjectionMode.CARPLAY
         // 连接方式（无线/有线）两档都用得上：CarLink 是 ICCOA 的 BLE/热点，CarLife 是
-        // AOA 线缆 / 同一局域网 UDP 广播。分辨率、帧率、热点这三块仍然只属于 CarLink。
+        // AOA 线缆 / 同一局域网 UDP 广播。分辨率、帧率仍只属于 CarLink；「打开系统热点设置」
+        // 2026-12-04 用户要求三档都显示：CarLife 有线复用 CarLink 有线，CarPlay 无线也依赖热点。
         v.findViewById<View>(R.id.block_link_mode)?.visibility =
             if (carlink || carlife) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = if (carlink) View.VISIBLE else View.GONE
-        v.findViewById<View>(R.id.hotspot_row)?.visibility = if (carlink) View.VISIBLE else View.GONE
+        v.findViewById<View>(R.id.hotspot_row)?.visibility =
+            if (carlink || carlife || carplay) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.refresh_pin_button)?.visibility = if (carlink) View.VISIBLE else View.GONE
         if (!carlink) v.findViewById<View>(R.id.pairing_code_block)?.visibility = View.GONE
     }
@@ -440,7 +446,7 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
     }
 
-    /** 赞赏二维码放大弹窗：二维码小图在卡片里点开看，方便手机扫；下方附开发者微信。 */
+    /** 赞赏二维码放大弹窗：二维码小图在卡片里点开看，方便手机扫；下方附公众号。 */
     private fun showRewardDialog() {
         val size = (resources.displayMetrics.widthPixels * 0.55f).toInt()
         val pad = size / 24
@@ -451,13 +457,13 @@ class HomeFragment : Fragment() {
             setPadding(pad, pad, pad, pad)
             layoutParams = ViewGroup.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        // 0.3.10：赞助码下面直接给开发者微信，方便用户扫码后加好友反馈问题。
+        // 0.3.10：赞助码下面直接给公众号「轻消息」，用户扫码关注即可收到更新与反馈通道。
         val wechat = TextView(requireContext()).apply {
             text = getString(R.string.setup_developer_wechat)
             textSize = 16f
             setTextColor(ContextCompat.getColor(requireContext(), R.color.da_text))
             gravity = android.view.Gravity.CENTER
-            setTextIsSelectable(true) // 长按可复制微信号
+            setTextIsSelectable(true) // 长按可复制公众号名
             setPadding(pad, 0, pad, pad)
         }
         val container = LinearLayout(requireContext()).apply {
@@ -561,26 +567,8 @@ class HomeFragment : Fragment() {
                 render(app.icocaBridge.state.value)
             }
         }
-        // 热点控制工具：「热点控制工具」App（com.icar03.hotspot）内置分发。
-        view.findViewById<View>(R.id.hotspot_tool_button)?.setOnClickListener {
-            val ctx = requireContext().applicationContext
-            if (com.miauto.app.HotspotToolInstaller.installed(ctx)) {
-                if (!com.miauto.app.HotspotToolInstaller.launch(ctx)) {
-                    Toast.makeText(ctx, R.string.hotspot_tool_failed, Toast.LENGTH_SHORT).show()
-                }
-            } else {
-                com.miauto.app.HotspotToolInstaller.install(
-                    ctx,
-                    onSilentInstalled = {
-                        Toast.makeText(ctx, R.string.hotspot_tool_installed, Toast.LENGTH_SHORT).show()
-                    },
-                    onFailed = {
-                        Toast.makeText(ctx, R.string.hotspot_tool_failed, Toast.LENGTH_SHORT).show()
-                    }
-                )
-            }
-        }
-        // 手动打开系统热点设置：车机 ROM 各异，给一个直连系统热点页的兜底入口。
+        // 打开系统热点设置：车机 ROM 各异，给一个直连系统热点页的兜底入口
+        //（2026-12-04 用户要求：移除 iCAR03 专属的热点控制工具分发，本应用面向全用户）。
         view.findViewById<View>(R.id.hotspot_system_settings_button)?.setOnClickListener {
             com.andrerinas.openheadunit.utils.SystemIntentLauncher.open(
                 requireContext(),
@@ -651,6 +639,21 @@ class HomeFragment : Fragment() {
                 launch { CarLifeManager.state.collect { renderCarLifeSessionUi() } }
                 // CarPlay 会话状态（2026-12-03 晚）：会话现在跨页面持续，首页要能看到并断开它。
                 launch { CarPlayRuntime.state.collect { renderCarPlaySessionUi() } }
+                // CarLife 无线档主动拉起（2026-12-04 用户要求）：手机广播被发现、TCP 链路连上后
+                // 直接拉起投屏页，不用再手动点「打开投屏」。仅无线档；有线（AOA）仍手动点。
+                launch {
+                    CarLifeManager.state.collect { s ->
+                        if (currentMode != ProjectionMode.CARLIFE) return@collect
+                        if (app.settings.usbLinkPreferred) return@collect
+                        if (s.connected && !carlifeProjectionAutoLaunched) {
+                            carlifeProjectionAutoLaunched = true
+                            AppLog.i("Home: CarLife 无线链路已连接，主动拉起投屏页")
+                            openCarLifeProjection()
+                        } else if (!s.connected) {
+                            carlifeProjectionAutoLaunched = false
+                        }
+                    }
+                }
             }
         }
 
@@ -720,14 +723,6 @@ class HomeFragment : Fragment() {
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
                 }
             }
-        }
-
-        // 热点控制工具按钮：装好后从「安装」翻成「打开」。
-        view.findViewById<TextView>(R.id.hotspot_tool_button)?.let { button ->
-            button.setText(
-                if (com.miauto.app.HotspotToolInstaller.installed(requireContext()))
-                    R.string.hotspot_tool_open else R.string.hotspot_tool_install
-            )
         }
 
         // 配对码块：非 CarLink 模式一律不显示（CarLife 无码，CarPlay 无会话）。

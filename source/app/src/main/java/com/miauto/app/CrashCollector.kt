@@ -144,16 +144,29 @@ object CrashCollector {
     }
 
     private fun bumpCrashCount(context: Context) {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = crashPrefs(context) ?: return
         val last = p.getLong(K_LAST, 0L)
         val now = System.currentTimeMillis()
         val n = if (now - last < 60_000L) p.getInt(K_COUNT, 0) + 1 else 1
         p.edit().putInt(K_COUNT, n).putLong(K_LAST, now).commit()
     }
 
+    /**
+     * 凭据加密存储在用户解锁前不可用（车机重启后 Launcher 自动拉起本 App 就会撞上：
+     * 2026-12-04 实机 java.lang.IllegalStateException: SharedPreferences in credential
+     * encrypted storage are not available until after user is unlocked，直接把启动搞崩）。
+     * 解锁前拿不到计数就按「未连续崩溃」处理，绝不因计数存储本身炸掉启动。
+     */
+    private fun crashPrefs(context: Context): android.content.SharedPreferences? =
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        } catch (_: IllegalStateException) {
+            null
+        }
+
     /** 连续崩溃（60 秒内 >=2 次）后返回 true，供 App.onCreate 走安全模式。 */
     fun shouldEnterSafeMode(context: Context): Boolean {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = crashPrefs(context) ?: return false
         val now = System.currentTimeMillis()
         if (now - p.getLong(K_LAST, 0L) > 10 * 60_000L) return false
         return p.getInt(K_COUNT, 0) >= 2
@@ -161,8 +174,8 @@ object CrashCollector {
 
     /** 稳定启动 5 秒后清计数；之后崩溃仍按 1 次算。 */
     fun clearCrashCount(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putInt(K_COUNT, 0).putLong(K_LAST, 0L).apply()
+        val p = crashPrefs(context) ?: return
+        p.edit().putInt(K_COUNT, 0).putLong(K_LAST, 0L).apply()
     }
 
     /** 崩溃报告进程名判定：报告页在 :crash 进程，App.onCreate 必须跳过全部初始化。 */

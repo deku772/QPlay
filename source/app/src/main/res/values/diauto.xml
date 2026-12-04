@@ -59,10 +59,7 @@
     <string name="cast_res_1080">1080p</string>
     <string name="cast_res_changed">Resolution changed — reconnect to apply.</string>
     <!-- 热点控制工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
-    <string name="hotspot_tool_install">Install hotspot control tool</string>
-    <string name="hotspot_tool_open">Open hotspot control tool</string>
-    <string name="hotspot_tool_installed">Hotspot control tool installed</string>
-    <string name="hotspot_tool_failed">Hotspot tool not available — try again</string>
+
     <string name="hotspot_open_system_settings">Open system hotspot settings</string>
     <string name="da_connecting">Connecting to your phone…</string>
     <string name="da_connected">Phone connected</string>

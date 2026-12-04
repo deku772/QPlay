@@ -27,10 +27,7 @@
     <string name="cast_res_1080">1080p</string>
     <string name="cast_res_changed">分辨率已切换，重新连接后生效</string>
     <!-- 热点控制工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
-    <string name="hotspot_tool_install">安装热点控制工具</string>
-    <string name="hotspot_tool_open">打开热点控制工具</string>
-    <string name="hotspot_tool_installed">热点控制工具已安装</string>
-    <string name="hotspot_tool_failed">热点工具不可用，请重试</string>
+
     <string name="hotspot_open_system_settings">打开系统热点设置</string>
     <string name="da_connecting">正在连接手机…</string>
     <string name="da_connected">手机已连接</string>

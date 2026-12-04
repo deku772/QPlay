@@ -126,6 +126,15 @@ class QuickSettingsFragment : DialogFragment() {
             onClick = { showOrientationDialog() }
         ))
 
+        // 投屏页方向（2026-12-04）：默认「跟随启动页」，可手动锁定横向/竖向，持久化。
+        items.add(SettingItem.SettingEntry(
+            stableId = "projectionOrientation",
+            nameResId = R.string.projection_orientation,
+            descriptionResId = R.string.projection_orientation_summary,
+            value = resources.getStringArray(R.array.projection_orientation_choices)[settings.projectionOrientation],
+            onClick = { showProjectionOrientationDialog() }
+        ))
+
         // System bars handling: fix a nav/status bar covering the projection, without a restart.
         items.add(SettingItem.SettingEntry(
             stableId = "fullscreenMode",
@@ -254,6 +263,21 @@ class QuickSettingsFragment : DialogFragment() {
                 applyOrientationChange(requireActivity(), newOrientation)
                 dialog.dismiss()
                 updateSettingsList()
+            }
+            .show()
+    }
+
+    private fun showProjectionOrientationDialog() {
+        val labels = resources.getStringArray(R.array.projection_orientation_choices)
+        MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
+            .setTitle(R.string.change_projection_orientation)
+            .setSingleChoiceItems(labels, settings.projectionOrientation) { dialog, which ->
+                settings.projectionOrientation = which
+                settings.commit()
+                dialog.dismiss()
+                updateSettingsList()
+                // 投屏页要重建才能换方向。
+                notifyChange(needsViewRecreate = true)
             }
             .show()
     }

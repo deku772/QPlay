@@ -81,6 +81,10 @@
     <string name="orientation_system_default">系统缺省</string>
     <string name="orientation_landscape">横向 (0°)</string>
     <string name="orientation_portrait">直向 (90°)</string>
+    <string name="projection_orientation">投屏方向</string>
+    <string name="projection_orientation_summary">投屏页默认跟随启动页，可锁定为横向或竖向</string>
+    <string name="change_projection_orientation">变更投屏方向</string>
+    <string name="projection_orientation_follow_home">跟随启动页</string>
     <string name="enter_dpi_value">输入 DPI 值 (0 为自动)</string>
     <string name="custom_margin">自订边距</string>
     <string name="custom_margin_description">设置自订显示边距 (0 为自动)</string>
@@ -1120,5 +1124,5 @@
     <string name="device_info_share_subject">QPlay 设备信息</string>
     <string name="device_info_share_failed">没有可用的分享应用</string>
     <string name="device_info_refreshed">已刷新</string>
-    <string name="setup_developer_wechat">开发者微信：Mysaovo</string>
+    <string name="setup_developer_wechat">微信公众号：轻消息</string>
 </resources>

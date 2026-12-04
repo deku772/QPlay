@@ -3,6 +3,27 @@
 # --- Protobuf Rules ---
 -keep class com.google.protobuf.** { *; }
 -dontwarn com.google.protobuf.**
+# 2026-12-04：R8 会裁掉生成 proto 的 getX()/getX(int) 字段访问器（签名只出现在
+# 描述符字符串里），运行时 GeneratedMessage$FieldAccessorTable 反射找不到 getX，
+# CarLife 连接 e1.a$b.<clinit> 直接 ExceptionInInitializerError 崩。proto 生成类必须保留
+# 所有 public 字段访问器方法。
+# 注意必须用 -keep（不是 -keepclassmembers）：R8 可以只保留成员却改掉方法名，
+# 而 descriptor 字符串里写死的是 getX，改名后运行时反射照样 NoSuchMethodException。
+-keep class * extends com.google.protobuf.GeneratedMessageV3 {
+    public ** get*();
+}
+-keep class * extends com.google.protobuf.AbstractMessage {
+    public ** get*();
+}
+# carlife-protobuf.jar 的生成类走的是 protobuf 2.x 风格（extends GeneratedMessage，无 V3）。
+-keep class * extends com.google.protobuf.GeneratedMessage {
+    public ** get*();
+}
+# 百度 CarLife SDK（libs/carlife-protobuf.jar）自带 protobuf 2.x 生成类，包名
+# com.baidu.carlife.protobuf —— 上面 extends 规则对它实测无效（mapping 里 getX 仍被
+# 改成 e）。生成类整体保名：descriptor 字符串写死 getX()/getY() 等方法名，R8 改名后
+# GeneratedMessage$FieldAccessorTable 反射必崩（CarLife 投屏触摸即崩，11:52 实锤）。
+-keep class com.baidu.carlife.protobuf.** { *; }
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
 
 # --- Generated Proto Classes ---

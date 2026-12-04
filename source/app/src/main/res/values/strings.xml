@@ -262,6 +262,10 @@
     <string name="orientation_system_default">System Default</string>
     <string name="orientation_landscape">Landscape (0°)</string>
     <string name="orientation_portrait">Portrait (90°)</string>
+    <string name="projection_orientation">Projection orientation</string>
+    <string name="projection_orientation_summary">Projection page follows the home page by default; can be locked to landscape or portrait</string>
+    <string name="change_projection_orientation">Change projection orientation</string>
+    <string name="projection_orientation_follow_home">Follow home page</string>
     <string name="enter_dpi_value">Enter DPI value (0 for auto)</string>
     <string name="enter_pixel_aspect_ratio_value">Pixel aspect ratio x10000 (10000 = square pixels)</string>
     <string name="custom_margin">Custom Margin</string>
@@ -1163,7 +1167,7 @@
     <string name="device_info_share_title">Share device info</string>
     <string name="device_info_share_subject">QPlay device info</string>
     <string name="device_info_share_failed">No app available to share</string>
-    <string name="setup_developer_wechat">Developer WeChat: Mysaovo</string>
+    <string name="setup_developer_wechat">WeChat official account: QingXiaoXi</string>
     <string name="device_info_refreshed">Refreshed</string>
 
     <!-- 多模式投屏 -->

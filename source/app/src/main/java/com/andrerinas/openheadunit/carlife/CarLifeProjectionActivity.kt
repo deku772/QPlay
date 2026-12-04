@@ -45,7 +45,8 @@ class CarLifeProjectionActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 与首页「旋转显示」保持一致（2026-12-03）。
-        com.andrerinas.openheadunit.utils.ScreenOrientationLock.apply(this)
+        // 投屏页方向：优先用 Settings.projectionOrientation（默认跟随启动页）。
+        com.andrerinas.openheadunit.utils.ScreenOrientationLock.apply(this, projectionScope = true)
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_carlife_projection)
 

@@ -33,7 +33,8 @@ class CarPlayProjectionActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ScreenOrientationLock.apply(this)
+        // 投屏页方向：优先用 Settings.projectionOrientation（默认跟随启动页）。
+        ScreenOrientationLock.apply(this, projectionScope = true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_carplay_projection)
         surfaceView = findViewById(R.id.carplay_surface)

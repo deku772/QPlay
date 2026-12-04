@@ -375,6 +375,19 @@ class Settings(private val context: Context) {
             prefs.edit().putInt(KEY_HOME_ORIENTATION, value).apply()
         }
 
+    /**
+     * 投屏页方向（2026-12-04 用户要求「可以配置持久化」）：0 = 跟随启动页
+     * （即 [homeOrientation]），1 = 横向显示，2 = 竖向显示。
+     *
+     * 默认 0：投屏跟随首页「旋转显示」按钮的档位；手动选过 1/2 后投屏页独立锁定，
+     * 之后再按首页旋转按钮也不覆盖（要回跟随就在设置里改回来）。
+     */
+    var projectionOrientation: Int
+        get() = prefs.getInt(KEY_PROJECTION_ORIENTATION, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_PROJECTION_ORIENTATION, value).apply()
+        }
+
     var dpiPixelDensity: Int
         get() = prefs.getInt("dpi-pixel-density", 0) // Default 0 for Auto
         set(value) {
@@ -1366,6 +1379,9 @@ class Settings(private val context: Context) {
 
         /** 首页强制方向（0 跟随系统 / 1 横屏 / 2 竖屏），见 [homeOrientation]。 */
         const val KEY_HOME_ORIENTATION = "home-orientation"
+
+        /** 投屏页方向（0 跟随启动页 / 1 横向 / 2 竖向），见 [projectionOrientation]。 */
+        const val KEY_PROJECTION_ORIENTATION = "projection-orientation"
         private const val KEY_LISTEN_FOR_USB_DEVICES = "listen-for-usb-devices"
         private const val KEY_AUTO_START_BT_MAC = "auto-start-bt-mac"
         private const val KEY_AUTO_START_BT_MACS = "auto-start-bt-macs"
