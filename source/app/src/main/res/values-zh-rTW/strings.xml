@@ -959,7 +959,7 @@
     <string name="setup_existing_connection_hint">你現有的連線設定已儲存。請選擇上方任一無線選項以使用此引導設定。</string>
     <string name="setup_hide_keyboard">隱藏鍵盤</string>
     <string name="setup_hotspot_copy_hint">請從車機熱點設定複製名稱與密碼。在此儲存不會變更車機熱點。</string>
-    <string name="setup_hotspot_instructions">請在車機系統設定中開啟熱點；建議用「熱點控制工具」把熱點固定為固定名稱與密碼，避免車機重啟後熱點關閉或改名。手機不用手動加入熱點：連線時 QPlay 會透過藍牙把資訊傳給 CarWith。車機沒有網路也能正常投屏，手機會自動改用行動數據。之後若修改名稱或密碼，請儲存並重新啟動應用程式。</string>
+    <string name="setup_hotspot_instructions">1. 開啟車機熱點（車機系統設定 → 熱點）。\n2. 在「連線設定」裡填寫熱點名稱與密碼，必須與車機熱點設定完全一致。</string>
     <string name="setup_hotspot_name">熱點名稱</string>
     <string name="setup_hotspot_off">車機熱點已關閉 · 請先開啟再連線。</string>
     <string name="setup_hotspot_on">車機熱點已開啟 · 請確認車機設定中已選擇 5 GHz。</string>
@@ -967,6 +967,9 @@
     <string name="setup_hotspot_pending">完成設定 · 儲存熱點資訊（或直接使用已儲存的熱點）即可啟用此模式。</string>
     <string name="setup_hotspot_unknown">無法取得熱點狀態 · 請在車機設定中確認。</string>
     <string name="hotspot_gate_title">車機熱點未開啟</string>
+    <string name="hotspot_gate_credentials_title">請先設定熱點資訊</string>
+    <string name="hotspot_gate_msg_credentials">目前是「車機熱點」連線方式，但熱點名稱/密碼還沒填寫。\n\n1. 先在車機系統設定裡開啟車機熱點。\n2. 再到「連線設定」裡填寫熱點名稱與密碼，必須與車機熱點設定完全一致。\n\n不填的話，QPlay 無法告訴手機該連哪個熱點，投屏不會開始。</string>
+    <string name="hotspot_gate_open_connection_setup">前往連線設定</string>
     <string name="hotspot_gate_msg_off">目前是「車機熱點」連線方式，但車機熱點還沒開啟。請先在系統設定開啟熱點（建議用熱點控制工具固定熱點），再回來點「連接」。手機不用手動加入熱點，CarWith 會自動連線；QPlay 不會替你開關熱點。</string>
     <string name="hotspot_gate_msg_unknown">無法讀取車機熱點狀態。若熱點確實未開啟，手機將無法加入車機網路、投屏會失敗。請到系統設定確認熱點已開啟，再返回 QPlay。</string>
     <string name="hotspot_gate_open_settings">前往開啟車機熱點</string>
@@ -979,13 +982,6 @@
     <string name="setup_open_bluetooth_settings">開啟藍牙設定</string>
     <string name="setup_open_car_hotspot_settings">開啟車機熱點設定</string>
     <!-- iCAR03 熱點讀寫（反射優先，鎖權限 ROM 降級無障礙） -->
-    <string name="setup_read_car_hotspot">從車機讀取熱點名稱與密碼</string>
-    <string name="setup_read_working">正在從車機熱點頁讀取…</string>
-    <string name="setup_read_ok_a11y">已從車機讀取：%1$s（已自動填入）</string>
-    <string name="setup_read_fail_a11y">未能讀到熱點名稱（頁面結構與預期不同，詳見日誌）</string>
-    <string name="setup_read_need_a11y">系統 API 被拒。請啟用 QPlay 熱點讀寫助手（已開啟系統設定）以自動讀取。</string>
-    <string name="hotspot_a11y_label">QPlay 熱點讀寫助手</string>
-    <string name="hotspot_a11y_description">在系統熱點設定頁上自動讀取和填寫熱點名稱與密碼，讓這些資訊可以在 QPlay 內直接管理。</string>
     <string name="setup_open_settings_manually">請從車機主畫面開啟設定。</string>
     <string name="setup_pair_and_connect">3 · 配對並連線</string>
     <string name="setup_pair_instructions">請保持 Android 手機的藍牙與 Wi-Fi 開啟。與車機藍牙配對。返回 QPlay，點選「連接手機」並選擇你的手機。在手機上接受 CarWith 提示。不需要車機網路方案；行動數據取決於手機的網路設定。</string>

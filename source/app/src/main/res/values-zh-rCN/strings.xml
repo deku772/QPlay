@@ -893,6 +893,8 @@
     <string name="native_wifi_version_exchange_description">像原厂车机一样，先向手机发送协议版本以开始蓝牙握手，而非直接发送连接信息。默认关闭。如果无线连接在 Android Auto 更新后失效，可尝试开启；无改善则关闭。</string>
     <string name="su_needed_keymaps_warning">提示：车机必须已 root 或安装 Shizuku。出现提示时请授予 SU 权限，否则方向盘按键可能无法使用。</string>
     <string name="setup_edit_hotspot">编辑已保存的热点 · %1$s</string>
+    <string name="setup_hotspot_manual_hint">车载热点的名称与密码请在这里手动填写：确认后立即保存，下次建链直接使用；QPlay 不再从车机读取热点信息。名称和密码必须与车机热点设置里的完全一致（区分大小写），否则手机端会提示“密码不正确”。</string>
+    <string name="setup_hotspot_missing_warn">热点名称或密码还没填：此时只能靠手机自己保存过这个热点；填好后 QPlay 才能把凭据交给手机自动连接。</string>
     <string name="setup_not_set">未设置</string>
     <string name="setup_intro">一次设置，下次出行即可使用。</string>
     <string name="setup_saved_details_hint">信息会保持保存。更改将在下次连接时生效。</string>
@@ -914,11 +916,14 @@
     <string name="orient_reconnect_later">保持当前连接</string>
     <string name="orient_reconnect_done">已断开，重新连接后按新方向投屏</string>
     <string name="setup_configure_hotspot">2 · 设置车载热点</string>
-    <string name="setup_hotspot_instructions">在车机系统设置中打开热点；建议用「热点控制工具」把热点固定为固定名称和密码，避免车机重启后热点关闭或改名。手机不用手动加入热点：连接时 QPlay 会通过蓝牙把信息发给 CarWith。车机没有网络也能正常投屏，手机会自动改用移动数据。之后若修改名称或密码，请保存并重启应用。</string>
+    <string name="setup_hotspot_instructions">1. 打开车载热点（车机系统设置 → 热点）。\n2. 在「连接设置」里填写热点名称与密码，必须与车机热点设置完全一致。</string>
     <string name="setup_hotspot_on">车载热点已开启 · 请确认车辆设置中已选择 5 GHz。</string>
     <string name="setup_hotspot_off">车载热点已关闭 · 请在连接前开启。</string>
     <string name="setup_hotspot_unknown">无法获取热点状态 · 请在车辆设置中检查。</string>
     <string name="hotspot_gate_title">车载热点未开启</string>
+    <string name="hotspot_gate_credentials_title">请先配置热点信息</string>
+    <string name="hotspot_gate_msg_credentials">当前是「车载热点」连接方式，但热点名称/密码还没填写。\n\n1. 先在车机系统设置里打开车载热点。\n2. 再到「连接设置」里填写热点名称与密码，必须与车机热点设置完全一致。\n\n不填的话，QPlay 无法告诉手机该连哪个热点，投屏不会开始。</string>
+    <string name="hotspot_gate_open_connection_setup">前往连接设置</string>
     <string name="hotspot_gate_msg_off">当前是「车载热点」连接方式，但车机热点还没打开。请先在系统设置里打开热点（建议用热点控制工具固定热点），再回来点「连接」。手机不用手动加入热点，CarWith 会自动连接；QPlay 不会替你开关热点。</string>
     <string name="hotspot_gate_msg_unknown">无法读取车机热点状态。若热点确实未开启，手机将无法加入车机网络、投屏会失败。请到系统设置中确认热点已打开，再返回 QPlay。</string>
     <string name="hotspot_gate_open_settings">前往打开车载热点</string>
@@ -926,13 +931,6 @@
     <string name="hotspot_gate_detected">已检测到车载热点，正在启动互联</string>
     <string name="setup_open_car_hotspot_settings">打开车载热点设置</string>
     <!-- iCAR03 热点读写（反射优先，锁权限 ROM 降级无障碍） -->
-    <string name="setup_read_car_hotspot">从车机读取热点名称与密码</string>
-    <string name="setup_read_working">正在从车机热点页读取…</string>
-    <string name="setup_read_ok_a11y">已从车机读取：%1$s（已自动填入）</string>
-    <string name="setup_read_fail_a11y">未能读到热点名称（页面结构不同于预期，详见日志）</string>
-    <string name="setup_read_need_a11y">系统 API 被拒。请启用 QPlay 热点读写助手（已打开系统设置）以自动读取。</string>
-    <string name="hotspot_a11y_label">QPlay 热点读写助手</string>
-    <string name="hotspot_a11y_description">在系统热点设置页上自动读取和填写热点名称与密码，让这些信息可以在 QPlay 内直接管理。</string>
     <string name="setup_save_and_use_hotspot">保存热点信息并使用此模式</string>
     <string name="setup_hotspot_pending">完成设置 · 保存热点信息（或直接使用已保存的热点）即可启用此模式。</string>
     <string name="setup_select_mode">2 · 选择上方的连接方式</string>

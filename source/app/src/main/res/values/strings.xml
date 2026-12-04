@@ -980,6 +980,8 @@
     <string name="save_diagnostic_report">Save diagnostic report</string>
     <string name="choose_report_location">Choose save location</string>
     <string name="setup_edit_hotspot">Edit saved hotspot · %1$s</string>
+    <string name="setup_hotspot_manual_hint">Enter the car hotspot name and password here. They are saved once confirmed and used the next time the link is set up — QPlay no longer reads them from the car. Both must exactly match the car’s hotspot settings (case-sensitive), or the phone will report “incorrect password”.</string>
+    <string name="setup_hotspot_missing_warn">Hotspot name or password is not set yet — the phone can only join if it has saved this hotspot itself; fill them in to have QPlay hand the credentials to the phone.</string>
     <string name="setup_not_set">Not set</string>
     <string name="setup_intro">Set up once. Ready for the next drive.</string>
     <string name="setup_saved_details_hint">Your details stay saved. Changes apply to the next connection.</string>
@@ -1001,11 +1003,14 @@
     <string name="orient_reconnect_later">Keep current connection</string>
     <string name="orient_reconnect_done">Disconnected — reconnect to project in the new orientation</string>
     <string name="setup_configure_hotspot">2 · Set up the car hotspot</string>
-    <string name="setup_hotspot_instructions">Turn the hotspot on in the car settings. Use the hotspot control tool to pin its name and password, so it stays on with the same name after a reboot. Do not join it manually on the phone - QPlay sends the details over Bluetooth when you connect. The car can stay offline: the phone switches to mobile data automatically. After changing these details, save and restart the app.</string>
+    <string name="setup_hotspot_instructions">1. Turn on the car hotspot in the car’s system settings.\n2. In Connection settings, enter the hotspot name and password — they must match the car’s hotspot settings exactly.</string>
     <string name="setup_hotspot_on">Car hotspot is on · Check that 5 GHz is selected in car settings.</string>
     <string name="setup_hotspot_off">Car hotspot is off · Turn it on before connecting.</string>
     <string name="setup_hotspot_unknown">Hotspot status unavailable · Check it in car settings.</string>
     <string name="hotspot_gate_title">Car hotspot is off</string>
+    <string name="hotspot_gate_credentials_title">Set up the hotspot first</string>
+    <string name="hotspot_gate_msg_credentials">The mode is Car hotspot, but the hotspot name and password are not filled in yet.\n\n1. Turn on the car hotspot in the car’s system settings.\n2. Enter the hotspot name and password in Connection settings — they must match the car’s hotspot settings exactly.\n\nWithout them the phone cannot be told which hotspot to join, so projection will not start.</string>
+    <string name="hotspot_gate_open_connection_setup">Open Connection settings</string>
     <string name="hotspot_gate_msg_off">The mode is Car hotspot, but the car hotspot is off. Turn it on in system settings (pin it with the hotspot control tool if possible), come back and tap Connect. The phone does not join it manually - CarWith does that. QPlay never switches the hotspot itself.</string>
     <string name="hotspot_gate_msg_unknown">The hotspot state can’t be read on this car. If the hotspot is really off, your phone won’t be able to join the car’s network and projection will fail. Check it in system settings, then come back to QPlay.</string>
     <string name="hotspot_gate_open_settings">Open hotspot settings</string>
@@ -1013,13 +1018,6 @@
     <string name="hotspot_gate_detected">Car hotspot detected — starting the link</string>
     <string name="setup_open_car_hotspot_settings">Open car hotspot settings</string>
     <!-- iCAR03 hotspot read/write (reflection-first, a11y fallback on locked ROMs) -->
-    <string name="setup_read_car_hotspot">Read hotspot name &amp; password from the car</string>
-    <string name="setup_read_working">Reading from the car hotspot page…</string>
-    <string name="setup_read_ok_a11y">Read from the car: %1$s (fields auto-filled)</string>
-    <string name="setup_read_fail_a11y">Could not read the hotspot name (page layout differs — see log)</string>
-    <string name="setup_read_need_a11y">System API blocked. Enable the QPlay accessibility helper (settings opened) to auto-read the page.</string>
-    <string name="hotspot_a11y_label">QPlay hotspot helper</string>
-    <string name="hotspot_a11y_description">Automates reading and editing the car hotspot name and password on the system settings page, so they can be managed from inside QPlay.</string>
     <string name="setup_save_and_use_hotspot">Save hotspot details and use this mode</string>
     <string name="setup_hotspot_pending">Finish setup - save the hotspot details (or use the saved ones) to use this mode.</string>
     <string name="setup_select_mode">2 · Select a setup above</string>

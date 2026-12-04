@@ -1,5 +1,8 @@
 package com.qplay.app
 
+import android.content.Context
+import android.net.wifi.WifiManager
+import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -166,7 +169,7 @@ class ApServiceInjector(
             fChannel.setInt(service, cfg.channel)
             if (addr != null) {
                 fIp.set(service, addr.first)
-                fMac.set(service, addr.second)
+                if (addr.second.isNotEmpty()) fMac.set(service, addr.second)
             }
             fSystem.setBoolean(service, true)
             fNotifier.set(service, Runnable { runNotifier(service, notify) })
@@ -206,10 +209,11 @@ class ApServiceInjector(
             val fMac = field(service, ApReuseRefs.F_MAC)
             val curIp = fIp?.get(service) as? String
             val curMac = fMac?.get(service) as? String
-            if ((curIp == null || curMac == null)) {
+            if ((curIp == null || curMac.isNullOrEmpty())) {
                 addressResolver()?.let { (ip, mac) ->
-                    runCatching { fIp?.set(service, ip); fMac?.set(service, mac) }
-                    log("ApReuse 通知前补地址：ip=$ip mac=$mac")
+                    runCatching { fIp?.set(service, ip) }
+                    if (mac.isNotEmpty()) runCatching { fMac?.set(service, mac) }
+                    log("ApReuse 通知前补地址：ip=$ip mac=${mac.ifEmpty { "(无)" }}")
                 }
             }
             val ssid = field(service, ApReuseRefs.F_SSID)?.get(service) as? String
@@ -251,15 +255,33 @@ class ApServiceInjector(
         if (ssid.length <= 4) "****" else "****${ssid.takeLast(4)}"
 
     companion object {
-        // 常见高通平台 tether 网口名：ap0/swlan0/softap0 是 AP 专用口；wlan1 为兼容存量机型保留。
-        // wlan0：单 radio 车机在 Wi-Fi 关闭（与热点互斥）后，ROM 可能把 AP 挂在 wlan0 上复用
-        // （DiAuto 上游文档亦列 wlan0 为常见 AP 口名）。注入器只在 transport=ap 时运行，此时
-        // STA 已关，扫到的 wlan0 必为 AP 口，不会误抓 STA 地址。
-        private val TETHER_IFACE_NAMES = setOf("ap0", "ap1", "swlan0", "softap0", "wlan1", "wlan0")
+        /**
+         * tether 网口名模式（2026-12-05 修订）。
+         *
+         * <p>原来写死 `{ap0, ap1, swlan0, softap0, wlan1, wlan0}`，在本机直接踩坑：MIUI 把热点
+         * 挂在 **wlan2**（`10.245.250.86/24`，`dumpsys tethering` 显示 `wlan2 - TetheredState`），
+         * 名单里没有 wlan2，于是解析到的是 wlan0 上 STA 的地址，手机被告知去连一个错的 IP。
+         *
+         * <p>现在改按前缀匹配：`wlanN` / `apN` / `swlanN` / `softapN` 都算候选，再配合
+         * [resolveTetherAddress] 的 STA 地址与 STA 网口排除，既能覆盖各家 ROM 的命名，也不会
+         * 把「正连着路由器的那个网口」误判成热点口。
+         */
+        private val TETHER_IFACE_REGEX = Regex("^(wlan|ap|swlan|softap)\\d+$")
 
-        /** tether 网口名单（只读暴露：接入看门狗补偿的 ARP 过滤复用同一份清单）。 */
-        internal val tetherIfaces: Set<String> get() = TETHER_IFACE_NAMES
+        /** 判断网口名是否可能是 tether 口（纯函数，供单测钉住平台网口名规则）。 */
+        fun looksLikeTetherIf(name: String): Boolean = TETHER_IFACE_REGEX.matches(name)
 
+        /**
+         * 当前 STA（连着路由器的那个无线网口）的网口名，例如 `wlan0`。
+         *
+         * <p>热点口与 STA 口可能是同一个前缀下的不同编号（wlan0 STA / wlan2 AP），只看地址
+         * 不够，必须同时把 STA 网口整个排除掉。
+         */
+        fun staIfName(context: Context): String? = runCatching {
+            val cm = context.applicationContext
+                .getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            cm?.getLinkProperties(cm.activeNetwork)?.interfaceName
+        }.getOrNull()
         /** 信道 → 频率（MHz）。2.4G: ch1..13 = 2412+5(n-1)，ch14 = 2484；5G: 5000+5ch。 */
         fun frequencyForChannel(channel: Int): Int = when {
             channel in 1..13 -> 2412 + (channel - 1) * 5
@@ -287,14 +309,43 @@ class ApServiceInjector(
             else -> 0
         }
 
-        /** 判断网口名是否是 tether 口（纯函数，供单测钉住平台网口名清单）。 */
-        fun looksLikeTetherIf(name: String): Boolean = name in TETHER_IFACE_NAMES
+        /**
+         * 当前 Wi-Fi STA（手机连着的那个无线网）的 IPv4 集合。
+         *
+         * <p><b>为什么需要它（2026-12-05 现场取证）</b>：老车机没有 WLAN 直连，用户开的是车机
+         * 自己的热点。若热点其实没开、系统状态却谎报 13，`resolveTetherAddress()` 会在 wlan0 上
+         * 扫到 STA 的地址（本机实测 192.168.5.3），把它当 AP 地址注入给 SDK；手机拿到这个地址
+         * 后根本不用加入热点，直接从同一个家用局域网就连上了车机 —— 正是用户反馈的
+         * 「没连热点却连上了」。所以解析 tether 地址时必须把 STA 地址排除掉。
+         */
+        @Suppress("DEPRECATION")
+        fun staAddresses(context: Context): Set<String> {
+            val out = mutableSetOf<String>()
+            runCatching {
+                val wm = context.applicationContext
+                    .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                val raw = wm?.connectionInfo?.ipAddress ?: 0
+                if (raw != 0) {
+                    out.add(
+                        "${raw and 0xff}.${raw shr 8 and 0xff}.${raw shr 16 and 0xff}.${raw shr 24 and 0xff}"
+                    )
+                }
+            }
+            return out
+        }
 
         /**
          * 扫 tether 网口取 (IPv4, MAC)。镜像 SDK `setAddress`（498–515 行）的取值口径：
          * 非回环 IPv4 + 硬件地址冒号分隔。找不到返回 null。
+         *
+         * @param excludeIps 必须排除的地址（通常是 [staAddresses]）。同一个网口上同时挂着 STA 与
+         *   AP 两个地址时（AP+STA 共存），取第一个不在名单里的地址，而不是直接放弃这个网口。
+         * @param excludeIfaces 必须整个跳过的网口名（通常是 [staIfName]，如 `wlan0`）。
          */
-        fun resolveTetherAddress(): Pair<String, String>? {
+        fun resolveTetherAddress(
+            excludeIps: Set<String> = emptySet(),
+            excludeIfaces: Set<String> = emptySet(),
+        ): Pair<String, String>? {
             val candidates = try {
                 NetworkInterface.getNetworkInterfaces() ?: return null
             } catch (_: Throwable) {
@@ -302,17 +353,28 @@ class ApServiceInjector(
             }
             for (nif in candidates) {
                 if (!looksLikeTetherIf(nif.name)) continue
-                val macBytes = try { nif.hardwareAddress } catch (_: Throwable) { null }
-                    ?: continue
-                if (macBytes.isEmpty()) continue
-                val mac = macBytes.joinToString(":") { "%02x".format(it) }
-                val ip = nif.inetAddresses.toList().firstOrNull {
-                    !it.isLoopbackAddress && it.hostAddress?.contains(':') == false
+                if (nif.name in excludeIfaces) continue
+                val ip = nif.inetAddresses.toList().firstOrNull { addr ->
+                    val host = addr.hostAddress ?: return@firstOrNull false
+                    !addr.isLoopbackAddress && addr is Inet4Address && host !in excludeIps
                 }?.hostAddress ?: continue
+                // MAC 可以为空：MIUI 对 wlan2 这类 AP 网口经常返回 null（实测
+                // `MacAddress params is null`），SDK 自己的通知路径也允许 mac=null。
+                // 早先「没有 MAC 就跳过整个网口」会把真正的 AP 地址一起丢掉。
+                val macBytes = try { nif.hardwareAddress } catch (_: Throwable) { null }
+                val mac = if (macBytes == null || macBytes.isEmpty()) "" else
+                    macBytes.joinToString(":") { "%02x".format(it) }
                 return ip to mac
             }
             return null
         }
+
+        /** 便捷入口：按当前设备环境排除 STA 地址与 STA 网口（调用方都该用这个）。 */
+        fun resolveHotspotAddress(context: Context): Pair<String, String>? =
+            resolveTetherAddress(
+                excludeIps = staAddresses(context),
+                excludeIfaces = setOfNotNull(staIfName(context)),
+            )
     }
 }
 

@@ -3,19 +3,26 @@ package com.andrerinas.openheadunit.main
 import android.content.Intent
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
+import androidx.navigation.Navigation
+import androidx.navigation.fragment.NavHostFragment
 import com.andrerinas.openheadunit.R
+import com.andrerinas.openheadunit.connection.HotspotBlock
 import com.andrerinas.openheadunit.connection.IcocaBridge
+import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.SystemIntentLauncher
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.qplay.app.AdvertiseGate
-import com.qplay.app.HotspotState
 
 /**
- * 热点闸的界面部分：弹窗、跳系统设置、Toast。
+ * 热点闸的界面部分：弹窗、跳系统设置/连接设置、Toast。
  *
  * <p>判定不在这里 —— 它在 [IcocaBridge.canAdvertise]（每一次广播前都会被问到）。这里只负责
- * 在 [IcocaBridge.hotspotBlocked] 到来时把用户引导到系统热点设置，并保证同一个 Activity 实例
- * 只打断一次。
+ * 在 [IcocaBridge.hotspotBlocked] 到来时按原因把用户送到该去的地方，并保证同一个 Activity
+ * 实例只打断一次。
+ *
+ * <p>三种原因三种去处（2026-12-05）：
+ * - [HotspotBlock.Credentials]：连接设置里没填热点名称/密码 → 直接跳到「连接设置」；
+ * - [HotspotBlock.Off]：热点真没开 → 跳系统热点设置；
+ * - [HotspotBlock.Unknown]：读不到状态 → 同「没开」，但要说明「无法确认」。
  *
  * <p>「仍然继续」的 remembered 状态也放在 bridge 里：判定在 bridge 侧执行，30 秒空转重播同样
  * 会经过，状态跟着判定走才不会出现「界面以为跳过了、SDK 侧还在拦」的分裂。
@@ -47,11 +54,12 @@ internal class HotspotAdvertisePrompt(
      */
     private var generation = 0
 
-    fun show(hotspot: HotspotState) {
+    fun show(block: HotspotBlock) {
         if (prompted || dialog?.isShowing == true) return
         prompted = true
         val mine = ++generation
-        val uncertain = AdvertiseGate.isUncertain(hotspot)
+        val credentials = block == HotspotBlock.Credentials
+        val uncertain = block == HotspotBlock.Unknown
         // 冷启动时广播闸可能早于窗口 attach 就拦下（SDK init 很快），post 一下更稳。
         activity.window.decorView.post {
             if (mine != generation) return@post
@@ -59,20 +67,51 @@ internal class HotspotAdvertisePrompt(
                 prompted = false
                 return@post
             }
-            dialog = MaterialAlertDialogBuilder(activity, R.style.DarkAlertDialog)
-                .setTitle(R.string.hotspot_gate_title)
+            val builder = MaterialAlertDialogBuilder(activity, R.style.DarkAlertDialog)
+                .setTitle(
+                    if (credentials) R.string.hotspot_gate_credentials_title
+                    else R.string.hotspot_gate_title
+                )
                 .setMessage(
-                    if (uncertain) R.string.hotspot_gate_msg_unknown else R.string.hotspot_gate_msg_off
+                    when {
+                        credentials -> R.string.hotspot_gate_msg_credentials
+                        uncertain -> R.string.hotspot_gate_msg_unknown
+                        else -> R.string.hotspot_gate_msg_off
+                    }
                 )
                 // 不可取消：热点没开就放行，等来的是一次静默失败（10003/10008）—— 让用户明确二选一。
                 .setCancelable(false)
-                .setPositiveButton(R.string.hotspot_gate_open_settings) { _, _ -> openSettingsFromUser() }
-                .setNegativeButton(R.string.hotspot_gate_continue) { _, _ ->
+                .setPositiveButton(
+                    if (credentials) R.string.hotspot_gate_open_connection_setup
+                    else R.string.hotspot_gate_open_settings
+                ) { _, _ ->
+                    AppLog.i("ICCOA: 热点闸弹窗正向按钮（credentials=$credentials）")
+                    if (credentials) openConnectionSetup() else openSettingsFromUser()
+                }
+            // 凭据没填时不给「仍然继续」：跳过只会得到一次必然失败的广播，用户还以为是热点问题。
+            if (!credentials) {
+                builder.setNegativeButton(R.string.hotspot_gate_continue) { _, _ ->
                     bridge.bypassHotspotGate()
                     onContinueAnyway()
                 }
-                .setOnDismissListener { dialog = null }
-                .show()
+            }
+            dialog = builder.setOnDismissListener { dialog = null }.show()
+        }
+    }
+
+    /** 直接落到「连接设置」里的车载热点卡片（手填名称/密码的地方）。 */
+    private fun openConnectionSetup() {
+        dismiss()
+        AppLog.i("ICCOA: 跳转连接设置（凭据闸）")
+        runCatching {
+            val navHost = activity.supportFragmentManager
+                .findFragmentById(R.id.main_content) as? NavHostFragment
+            val controller = navHost?.navController
+                ?: Navigation.findNavController(activity, R.id.main_content)
+            controller.navigate(R.id.connectionSetupFragment)
+            AppLog.i("ICCOA: 已跳转到连接设置（${controller.currentDestination?.label ?: controller.currentDestination?.id}）")
+        }.onFailure {
+            AppLog.w("ICCOA: 跳转连接设置失败（$it）—— 退回主屏，由用户手动进入")
         }
     }
 

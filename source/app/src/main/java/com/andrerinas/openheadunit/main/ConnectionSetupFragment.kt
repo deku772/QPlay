@@ -16,6 +16,7 @@ import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.SystemIntentLauncher
+import com.qplay.app.ApReusePolicy
 import com.qplay.app.ApReusePrefs
 import com.qplay.app.CarHotspotStatus
 import com.qplay.app.HotspotState
@@ -28,9 +29,6 @@ class ConnectionSetupFragment : Fragment() {
     private val settings get() = Settings(requireContext())
     private var content: LinearLayout? = null
     private var pendingCarHotspotSetup = false
-
-    /** 最近一次热点开关操作的结论（静默成功/失败/已拉起设置页），重新进入页面时显示。 */
-    private var hotspotActionResult: String? = null;
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -105,10 +103,19 @@ class ConnectionSetupFragment : Fragment() {
                     else -> getString(R.string.setup_hotspot_unknown)
                 }, 16)
                 button(box, getString(R.string.setup_open_car_hotspot_settings)) { openSystem(Intent("com.android.settings.WIFI_TETHER_SETTINGS")) }
-                // 热点读写已收敛为“从车机读取”一个按钮（2026-11-16 用户决策）：反射通就填，
-                // 不通就无障碍自动抓，都不行提示一句，不再单设“写入”入口。
-                addHotspotReadButton(box)
-                if (hotspotActionResult != null) text(box, hotspotActionResult!!, 16)
+                // 热点凭据只由用户手填（2026-12-05 用户要求）：不再「从车机读取」——反射通道
+                // 与非无障碍抓取在 WeCar ROM 上都不可靠，读到的也不一定是用户想用的那一个。
+                // 填写即保存：保存时同步写 Settings 与 ApReusePrefs，下一次建链即注入。
+                if (pendingCarHotspotSetup) text(box, getString(R.string.setup_hotspot_manual_hint), 16)
+                // 凭据缺失/不合法时给出非阻塞警示（2026-12-05）：车载热点模式只决定「用 AP 广播」，
+                // 车机热点本身由用户打开；名称/密码是我们能告诉手机的唯一线索，不填或填错时
+                // 手机要么连不上、要么提示密码错误（填对过一次并保存在手机里的场景除外）。
+                if (pendingCarHotspotSetup &&
+                    !(ApReusePolicy.isValidSsid(settings.hotspotSsid) &&
+                        ApReusePolicy.isValidPassphrase(settings.hotspotPassword))
+                ) {
+                    text(box, getString(R.string.setup_hotspot_missing_warn), 16)
+                }
                 button(box, if (pendingCarHotspotSetup) getString(R.string.setup_save_and_use_hotspot) else getString(R.string.setup_edit_hotspot, settings.hotspotSsid.ifEmpty { getString(R.string.setup_not_set) })) { editHotspot(pendingCarHotspotSetup) }
                 // 已保存过热点凭据：不必再填一遍，一键启用该模式（0.2.9.6）。
                 if (pendingCarHotspotSetup && settings.hotspotSsid.isNotBlank()) {
@@ -271,49 +278,8 @@ class ConnectionSetupFragment : Fragment() {
     /** 跳系统设置页：BYD 车机的前台抢占与三级回退都由 [SystemIntentLauncher] 统一处理。 */
     private fun openSystem(intent: Intent) = SystemIntentLauncher.open(requireContext(), intent)
 
-    /**
-     * 单一入口「从车机读取热点信息」（简化版，2026-11-16）：反射读 → 不通走无障碍自动抓，
-     * 覆盖读、填、返回一件事。结果以内联文本回显，无障碍未启用时提醒并代开系统页。
-     */
-    private fun addHotspotReadButton(box: LinearLayout) {
-        val ctx = requireContext()
-        button(box, getString(R.string.setup_read_car_hotspot)) {
-            val viaReflection = com.qplay.app.CarHotspotConfig.readConfigOrNull(ctx)
-            val readDone = fun(ssid: String?, pass: String?): Unit {
-                if (!isAdded) return
-                if (ssid.isNullOrBlank()) {
-                    hotspotActionResult = getString(R.string.setup_read_fail_a11y)
-                } else {
-                    applyReadCredentials(ssid, pass ?: "")
-                    hotspotActionResult = getString(R.string.setup_read_ok_a11y, ssid)
-                }
-                render()
-            }
-            if (viaReflection != null) {
-                readDone(viaReflection.first, viaReflection.second)
-                return@button
-            }
-            if (!com.qplay.app.HotspotA11yService.isEnabled(ctx)) {
-                hotspotActionResult = getString(R.string.setup_read_need_a11y)
-                render()
-                openSystem(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                return@button
-            }
-            hotspotActionResult = getString(R.string.setup_read_working)
-            render()
-            com.qplay.app.HotspotA11yService.requestRead(ctx, readDone)
-        }
-    }
-
-    /** 读取到的凭据写进本地（QPlay 的连接凭据 + ICCOA AP 复用注入共用这一份）。 */
-    private fun applyReadCredentials(ssid: String, pass: String) {
-        settings.hotspotSsid = ssid
-        settings.hotspotPassword = pass
-        ApReusePrefs.setCredentials(requireContext(), ssid, pass)
-    }
-
-    // 「写入车机热点」按钮已移除（2026-11-16）：本车上热点模式本身拿不到握手，
-    // 写通道没有实际使用场景，读通道足够。
+    // 「从车机读取热点信息」入口已移除（2026-12-05）：车载热点名与密码一律由用户在
+    // 「编辑热点」里手填并保存，QPlay 不再反射/无障碍去读车机热点配置。
 
     private fun card(parent: LinearLayout, title: String, body: (LinearLayout) -> Unit) {
         val box = LinearLayout(requireContext()).apply {

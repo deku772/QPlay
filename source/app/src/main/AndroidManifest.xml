@@ -157,21 +157,6 @@
             android:resizeableActivity="true"
             android:theme="@style/AppTheme.Translucent" />
 
-        <!--
-            iCAR03 热点读写助手（WeCar 兜底通道）：系统�?get/setWifiApConfiguration 挡在
-            签名权限之后，反射不通的 ROM 上由它自动打开热点设置页抓�?填写名称密码再返回�?            用户在连接设置页点按钮时动态启用；不在系统无障碍列表里时相关按钮只走反射通道�?        -->
-        <service
-            android:name="com.qplay.app.HotspotA11yService"
-            android:exported="true"
-            android:label="@string/hotspot_a11y_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/hotspot_a11y_config" />
-        </service>
 
         <!--
             Hosts the ICCOA CarLink (Xiaomi CarWith) phone stream. Not launched from the launcher:

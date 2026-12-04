@@ -261,6 +261,16 @@ class ApReuseMaintenance(
 
         if (decision != ApReusePolicy.Decision.REUSE) return
 
+        // 2026-12-05：系统热点状态会撒谎（本机 MIUI 在热点根本没开时也返回 13）。注入前
+        // 必须能在真实网口上找到 AP 地址；找不到就说明热点没起来，此时一旦注入，SDK 的复用
+        // 分支会把「AP 已就绪」通知给手机，手机会从同一个局域网直接连上来。
+        val tetherAddr = ApServiceInjector.resolveHotspotAddress(context)
+        if (tetherAddr == null) {
+            log.accept("[ApReuse] prime($reason)：状态=$apState 但找不到 AP 网口地址 → " +
+                    "判定热点未真正开启，不注入（避免手机走局域网连上）")
+            return
+        }
+
         val inj = injector ?: return
         val svc = resolveServiceLocked() ?: return
         if (readApCreated(svc) == true) {
@@ -362,14 +372,14 @@ class ApReuseMaintenance(
         val tetherIp = runCatching {
             svc.javaClass.getDeclaredField(ApReuseRefs.F_IP).apply { isAccessible = true }
                 .get(svc) as? String
-        }.getOrNull() ?: ApServiceInjector.resolveTetherAddress()?.first
+        }.getOrNull() ?: ApServiceInjector.resolveHotspotAddress(context)?.first
         val subnetBase = tetherIp?.substringBeforeLast('.')
         val firstProbe = acceptGuardProbedGen != gen
         if (firstProbe) {
             acceptGuardProbedGen = gen
             log.accept("[ApReuse] 看门狗补偿首探 (代次=$gen)：tetherIp=$tetherIp 网段=$subnetBase")
         }
-        val live = clientProbe.hasLiveClient(tetherIp, ApServiceInjector.tetherIfaces, subnetBase)
+        val live = clientProbe.hasLiveClient(tetherIp, ApServiceInjector::looksLikeTetherIf, subnetBase)
         if (!live) {
             if (firstProbe) {
                 log.accept("[ApReuse] 看门狗补偿首探未发现存量客户端（三轮询继续，静默等待）(代次=$gen)")
@@ -427,7 +437,13 @@ class ApReuseMaintenance(
         if (injector == null) {
             val be = IccoaWifiApBackend(context) { msg -> log.accept(msg) }
             backend = be
-            injector = ApServiceInjector(be, { msg -> log.accept(msg) })
+            injector = ApServiceInjector(
+                be,
+                { msg -> log.accept(msg) },
+                // 2026-12-05：地址解析必须排除当前 STA 地址，否则「热点没开但状态谎报 13」时
+                // 会把家用局域网的地址当成 AP 地址通知给手机（手机不连热点也能连上）。
+                { ApServiceInjector.resolveHotspotAddress(context) },
+            )
         }
         val binder = backend!!.acquireBinder() ?: return null
         return injector!!.findOuterService(binder)

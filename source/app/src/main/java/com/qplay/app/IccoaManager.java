@@ -86,6 +86,15 @@ public class IccoaManager {
          * 卡死的。默认实现回落到 {@link #canAdvertise()}，保持旧 Listener 的行为不变。
          */
         default boolean canAdvertiseForFallback() { return canAdvertise(); }
+
+        /**
+         * 手机推流的真实视频尺寸（WFD sink 协商出来的宽高），每次变化回调一次。
+         *
+         * <p>投影页用它判断「手机现在推的是横屏还是竖屏」：车载热点模式下手机不一定遵守
+         * 我们声明的画布，把横屏画面塞进竖屏 Surface 就会被拉伸（2026-12-05 用户反馈）。
+         * 页面据此把自身方向对齐到视频方向，保证横就是横、竖就是竖。
+         */
+        default void onVideoSize(int width, int height) { }
     }
 
     private final Context appCtx;
@@ -234,7 +243,9 @@ public class IccoaManager {
         public void run() {
             if (!sessionActive) return;
             heartbeatTicks++;
-            if (heartbeatTicks % P2P_PROBE_EVERY_TICKS == 0) probeP2p(null);
+            // 车载热点模式不读 P2P 组信息（2026-12-05）：AP 档不许碰 WLAN 直连，读也只会有
+            // 「无组」一种结果，没有判读价值。
+            if (heartbeatTicks % P2P_PROBE_EVERY_TICKS == 0 && !isApTransport()) probeP2p(null);
             try {
                 log(heartbeatLine());
             } catch (Throwable t) {
@@ -955,6 +966,10 @@ public class IccoaManager {
     // 只是拿旧 config 重播（SYSTEM 档转过屏幕再连、却还是老方向，根因就在这里）。
     private volatile int initCanvasW = 0, initCanvasH = 0;
 
+    // 手机推流的真实视频尺寸（onAppStateChanged 带来的 mCurrentSourceWidth/Height）。
+    // 投影页据此把自身横竖对齐到视频，避免「横屏画面被塞进竖屏 Surface」（2026-12-05）。
+    private volatile int lastVideoW = 0, lastVideoH = 0;
+
     /** 屏幕尺寸是否已经量到 —— {@link #refreshScreenSizeIfNeeded} 的短路判据。 */
     boolean screenSizeReady() {
         return screenW > 0 && screenH > 0;
@@ -1064,6 +1079,22 @@ public class IccoaManager {
         this.dayNight = new DayNightProbe(this.appCtx, this::log, this::sendDayNightForProbe);
         // AP 复用维护层（G4）：flag 关闭时不 bind、不注入、几乎无痕 —— 见 ApReuseGuard.isArmed。
         this.apReuse = new ApReuseMaintenance(this.appCtx, this::log);
+    }
+
+    /**
+     * 当前协商画布宽（2026-12-05 新增）。
+     *
+     * <p>投屏页用它校准自身方向：画布是「手机按什么方向编码」的唯一事实来源，
+     * 而 {@code Settings.projectionOrientation} 可能与画布用的 {@code screenOrientation}
+     * 长期分叉，导致竖屏画面被塞进横屏 Surface。
+     */
+    public int getScreenWidth() {
+        return screenW;
+    }
+
+    /** 当前协商画布高，见 {@link #getScreenWidth()}。 */
+    public int getScreenHeight() {
+        return screenH;
     }
 
     public void setScreenSize(int w, int h) {
@@ -2380,7 +2411,9 @@ public class IccoaManager {
         //   手机随后发起连接时，UCar 会自己打 "set channel to 0" 复位 —— 若它把限制抹掉，
         //   这里就退化成「不干预」，最终以 verifyFiveGhz() 读到的实频为准。
         refreshFiveGhzOnly();
-        if (fiveGhzOnly) {
+        // 车载热点模式：这套偏置走的是 WifiP2pManager（Wi-Fi Direct）通道，与「只用热点、
+        // 不碰 WLAN 直连」的硬约束冲突（2026-12-05 用户要求），AP 档一律不下发。
+        if (fiveGhzOnly && !isApTransport()) {
             IccoaFiveGhzGate.apply(appCtx, this::log,
                     new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhzUpperBand());
         }
@@ -2422,12 +2455,14 @@ public class IccoaManager {
     private void refreshFiveGhzOnly() {
         boolean previous = fiveGhzOnly;
         try {
-            fiveGhzOnly = new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhz();
+            // 车载热点模式没有 P2P 组可偏置（2026-12-05）：开关一律按关处理，并撤销历史下发的限制。
+            fiveGhzOnly = !isApTransport()
+                    && new com.andrerinas.openheadunit.utils.Settings(appCtx).getAskFiveGhz();
         } catch (Throwable t) {
             fiveGhzOnly = false;
         }
         if (previous && !fiveGhzOnly) {
-            log("仅5G：开关已关闭 → 撤销 P2P 信道限制");
+            log("仅5G：当前不适用（关闭开关或车载热点模式）→ 撤销 P2P 信道限制");
             IccoaFiveGhzGate.release(this::log);
         }
     }
@@ -2440,6 +2475,8 @@ public class IccoaManager {
      * 重连，所以不存在「拒了又连、连了又拒」的死循环），并把原因写进日志与提示。
      */
     private void verifyFiveGhz() {
+        // 车载热点模式：没有 P2P 组，也没有「P2P 落在 2.4G」这回事（2026-12-05）。
+        if (isApTransport()) return;
         IccoaFiveGhzGate.verify(appCtx, this::log, frequency -> {
             if (frequency <= 0) {
                 log("仅5G：读不到 P2P 实际频率（无组/无权限/平台不提供），本次不判定");
@@ -2677,7 +2714,8 @@ public class IccoaManager {
                     startHeartbeat();
                     // 流量基线按会话重算：跨会话的字节差会把「重连空窗」算成 0KB/s 或超大值。
                     P2pTrafficProbe.resetBaseline();
-                    probeP2p("会话建立");
+                    // 车载热点模式不碰 P2P 诊断通道（2026-12-05，需求「只用热点」）。
+                    if (!isApTransport()) probeP2p("会话建立");
                     logAudioDiagnostics();
                     // 会话一建立就把非音乐流的预缓冲水位抬起来：此刻导航/通知的播放器还没建，
                     // 但参数会被存进 mPlayersParams，建播放器时立刻被读取应用，所以不用等第一句播报。
@@ -2938,7 +2976,25 @@ public class IccoaManager {
 
         @Override
         public void onAppStateChanged(String phoneId, int state, boolean flag,
-                                      int a, int b, UCarCommon.AppState appState) { }
+                                      int a, int b, UCarCommon.AppState appState) {
+            // a/b 是 SDK 的 mCurrentSourceWidth/Height —— 手机此刻推流的真实视频尺寸。
+            // 之前整条丢弃；现在留一行日志并转给投影页做方向对齐（2026-12-05）。
+            if (a > 0 && b > 0 && (a != lastVideoW || b != lastVideoH)) {
+                lastVideoW = a;
+                lastVideoH = b;
+                log("视频尺寸：" + a + "x" + b + "（" + (a > b ? "横屏" : (a < b ? "竖屏" : "方屏"))
+                        + "；声明画布 " + initCanvasW + "x" + initCanvasH + "，transport="
+                        + transportMode() + "）");
+                final int fw = a, fh = b;
+                main.post(() -> {
+                    try {
+                        if (listener != null) listener.onVideoSize(fw, fh);
+                    } catch (Throwable t) {
+                        log("! onVideoSize 回调异常: " + t);
+                    }
+                });
+            }
+        }
 
         @Override
         public UCarCommon.AudioAttributes getAudioAttributesByType(UCarCommon.AudioType type) {
@@ -3036,6 +3092,11 @@ public class IccoaManager {
                 .setSupportP2P(supportP2p)
                 .setSupportSoftAP(supportSoftAp)
                 .setSupportCamera(false)
+                // 屏幕方向能力（2026-12-05）：SDK 会把它原样塞进 GetUCarConfigResponse 发给手机
+                // （反编译 ControlManager:861），手机据此知道「车机可以横可以竖」，旋转后按新画布
+                // 重新编码。此前从不声明，手机永远按固定方向编码 —— 车载热点模式下点「旋转显示」
+                // 只转了车机界面、手机仍按老方向推流，横屏画面被压进竖屏框里。
+                .setSupportRotation(true)
                 .setSupportHevc(castHevc());         // iCAR03: 默认 H.265/HEVC，更省带宽
         // 频段策略（0.3.6 起）：
         //   · 64 位车机：维持 iCAR03 行为 —— 5GHz 信道白名单全开（对齐 Carlink 默认集），
@@ -3045,13 +3106,17 @@ public class IccoaManager {
         //     失败会反复重连。设置里开「优先 5 GHz」（ask-five-ghz）才放开 5G。
         //   · 顺序即优先级：开了「优先 149 信道」（askFiveGhzUpperBand）时 UNII-3 置前 ——
         //     手机按表内顺序挑第一个可用的，否则它总挑 36（实测落在 5180MHz）。
-        if (allow5gP2p()) {
+        if (!supportSoftAp && allow5gP2p()) {
             int[] channels = preferUpper5g()
                     ? new int[]{149, 153, 157, 161, 165, 36, 40, 44, 48}
                     : new int[]{36, 40, 44, 48, 149, 153, 157, 161, 165};
             cfgBuilder = cfgBuilder.setAllowed5gChannels(channels);
             log("P2P 频段 = 5G 白名单开放（" + channels.length + " 信道"
                     + (preferUpper5g() ? "，149 优先" : "，36 优先") + "）");
+        } else if (supportSoftAp) {
+            // 车载热点模式：这些信道是 Wi-Fi Direct 的建组参数，与热点无关；不再下发，
+            // 避免 SDK 在 AP 档里做任何 P2P 侧的频段动作。
+            log("P2P 频段：车载热点模式不下发（热点频段由车机热点自己决定）");
         } else {
             log("P2P 频段 = 仅 2.4G（32 位车机默认；设置开「优先 5 GHz」可放开）");
         }

@@ -9,7 +9,6 @@ import android.view.SurfaceView
 import com.andrerinas.openheadunit.main.ProjectionArbiter
 import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.AppLog
-import com.qplay.app.HotspotState
 import com.qplay.app.IccoaManager
 import com.ucar.vehiclesdk.UCarCommon
 import kotlinx.coroutines.channels.BufferOverflow
@@ -100,6 +99,16 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     /** Latest navigation snapshot from the phone (ICCOA `NotifyNavigationInfo`). */
     val navigation: StateFlow<UCarCommon.NavigationInfo?> = _navigation.asStateFlow()
 
+    private val _videoSize = MutableStateFlow<IntArray?>(null)
+
+    /**
+     * 手机推流的真实视频尺寸 `[宽, 高]`，null 表示还没拿到。
+     *
+     * 车载热点模式下手机不一定按我们声明的画布编码，横屏画面会落进竖屏 Surface 被拉伸
+     * （2026-12-05 用户反馈）。投影页据此把自身方向对齐到视频方向。
+     */
+    val videoSize: StateFlow<IntArray?> = _videoSize.asStateFlow()
+
     /**
      * “The phone went back to its own launcher” — i.e. the driver pressed Home (or swiped home) on
      * the mirrored phone. The car is expected to follow it home; this is the *only* on-screen way
@@ -171,12 +180,18 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      * 主屏据此弹「去开启热点」的引导 —— 闸在 SDK 侧（见 [IccoaManager.Listener.canAdvertise]），
      * 拦下的位置不在任何 UI 调用栈上，只能靠事件把界面叫起来。
      */
-    private val _hotspotBlocked = MutableSharedFlow<HotspotState>(
+    private val _hotspotBlocked = MutableSharedFlow<HotspotBlock>(
         replay = 0,
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
-    val hotspotBlocked: SharedFlow<HotspotState> = _hotspotBlocked.asSharedFlow()
+    val hotspotBlocked: SharedFlow<HotspotBlock> = _hotspotBlocked.asSharedFlow()
+
+    /** 当前协商画布宽（0 = 还没量过）。投屏页据此校准方向，见 `IccoaManager.getScreenWidth()`。 */
+    fun canvasWidth(): Int = manager.getScreenWidth()
+
+    /** 当前协商画布高。 */
+    fun canvasHeight(): Int = manager.getScreenHeight()
 
     @Volatile
     private var started = false
@@ -268,7 +283,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         AppLog.w("ICCOA: 检测到车载热点被关闭 → 暂停广播，等待重新开启")
         markWaitingForHotspot()
         manager.pauseAdvertisingForGate()
-        _hotspotBlocked.tryEmit(HotspotState.DISABLED)
+        _hotspotBlocked.tryEmit(HotspotBlock.Off)
     }
 
     /**
@@ -291,7 +306,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
             }
             return true
         }
-        AppLog.w("ICCOA: 车载热点未开启（$blocked）—— 本次不广播")
+        AppLog.w("ICCOA: 广播被热点闸拦下（$blocked）—— 本次不广播")
         markWaitingForHotspot()
         _hotspotBlocked.tryEmit(blocked)
         return false
@@ -313,7 +328,7 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
     override fun canAdvertiseForFallback(): Boolean {
         val blocked = hotspotGate.blockedReason()
         if (blocked == null) return true
-        AppLog.w("ICCOA: 车载热点未开启（$blocked）—— 兜底广播也不发")
+        AppLog.w("ICCOA: 兜底广播被热点闸拦下（$blocked）—— 不发")
         markWaitingForHotspot()
         return false
     }
@@ -713,6 +728,16 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
 
     override fun onNavigation(info: UCarCommon.NavigationInfo?) {
         _navigation.value = info
+    }
+
+    /**
+     * SDK 报上来的真实视频尺寸 —— 与「我们声明的画布」不是一回事，见 [videoSize]。
+     */
+    override fun onVideoSize(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        val current = _videoSize.value
+        if (current != null && current[0] == width && current[1] == height) return
+        _videoSize.value = intArrayOf(width, height)
     }
 
     /**

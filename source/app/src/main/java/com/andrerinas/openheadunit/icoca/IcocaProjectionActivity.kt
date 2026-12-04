@@ -182,6 +182,9 @@ class IcocaProjectionActivity : AppCompatActivity() {
 
         val bridge = App.provide(this).icocaBridge
         this.bridge = bridge
+        // 页面方向以「协商画布」为准（2026-12-05）：projectionOrientation 与画布用的
+        // screenOrientation 可能分叉，只信设置会把竖屏画面塞进横屏 Surface。
+        followCanvasOrientation()
         surfaceView = findViewById(R.id.icoca_surface)
         surfaceView.holder.addCallback(
             object : SurfaceHolder.Callback {
@@ -297,6 +300,16 @@ class IcocaProjectionActivity : AppCompatActivity() {
                     AppLog.i("ICCOA projection: session ended (${state.phase}) — closing")
                     finish()
                 }
+            }
+        }
+
+        // 视频方向跟随（2026-12-05）：车载热点模式下手机未必按我们声明的画布编码，横屏画面
+        // 落进竖屏 Surface 就会被拉伸（用户反馈「横屏挤在竖屏里」）。SDK 会把真实视频宽高带给
+        // IccoaManager.onAppStateChanged，这里据此把本页转成同一方向 —— 竖屏就是竖屏、横屏就是
+        // 横屏。清单里本页声明了 orientation 的 configChanges，转屏不会重建页面。
+        lifecycleScope.launch {
+            bridge.videoSize.collect { size ->
+                if (size != null) followVideoOrientation(size[0], size[1])
             }
         }
 
@@ -624,6 +637,85 @@ class IcocaProjectionActivity : AppCompatActivity() {
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
         }
+    }
+
+    /**
+     * 把本页方向对齐到手机实际推流方向。
+     *
+     * 只在「视频横竖」与「当前页面横竖」不一致时动手；一致时什么都不做，避免与
+     * [com.andrerinas.openheadunit.utils.ScreenOrientationLock] 的方向设置打架。
+     * 宽高相等（方屏/异常值）忽略。清单里本页声明了 orientation 的 configChanges，
+     * 所以这里转屏不会重建页面，只是重新测量 Surface 并触发一次 surfaceChanged。
+     */
+    private fun followVideoOrientation(width: Int, height: Int) {
+        if (width <= 0 || height <= 0 || width == height) return
+        applyOrientationFor(width, height, source = "视频")
+    }
+
+    /**
+     * 按协商画布校准页面方向（2026-12-05）。
+     *
+     * <p>画布是手机编码方向的唯一事实来源；`Settings.projectionOrientation` 与画布用的
+     * `screenOrientation` 可能长期分叉（本机实测 projection=横、screen=竖），结果竖屏画面被
+     * 塞进横屏 Surface —— 用户看到的就是「竖屏压缩到横屏里」。
+     */
+    private fun followCanvasOrientation() {
+        val w = bridge.canvasWidth()
+        val h = bridge.canvasHeight()
+        if (w <= 0 || h <= 0 || w == h) {
+            AppLog.i("ICCOA projection: 画布尺寸未知或为方屏（${w}x$h），暂不校准页面方向")
+            return
+        }
+        applyOrientationFor(w, h, source = "画布")
+    }
+
+    private fun applyOrientationFor(width: Int, height: Int, source: String) {
+        if (isFinishing || isDestroyed) return
+        val sourceLandscape = width > height
+        // 必须按「已请求的方向」而不是 resources.configuration 判断：
+        // onCreate 里 ScreenOrientationLock.apply() 刚把 requestedOrientation 设成横屏时，
+        // resources 还是上一次的竖屏配置（配置要等窗口重排才更新）。早先这里读 resources，
+        // 于是「画布竖屏、页面即将变横屏」被误判成「已一致」而跳过，页面最终仍是横屏。
+        val requestedLandscape = when (requestedOrientation) {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> true
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT,
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT -> false
+            else -> resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        }
+        if (sourceLandscape == requestedLandscape) {
+            AppLog.i("ICCOA projection: ${source} ${width}x${height}（${if (sourceLandscape) "横" else "竖"}屏）与页面方向一致，不转屏")
+            return
+        }
+        val target = if (sourceLandscape) {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        if (requestedOrientation == target) return
+        AppLog.i(
+            "ICCOA projection: ${source} ${width}x${height}（${if (sourceLandscape) "横" else "竖"}屏）" +
+                "与当前页面方向不一致 → 转屏跟随"
+        )
+        requestedOrientation = target
+        // 画布是权威口径：把它写回投屏页方向设置，下次进页面就不再先锁错方向再纠正，
+        // 也避免「设置里是横屏、画布是竖屏」长期分叉。
+        if (source == "画布") {
+            com.andrerinas.openheadunit.utils.Settings(this).projectionOrientation =
+                if (sourceLandscape) 1 else 2
+        }
+    }
+
+    /**
+     * 方向切换后重新核对画布：用户手动转屏、或系统把页面转回来时，画布也可能已经变化，
+     * 这里再对齐一次（不会重建页面，清单里声明了 orientation 的 configChanges）。
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        followCanvasOrientation()
     }
 
     /** 离开投屏页时把 system bar 还原成桌面皮肤色，避免透明/主题色残留到桌面。 */

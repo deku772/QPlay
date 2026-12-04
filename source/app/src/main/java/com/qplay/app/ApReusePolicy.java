@@ -38,7 +38,7 @@ import java.nio.charset.StandardCharsets;
  * <p>抽成独立纯函数类的原因与 {@link CastGate} / {@link LinkStatePolicy} 相同：注入行为只有
  * 在 Android 10 车机上才看得出差别，先在 JVM 单测里把判定钉死（见 {@code ApReusePolicyTest}）。
  */
-final class ApReusePolicy {
+public final class ApReusePolicy {
 
     // ---- 偏好键（方案 D0.3 / D-A4；UI 接线在 D-A4，常量先于此固化，防止键名漂移） ----
 
@@ -90,14 +90,17 @@ final class ApReusePolicy {
     }
 
     /**
-     * SSID 合法性，镜像 SDK {@code WifiApService.isValidSsid} 的字节长度口径：
-     * UTF-8 编码后 9..32 字节（反编译 396–405 行）。长度不符时 SDK 的复用判定同样不会命中，
-     * 与其对齐可避免「策略说 REUSE、SDK 却判 invalid」的错位。
+     * SSID 合法性：UTF-8 编码后 1..32 字节。
+     *
+     * <p>2026-12-05 修订：原来照抄 SDK {@code isValidSsid} 的「≥9 字节」门槛，结果老车机上常见的
+     * 短热点名（如 {@code iCAR03}）会被我们自己的策略拒掉 —— 热点明明开着却不注入，手机永远
+     * 拿不到 AP 信息。SDK 的 9 字节门槛只影响它自己推 {@code actualSsid} 的取值，真正的复用
+     * 判定是字符串相等，不应成为我们的准入条件。密码规则（8..63）保持不变。
      */
-    static boolean isValidSsid(String ssid) {
+    public static boolean isValidSsid(String ssid) {
         if (ssid == null) return false;
         int len = ssid.getBytes(StandardCharsets.UTF_8).length;
-        return len >= 9 && len <= 32;
+        return len >= 1 && len <= 32;
     }
 
     /**
@@ -105,7 +108,7 @@ final class ApReusePolicy {
      * 但手填兜底入口要在这里拦住「明显连不上的密码」，否则注入成功、手机却入不了网，
      * 现象与「复用失败」无法区分。
      */
-    static boolean isValidPassphrase(String password) {
+    public static boolean isValidPassphrase(String password) {
         if (password == null) return false;
         int len = password.length();
         return len >= 8 && len <= 63;

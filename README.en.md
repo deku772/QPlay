@@ -4,11 +4,11 @@
 
 **Mirror your phone onto the head unit — with a single app on the car side.**
 
-QPlay is an open-source projection receiver that runs on **Android head units**. It brings together two links — CarLink (ICCOA) and CarPlay — with HiCar on the roadmap. (The Baidu CarLife mode was retired in 0.5.4, see below.) No phone-side installation, no browser runtime, no root.
+QPlay is an open-source projection receiver that runs on **Android head units**. It brings together two links — CarLink (ICCOA) and CarPlay — with HiCar planned as a third connection mode. (The Baidu CarLife mode was retired in 0.5.4, see below.) No phone-side installation, no browser runtime, no root.
 
 - License: AGPL-3.0
 - Head unit: Android 7.0+, both ABIs (arm64-v8a / armeabi-v7a)
-- Current version: **0.5.4** (versionCode 76)
+- Current version: **0.5.5** (versionCode 77)
 
 ---
 
@@ -66,7 +66,7 @@ Links are mutually exclusive: only one session may own USB / the radio at a time
 
 - Wireless prefers **Wi-Fi Direct**: turn the car hotspot off before connecting (they share the radio).
 - OPPO Car+ supports Wi-Fi Direct only.
-- The car-hotspot mode suits phones that join it automatically after pairing; QPlay never toggles the hotspot itself.
+- The car-hotspot mode suits phones that join it automatically after pairing. You turn the hotspot on in the car's system settings; QPlay only passes the hotspot name/password to the phone. Enter both under Connection setup (saved on confirm). A mismatch shows "incorrect password" on the phone; leaving them empty means the phone cannot join automatically.
 - USB is the most stable and lowest-latency path: plug in to connect, unplug to return to standby.
 
 ### CarLife (retired in 0.5.4)
@@ -106,6 +106,8 @@ Using an Android phone or tablet as the head unit works the same way. **A minima
 - Wireless (Wi-Fi Direct / car hotspot) and USB.
 - 2K / 1080p and 30 / 60 fps quick toggles.
 - Reverse touch (UIBC), steering-wheel key forwarding, audio playback with a jitter buffer.
+- Car hotspot and Wi-Fi Direct are strictly exclusive: AP mode never issues any Wi-Fi Direct action.
+- Rotation follows the negotiated canvas: portrait content stays portrait, landscape stays landscape, no stretching.
 - Auto pairing code, re-advertise watchdog, session arbitration, AOA residue hint.
 - Head-unit IP:5555 shown on screen for `adb connect`.
 - Built-in hotspot tool, voice-engine power saving, root-channel toggle (LAN port 23 stays blocked).

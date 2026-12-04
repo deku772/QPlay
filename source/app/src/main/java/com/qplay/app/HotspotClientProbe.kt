@@ -45,10 +45,15 @@ class HotspotClientProbe(
     /**
      * 是否存在存活的存量客户端。
      * [excludeIp] 为本机 tether 地址（优先取 SDK `mIpAddress` 字段），可空；
-     * [tetherIfaces] 为 tether 网口名单（`ApServiceInjector.tetherIfaces`）；
+     * [isTetherIf] 判断网口名是否 tether 口（复用 `ApServiceInjector.looksLikeTetherIf`，
+     *   因各家 ROM 的 AP 网口可能是 wlan2 之类的编号，不再用固定名单）；
      * [subnetBase] 为 tether /24 网段前缀（如 "192.168.103"），null 则不做全段扫描。
      */
-    fun hasLiveClient(excludeIp: String?, tetherIfaces: Set<String>, subnetBase: String? = null): Boolean {
+    fun hasLiveClient(
+        excludeIp: String?,
+        isTetherIf: (String) -> Boolean,
+        subnetBase: String? = null,
+    ): Boolean {
         // 策略 1+2：邻居表（两种来源合并去重），命中后以 ping 定生死的最终判据
         val arpText = arpReader()
         val neighText = neighReader()
@@ -57,7 +62,7 @@ class HotspotClientProbe(
         diagnostics("arp=${entriesOf(arpText).size} neigh=${entriesOf(neighText).size} " +
                 "合并=${neighbors.size} 排除本机=$excludeIp")
         val pinged = neighbors.asSequence()
-            .filter { it.complete && it.ip != excludeIp && it.device in tetherIfaces }
+            .filter { it.complete && it.ip != excludeIp && isTetherIf(it.device) }
             .map { it.ip }
             .distinct()
             .any { pinger(it) }
