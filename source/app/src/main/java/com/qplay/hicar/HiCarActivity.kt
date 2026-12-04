@@ -2,7 +2,9 @@ package com.qplay.hicar
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
@@ -330,9 +332,37 @@ class HiCarActivity : ComponentActivity() {
         projection.visibility = if (decoder != null) View.VISIBLE else View.GONE
     }
 
+    /**
+     * HiCar 手机按协商好的画布编码；画布横竖要与页面一致，否则画面会被塞进错误朝向的 Surface。
+     * 收到真实视频尺寸后，若与当前页面朝向不同就把页面转过去（本页声明了 orientation configChanges，不会重建）。
+     */
+    private fun followVideoOrientation(width: Int, height: Int) {
+        if (width <= 0 || height <= 0 || width == height) return
+        val videoLandscape = width > height
+        val pageLandscape = when (requestedOrientation) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            -> true
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT,
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
+            -> false
+            else -> resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        }
+        if (videoLandscape == pageLandscape) return
+        requestedOrientation =
+            if (videoLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        android.util.Log.i(
+            "HiCarActivity",
+            "视频 ${width}x$height（${if (videoLandscape) "横屏" else "竖屏"}）与页面方向不一致 → 转屏跟随",
+        )
+    }
+
     private fun renderWired(state: ConnectionUiState) {
         projection.setVideoSize(state.videoWidth, state.videoHeight)
         val projecting = state.phase == Phase.PROJECTING
+        if (projecting) followVideoOrientation(state.videoWidth, state.videoHeight)
         overlay.visibility = if (projecting && state.firstFrame) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
 
@@ -392,6 +422,7 @@ class HiCarActivity : ComponentActivity() {
         val proj = state.projection
         projection.setVideoSize(proj.videoWidth, proj.videoHeight)
         val projecting = state.phase == WirelessPhase.PROJECTING
+        if (projecting) followVideoOrientation(proj.videoWidth, proj.videoHeight)
         overlay.visibility = if (projecting && proj.firstFrame) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
 
