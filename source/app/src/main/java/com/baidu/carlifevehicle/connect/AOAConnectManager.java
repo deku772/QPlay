@@ -475,22 +475,22 @@ public class AOAConnectManager {
 
                     switch (typeMsg) {
                         case CommonParams.MSG_CHANNEL_ID:
-                            mSocketReadThread.writeData(msg, 0, lenMsg);
+                            writeToPump(mSocketReadThread, msg, lenMsg);
                             break;
                         case CommonParams.MSG_CHANNEL_ID_VIDEO:
-                            mSocketReadVideoThread.writeData(msg, 0, lenMsg);
+                            writeToPump(mSocketReadVideoThread, msg, lenMsg);
                             break;
                         case CommonParams.MSG_CHANNEL_ID_AUDIO:
-                            mSocketReadAudioThread.writeData(msg, 0, lenMsg);
+                            writeToPump(mSocketReadAudioThread, msg, lenMsg);
                             break;
                         case CommonParams.MSG_CHANNEL_ID_AUDIO_TTS:
-                            mSocketReadAudioTTSThread.writeData(msg, 0, lenMsg);
+                            writeToPump(mSocketReadAudioTTSThread, msg, lenMsg);
                             break;
                         case CommonParams.MSG_CHANNEL_ID_AUDIO_VR:
-                            mSocketReadAudioVRThread.writeData(msg, 0, lenMsg);
+                            writeToPump(mSocketReadAudioVRThread, msg, lenMsg);
                             break;
                         case CommonParams.MSG_CHANNEL_ID_TOUCH:
-                            mSocketReadTouchThread.writeData(msg, 0, lenMsg);
+                            writeToPump(mSocketReadTouchThread, msg, lenMsg);
                             break;
                         default:
                             LogUtil.e(TAG, "AOAReadThread typeMsg error");
@@ -510,6 +510,19 @@ public class AOAConnectManager {
                 }
             }
         }
+    }
+
+    /**
+     * ★ 2026-12-04：泵线程的引用随时可能被 uninitUsbDevice / 线程自清置成 null。
+     * 直接 mSocketReadThread.writeData(...) 会在那个窗口抛 NPE，把整个 AOA 读线程打死
+     * （随后看护循环重建、再被打死，表现为「USB 一连就断」）。这里兜住并只丢这一帧。
+     */
+    private void writeToPump(SocketReadThread pump, byte[] data, int len) {
+        if (pump == null) {
+            LogUtil.e(TAG, "pump thread is gone, drop one RX frame (" + len + "B)");
+            return;
+        }
+        pump.writeData(data, 0, len);
     }
 
     private class SocketReadThread extends Thread {
