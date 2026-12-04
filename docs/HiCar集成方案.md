@@ -100,3 +100,19 @@
   该页负责 VPN 授权、状态提示、配对码、`ProjectionView` 投屏与触摸转发。
 - 已实测（Redmi K20 Pro，`QPlay-0.5.5-debug`）：入口可进入、页面显示「请插上手机」、前台服务正常启动、
   已授权 VPN appop，未出现崩溃。**真正的 HiCar 会话还需要华为/荣耀手机插线实测**（用户 2026-12-06 提供）。
+
+## 无线接收链路（已移植代码，UI 待接，2026-12-05）
+
+- 已移植 OpenHC app 侧的无线子系统到 `com.qplay.hicar.wireless`：`WirelessController`（846+ 行）、`LePairing`/
+  `LePairingSession`（BLE 配对与连接码）、`ReconnectBeacon`/`ReconnectPolicy`（回连广播）、`WirelessStartFlow`、
+  `WirelessState`、`WifiRestore`、`BluetoothConnectionReceiver`、`WirelessService`（connectedDevice 前台服务）。
+- 配套移植：`com.qplay.hicar.wifi`（`CarHotspotAuto`/`ScanPause`/`AdbHelper` 及 `app_process` 入口
+  `HotspotSwitchMain.java`、`ScanSwitchMain.java`）、`com.qplay.hicar.startup`（开机静默连接 `BootStart`/
+  `SilentConnect`/`BootStartReceiver`）、`WirelessPreferences`/`WirelessNetworkPreferences`/`ReconnectReminder`。
+- 进程容器：新增 `com.qplay.hicar.HiCarApp`（抽象 Application），QPlay 的 `com.andrerinas.openheadunit.App`
+  改为继承它，于是 `connection`/`wireless`/`scanPause`/`carHotspotAuto`/`uiVisibility` 与原有初始化共处一个进程；
+  `HiCarHost` 改为从 `HiCarApp` 取调度器。`AndroidManifest.xml` 声明 `WirelessService`、
+  `BootStartReceiver`（BOOT_COMPLETED，默认停用）、`BluetoothConnectionReceiver`（ACL_CONNECTED/DISCONNECTED）。
+- 已编译并装机验证：`QPlay-0.5.5-debug` 启动正常、首页可进、`HiCarActivity` 正常；清单里三个组件均已注册。
+- 未做：`HiCarActivity` 还没有「有线/无线」切换与无线状态面板（下一步），无线运行时权限（BLUETOOTH_SCAN/CONNECT/
+  ADVERTISE、NEARBY_WIFI_DEVICES）也还没有在页面里请求；无线真机联调需要华为/荣耀手机。
