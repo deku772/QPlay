@@ -1290,15 +1290,18 @@ class CarlifePlusLink {
                     "statistics info (channel=" + RECEIVER_CHANNEL + ")"
                 )
                 // 0x18052 必须带 DISABLE_RESOLUTION_OPTION=1，否则 0x18007 的宽会被压回 1920。
-                // ★ 2026-12-04 实验：CONTENT_ENCRYPTION 改报 0（关掉内容加密）。
-                //   现象：Car+ 走完 RSA/seed 后在收到我方 0x18007（AES/ECB 密文）的 10ms 内
-                //   一次性关闭全部 6 条通道，手机侧 System.err 刷 AESManager.decrypt 失败。
-                //   先验证「不加密」这条路：若对端接受，则视频明文直出，绕开 AES 实现差异。
-                val feat = Pb.featureConfig(0)
+                // ★ 2026-12-04：CONTENT_ENCRYPTION 保持 1 —— 这是无线路径实测跑通的配置
+                //   （AES/ECB + RSA 交换 seed + 0x18007 起密文，视频能解出画面）。
+                //   曾经因为「AOA 轮次在收到 0x18007 后 11ms 被对端全关、手机侧刷
+                //   AESManager.decrypt 失败」临时改成 0 做实验；但那一轮我们的 AOA 泵其实
+                //   连到了车机上另一个 CarLife 车机端（mukele）的 7240 泵上，帧被两个客户端
+                //   抢着读，失败原因不干净。现已用私有端口段（17240）隔离，AOA 与无线走
+                //   完全相同的加密握手，才是可对照的基线。真要关加密，改这里的参数即可。
+                val feat = Pb.featureConfig(1)
                 reply(
                     MSG_CAPABILITY,
                     feat,
-                    "feature config CONTENT_ENCRYPTION=0 + DISABLE_RESOLUTION_OPTION=1"
+                    "feature config CONTENT_ENCRYPTION=1 + DISABLE_RESOLUTION_OPTION=1"
                 )
                 CpLog.i("CMD", "0x18052 plaintext " + hex(feat, 0, feat.size)
                         + " (" + feat.size + "B, 2 entries)")
