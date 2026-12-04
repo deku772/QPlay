@@ -259,6 +259,18 @@ public class AOAConnectManager {
         }
     }
 
+    /**
+     * ★ 2026-12-04 七修（对照 mukele 的 AOA 读线程）：
+     *  · 单次 bulk 读 300ms 超时，允许短读，由读线程自己累积到 8 字节帧头 / lenMsg 字节 body；
+     *  · 手机端 CarLife 服务被 accessory 广播拉起需要几秒，前 AOA_SILENT_GRACE_MS 内读不到数据
+     *    只退避、不清连接、不 reacquire；
+     *  · 超过 AOA_SILENT_DROP_MS 一个字节都没有，才丢弃会话交给看护循环从头重建。
+     */
+    private static final int AOA_READ_TIMEOUT_MS = 300;
+    private static final int AOA_MAX_IDLE_READS = 10;
+    private static final long AOA_SILENT_GRACE_MS = 15000L;
+    private static final long AOA_SILENT_DROP_MS = 60000L;
+
     private class AOAReadThread extends Thread {
         private boolean isRunning = false;
 
@@ -279,9 +291,49 @@ public class AOAConnectManager {
             isRunning = false;
         }
 
+        /** 退避等待；返回 false = 线程已取消。 */
+        private boolean sleepQuietly(long ms) {
+            try {
+                Thread.sleep(ms);
+            } catch (InterruptedException e) {
+                return false;
+            }
+            return isRunning;
+        }
+
+        /**
+         * 读满 len 字节（允许短读累积，对照 mukele）。返回 false = 端点错误 / 超过 AOA_MAX_IDLE_READS
+         * 次 300ms 空等 / 线程取消。空等不算错：主循环据此判断「手机端还没开始推流」。
+         */
+        private boolean readFully(byte[] buf, int len) {
+            int got = 0;
+            int idle = 0;
+            while (isRunning && got < len) {
+                int n = AOAHostSetup.getInstance().bulkTransferInSome(buf, got, len - got, AOA_READ_TIMEOUT_MS);
+                if (n < 0) {
+                    return false;
+                }
+                if (n == 0) {
+                    if (got == 0) {
+                        return false;
+                    }
+                    idle++;
+                    if (idle >= AOA_MAX_IDLE_READS) {
+                        LogUtil.e(TAG, "readFully: body stalled at " + got + "/" + len + " bytes, give up");
+                        return false;
+                    }
+                    continue;
+                }
+                got += n;
+                idle = 0;
+            }
+            return got == len;
+        }
+
         @Override
         public void run() {
             isRunning = true;
+            long silentSince = System.currentTimeMillis();
             LogUtil.d(TAG, "Begin to read data by AOA");
             try {
                 while (isRunning) {
@@ -290,58 +342,51 @@ public class AOAConnectManager {
                         return;
                     }
 
-                    ret = AOAHostSetup.getInstance().bulkTransferIn(msgHead, LEN_OF_MSG_HEAD);
-                    if (!isRunning) {
-                        return;
-                    }
-                    if (ret < 0) {
-                        // ★ 2026-12-03 二次修正：不要每次失败都 reacquire。
-                        //   实测（一加 15，pid 2d01，配件端点 0x81/0x01）：手机端还没开始
-                        //   推数据时 bulk 读本来就返回 -1，旧代码立刻 close/reopen 端点，
-                        //   6ms 一轮把 accessory 会话反复重置 —— 永远等不到第一帧。
-                        //   改成先纯退避；连续 miss 达到 3 次才认为端点真丢了。
+                    // ★ 2026-12-04 七修（对照 mukele）：读满 8 字节帧头，允许短读累积、单次 300ms 超时。
+                    //   读不到数据**不算错误**：手机端 CarLife 服务被 accessory 广播拉起要几秒，
+                    //   前 AOA_SILENT_GRACE_MS 内只退避；过了宽限才 reacquire；再拖到
+                    //   AOA_SILENT_DROP_MS 才丢会话交给看护循环。旧实现 miss==3（约 5 秒）就
+                    //   reacquire，每次都在手机刚拉起时把会话拆掉 —— 永远等不到第一帧。
+                    if (!readFully(msgHead, LEN_OF_MSG_HEAD)) {
+                        if (!isRunning) {
+                            return;
+                        }
                         miss++;
-                        LogUtil.e(TAG, "bulkTransferIn ret=" + ret + " (miss " + miss + ")");
-                        // ★ 2026-12-03：连接已被看护循环/插拔事件清空时不要再死循环读 ——
-                        //   直接退出，让 AOAConnectThread 重新扫到设备后重建连接和读线程。
+                        long silentMs = System.currentTimeMillis() - silentSince;
+                        if (miss == 1) {
+                            LogUtil.e(TAG, "AOA read got no data yet, clearing endpoint halt");
+                            AOAHostSetup.getInstance().clearHalts();
+                        }
                         if (!AOAHostSetup.getInstance().isConnectionUsable()) {
                             LogUtil.e(TAG, "AOA connection is gone, read thread exits for re-init");
                             return;
                         }
-                        if (miss == 3) {
-                            LogUtil.e(TAG, "3 misses in a row, reacquiring USB");
+                        if (silentMs < AOA_SILENT_GRACE_MS) {
+                            LogUtil.e(TAG, "no bytes yet (" + silentMs + "ms, miss " + miss
+                                    + "), keep waiting for phone-side CarLife service");
+                            if (!sleepQuietly(200)) {
+                                return;
+                            }
+                            continue;
+                        }
+                        if (miss % 10 == 0) {
+                            LogUtil.e(TAG, "still no bytes for " + silentMs + "ms, reacquiring USB");
                             AOAHostSetup.getInstance().reacquire();
                         }
-                        // ★ 8 次 ≈ 14 秒一个字节都没有：不是端点问题，是手机端 CarLife
-                        //   服务没在这个 accessory 会话上跑（上一个车机端退出后手机停在
-                        //   accessory 模式，系统不会再广播一次「插入」）。主机侧主动发
-                        //   SEND_IDENT + START_ACCESSORY 逼手机重枚举，效果等同拔插线。
-                        // 间隔拉到 30 次（约 55 秒）：实测对**已在** accessory 模式的设备
-                        // 重发 START_ACCESSORY 不会触发重枚举（手机直接把请求吞掉），
-                        // 只作为「手机端服务意外退出」的兜底，别高频打扰用户拔插。
-                        // ★ 2026-12-03 三修：约 35 秒一个字节都没有，说明这条 accessory 会话
-                        //   已经废了（手机侧 CarLife 服务退出，或手机停在上一个车机端留下的
-                        //   会话里）。旧兜底 reArmAccessory() 对**已在**配件模式的设备无效
-                        //   （手机直接吞掉 START_ACCESSORY），还会再刷一轮 6 条 ident 把手机
-                        //   端 handshake 弄坏（实测 ACCESSORY_STRING_COUNT 从 6 累加到 11）。
-                        //   改为丢弃连接并退出读线程，交给常驻看护循环从头重建：
-                        //   GET_PROTOCOL → ident（仅在描述符不是我们的时候）→ START_ACCESSORY
-                        //   → claim + 起六条 socket → 新读线程。
-                        if (miss >= 20) {
+                        if (silentMs > AOA_SILENT_DROP_MS) {
                             miss = 0;
-                            LogUtil.e(TAG, "no bytes for ~35s, dropping AOA session for a clean re-init");
+                            LogUtil.e(TAG, "no bytes for " + silentMs
+                                    + "ms, dropping AOA session for a clean re-init");
                             AOAHostSetup.getInstance().uninitUsbDevice();
                             return;
                         }
-                        try {
-                            Thread.sleep(300);
-                        } catch (InterruptedException e) {
+                        if (!sleepQuietly(200)) {
                             return;
                         }
                         continue;
-                    } else if (ret == 0) {
-                        continue;
                     }
+                    miss = 0;
+                    silentSince = System.currentTimeMillis();
                     miss = 0;
                     typeMsg = ByteConvert.bytesToInt(new byte[] { msgHead[0], msgHead[1], msgHead[2], msgHead[3] });
                     lenMsg = ByteConvert.bytesToInt(new byte[] { msgHead[4], msgHead[5], msgHead[6], msgHead[7] });
@@ -364,12 +409,10 @@ public class AOAConnectManager {
                         msg = new byte[lenMsg];
                     }
 
-                    if (AOAHostSetup.getInstance().bulkTransferIn(msg, lenMsg) < 0) {
-                        LogUtil.e(TAG, "bulkTransferIn fail 2, reacquiring USB");
+                    if (!readFully(msg, lenMsg)) {
+                        LogUtil.e(TAG, "body read failed, reacquiring USB");
                         if (!AOAHostSetup.getInstance().reacquire()) {
-                            try {
-                                Thread.sleep(1000);
-                            } catch (InterruptedException e) {
+                            if (!sleepQuietly(1000)) {
                                 return;
                             }
                         }

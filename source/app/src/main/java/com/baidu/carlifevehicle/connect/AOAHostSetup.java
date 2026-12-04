@@ -70,6 +70,20 @@ public class AOAHostSetup {
      */
     private static final int BULK_TIMEOUT = 1500;
 
+    /**
+     * ★ 2026-12-04 七修（对照 mukele 实测）：AOA 读端点用 300ms 短超时，读线程自己循环累积。
+     * mukele 的 AOA 读线程就是 300ms 超时 + 短读累积（不是「一次必须读满，否则判错」），
+     * 我们旧实现把短读当错误 3 直接抛 IOException 并 setIsConnected(false)，手机端刚开始
+     * 推流时大小包不齐就会把会话打断 —— 现象是永远读不到第一帧。
+     */
+    private static final int BULK_TIMEOUT_IN = 300;
+
+    /**
+     * re-arm（SEND_IDENT + START_ACCESSORY）后等手机重枚举的窗口。超时仍未重枚举就清掉
+     * armed 记录、下一轮重新 re-arm（等于软件拔插线），绝不在失效的旧设备对象上 claim+读。
+     */
+    private static final long AOA_REENUM_WAIT_MS = 10000L;
+
     private static final int AOA_GET_PROTOCOL = 51;
     private static final int AOA_SEND_IDENT = 52;
     private static final int AOA_START_ACCESSORY = 53;
@@ -94,6 +108,15 @@ public class AOAHostSetup {
 
     private UsbEndpoint mUsbEndpointIn = null;
     private UsbEndpoint mUsbEndpointOut = null;
+
+    /** 已被我们重发过 ident+START_ACCESSORY 的设备序列号（避免每次重连都刷字符串）。 */
+    private String mArmedSerial = null;
+
+    /** re-arm 时那个（旧的）UsbDevice id；手机重枚举后 id 会变，变了才说明新会话就绪。 */
+    private int mArmedDeviceId = -1;
+
+    /** re-arm 发生的时刻；手机若不重枚举（实测会把 START_ACCESSORY 吞掉），3 秒后照样继续 claim 读。 */
+    private long mArmedAt = 0L;
 
     private boolean isRequestPermission = false;
 
@@ -396,6 +419,12 @@ public class AOAHostSetup {
                 MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, numberProgress, 0,
                         null);
             }
+            // 记录我们主动写过身份的序列号：手机重枚举成配件模式后不必再 re-arm 一次。
+            try {
+                mArmedSerial = mUsbDevice.getSerialNumber();
+            } catch (Throwable ignored) {
+            }
+            mArmedDeviceId = mUsbDevice.getDeviceId();
             changeToAccessoryMode();
             retryAccessoryMode++;
             if (retryAccessoryMode >= MAX_TIME_CONNECT_RETRY) {
@@ -424,12 +453,60 @@ public class AOAHostSetup {
                 accessoryManu = mUsbDevice.getManufacturerName();
             } catch (Throwable ignored) {
             }
-            if (AOA_MANUFACTURER.equals(accessoryManu)) {
-                LogUtil.d(TAG, "accessory descriptor already ours (" + accessoryManu + "), skip re-sending ident");
-            } else {
-                LogUtil.e(TAG, "accessory descriptor is " + accessoryManu + ", re-sending ident");
-                sendIdentityStrings();
+            // ★ 2026-12-04 四修：**配件模式下绝不再发 SEND_IDENT**。
+            //   设备描述符里的 manufacturer 是手机自己的（一加 15 实测永远是 "OnePlus"），
+            //   主机侧拿不到「配件字符串」原文，旧判据 AOA_MANUFACTURER.equals(manu) 永远不成立，
+            //   于是每次重连都再刷 6 条 ident → 手机端 ACCESSORY_STRING_COUNT 累加 →
+            //   "Accessory handshake timeout"，手机端 CarLife 服务拿不到可用 accessory，
+            //   一个字节都不推（主机侧 bulkTransferIn 永远 -1，20 秒后丢会话重来）。
+            //   identity 已在 changeToAccessoryMode()（普通模式阶段）写进手机，配件模式下只需 claim + 读端点。
+            // ★★ 2026-12-04 五修（对照 mukele 实测）：设备已经是配件模式时**必须**再发一次
+            //   SEND_IDENT + START_ACCESSORY 强制手机重枚举。实测 mukele 起播瞬间 dmesg 出现
+            //   "usb 3-1: USB disconnect, device number 17" -> "new ... idVendor=18d1, idProduct=2d01"，
+            //   重枚举后它 bulk 读立刻有数据（六通道 loopback ESTABLISHED）；我们只 claim 不 re-arm
+            //   时 bulkTransferIn 立刻返回 -1（端点 URB 被拒），一个字节都读不到。
+            //   re-arm 只在「本序列号还没 re-arm 过」时做一次，之后就直接 claim + 读。
+            String accessorySerial = null;
+            try {
+                accessorySerial = mUsbDevice.getSerialNumber();
+            } catch (Throwable ignored) {
             }
+            if (accessorySerial == null || !accessorySerial.equals(mArmedSerial)) {
+                boolean armed = reArmAccessory();
+                LogUtil.e(TAG, "already in accessory mode (manu=" + accessoryManu + ", serial="
+                        + accessorySerial + "), re-arm ident+startAccessory=" + armed
+                        + ", waiting for re-enumeration");
+                if (armed) {
+                    mArmedSerial = accessorySerial;
+                    mArmedDeviceId = mUsbDevice.getDeviceId();
+                    mArmedAt = System.currentTimeMillis();
+                }
+                uninitUsbDevice();
+                return false;
+            }
+            // ★★ 2026-12-04 七修（对照 mukele 实测）：re-arm 后手机要约 1 秒才重枚举完，这段时间
+            //   UsbManager 里还是**旧** device 对象（open+claim 都「成功」，但底层节点已失效，
+            //   bulkTransfer 立刻 -1）。mukele 的做法是协商完直接 conn.close()，等**新枚举出来的
+            //   设备对象**才 open+claim；我们旧实现在等不到新对象时「continue with current device」，
+            //   于是永远在死节点上读到 -1。现在绝不 claim 旧对象：
+            //   · 等够 AOA_REENUM_WAIT_MS 内继续等（返回 false，让看护循环下一秒再扫）；
+            //   · 超时仍未重枚举 = 手机吞掉了 START_ACCESSORY，清掉 armed 记录让下一轮重新
+            //     re-arm 一次（等价软件拔插），而不是去读一个已失效的会话。
+            if (mUsbDevice.getDeviceId() == mArmedDeviceId) {
+                long waited = System.currentTimeMillis() - mArmedAt;
+                if (waited < AOA_REENUM_WAIT_MS) {
+                    LogUtil.e(TAG, "phone is re-enumerating (deviceId still " + mArmedDeviceId
+                            + ", waited " + waited + "ms), wait");
+                } else {
+                    LogUtil.e(TAG, "phone did not re-enumerate in " + waited
+                            + "ms, clear armed flag to re-arm again");
+                    mArmedSerial = null;
+                }
+                uninitUsbDevice();
+                return false;
+            }
+            LogUtil.e(TAG, "already in accessory mode (device desc manu=" + accessoryManu
+                    + "), already armed once, skip re-sending ident");
             if (numberProgress < 50) {
                 numberProgress = 50;
                 MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, numberProgress, 0,
@@ -469,6 +546,7 @@ public class AOAHostSetup {
                     ? Integer.toHexString(mUsbEndpointIn.getAddress()) : "null")
                     + " out=0x" + (mUsbEndpointOut != null
                     ? Integer.toHexString(mUsbEndpointOut.getAddress()) : "null"));
+            clearHalts();
 
             if (numberProgress < 60) {
                 numberProgress = 60;
@@ -688,7 +766,12 @@ public class AOAHostSetup {
             if (aoaIntf != null) {
                 mUsbInterface = aoaIntf;
             }
-            mUsbDeviceConnection.claimInterface(mUsbInterface, true);
+            boolean claimed = mUsbDeviceConnection.claimInterface(mUsbInterface, true);
+            if (!claimed) {
+                LogUtil.e(TAG, "reacquire: claimInterface failed, dropping connection");
+                uninitUsbDevice();
+                return false;
+            }
             mUsbEndpointIn = findEndpointByAddress(mUsbInterface, BULK_ENDPOINT_IN);
             mUsbEndpointOut = findEndpointByAddress(mUsbInterface, BULK_ENDPOINT_OUT);
             if (mUsbEndpointIn == null || mUsbEndpointOut == null) {
@@ -702,6 +785,7 @@ public class AOAHostSetup {
             }
             LogUtil.e(TAG, "reacquire OK: in=0x" + Integer.toHexString(mUsbEndpointIn.getAddress())
                     + " out=0x" + Integer.toHexString(mUsbEndpointOut.getAddress()));
+            clearHalts();
             return true;
         } catch (Throwable t) {
             LogUtil.e(TAG, "reacquire fail: " + t.getMessage());
@@ -758,6 +842,35 @@ public class AOAHostSetup {
             return -1;
         }
 
+    }
+
+    /**
+     * ★ 2026-12-04 七修（对照 mukele）：单次 bulk 读，**允许短读**，供读线程自己累积。
+     * 返回实际读到的字节数；0 = 本次超时无数据；<0 = 端点错误（不影响连接状态，由调用方
+     * 按「连续多久没数据」判断是否丢会话）。
+     *
+     * 旧 bulkTransferIn 要求一次读满 len，且任何失败都 setIsConnected(false) —— 手机端
+     * 刚被拉起时首包可能只有几个字节，于是被判成 error 3，会话被自己拆掉。
+     */
+    public int bulkTransferInSome(byte[] data, int offset, int len, int timeoutMs) {
+        try {
+            if (mUsbDeviceConnection == null || mUsbEndpointIn == null) {
+                return -1;
+            }
+            if (data == null || len <= 0 || offset < 0 || offset + len > data.length) {
+                return -1;
+            }
+            int chunk = Math.min(len, AOA_MAX_BUFFER_BYTES);
+            byte[] buf = (offset == 0 && data.length >= chunk) ? data : mDataBuffer;
+            int ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointIn, buf, chunk, timeoutMs);
+            if (ret > 0 && buf != data) {
+                System.arraycopy(buf, 0, data, offset, ret);
+            }
+            return ret;
+        } catch (Throwable t) {
+            LogUtil.e(TAG, "bulkTransferInSome fail: " + t.getMessage());
+            return -1;
+        }
     }
 
     public int bulkTransferOut(byte[] data, int len) {
@@ -885,6 +998,16 @@ public class AOAHostSetup {
             return false;
         }
         LogUtil.e(TAG, "Change Accessory Mode Success");
+        // ★ 2026-12-04 七修（对照 mukele）：START_ACCESSORY 成功后手机立刻重枚举，本连接对象随即
+        //   失效（在它上面 open/claim 能「成功」，但 bulkTransfer 恒 -1）。mukele 是协商完就
+        //   conn.close()，等**新的** 18d1:xxxx 设备对象出现再 open+claim。这里也显式关掉。
+        try {
+            if (mUsbDeviceConnection != null) {
+                mUsbDeviceConnection.close();
+            }
+        } catch (Throwable ignored) {
+        }
+        mUsbDeviceConnection = null;
         return true;
     }
 
@@ -963,6 +1086,36 @@ public class AOAHostSetup {
         boolean startOk = startAccessoryMode();
         LogUtil.e(TAG, "reArmAccessory: ident=" + idOk + ", startAccessory=" + startOk);
         return startOk;
+    }
+
+    /**
+     * 清端点 STALL（EPIPE）。手机端 accessory 上一次会话残留的 halt 会让 bulkTransfer
+     * **立刻**返回 -1（不是超时 1500ms 之后），看起来像「手机一个字节都不推」，实际是端点被 stall。
+     */
+    public void clearHalts() {
+        if (mUsbDeviceConnection == null) {
+            return;
+        }
+        try {
+            // 标准 USB CLEAR_FEATURE(ENDPOINT_HALT)：requestType=OUT|STANDARD|ENDPOINT，
+            // bRequest=1(CLEAR_FEATURE)，wValue=0(ENDPOINT_HALT)，wIndex=端点地址。
+            // USB_RECIP_ENDPOINT = 2（UsbConstants 没导出这个常量）。
+            int reqType = UsbConstants.USB_DIR_OUT | UsbConstants.USB_TYPE_STANDARD | 2;
+            if (mUsbEndpointIn != null) {
+                int r = mUsbDeviceConnection.controlTransfer(reqType, 1, 0,
+                        mUsbEndpointIn.getAddress(), null, 0, 1000);
+                LogUtil.e(TAG, "clearHalt(in=0x" + Integer.toHexString(mUsbEndpointIn.getAddress())
+                        + ") ret=" + r);
+            }
+            if (mUsbEndpointOut != null) {
+                int r = mUsbDeviceConnection.controlTransfer(reqType, 1, 0,
+                        mUsbEndpointOut.getAddress(), null, 0, 1000);
+                LogUtil.e(TAG, "clearHalt(out=0x" + Integer.toHexString(mUsbEndpointOut.getAddress())
+                        + ") ret=" + r);
+            }
+        } catch (Throwable t) {
+            LogUtil.e(TAG, "clearHalts fail: " + t.getMessage());
+        }
     }
 
     public void resetUsb() {
