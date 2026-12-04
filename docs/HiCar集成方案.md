@@ -73,3 +73,16 @@
   若 core 模块与 QPlay 的 AGP/Kotlin 版本差异大，需要先做一次独立编译验证。
 - 无线拓扑与车机热点控制强相关，老车机（安卓 8 以下）可能只能走有线。
 - 与 ICCOA 的 BLE 广播/蓝牙配对可能争用同一适配器，需要分时或分通道策略。
+
+## 构建接线（已完成，2026-12-05）
+
+- `third_party/openhc` 是 git submodule，固定在 `v0.3.0`（提交 `dedc7c8`）。
+- `source/settings.gradle.kts` 用 `includeBuild("../third_party/openhc")` 以 composite build 引入，并把
+  `com.qplay:openhc-platform` 替换成 `:platform` 项目。
+- `source/build.gradle.kts` 的 AGP 对齐到 OpenHC 的 `8.11.1`（同一 Gradle 构建不允许两个 AGP 版本）；
+  Kotlin 升到 `2.1.20`（OpenHC 的元数据版本，1.9 编译器读不了）。
+- `source/app/build.gradle.kts` 依赖 `com.qplay:openhc-platform`；`AndroidManifest.xml` 用
+  `tools:overrideLibrary="io.github.gcbond.openhc.platform"` 保住本应用 minSdk 16（HiCar 功能运行期需 API 23+）。
+- **构建前置**：`third_party/openhc/local.properties` 写 `sdk.dir=D:/Android`（该文件被 submodule 的 .gitignore 忽略），
+  或在环境里导出 `ANDROID_HOME=D:/Android`。
+- 已验证 `./gradlew :app:assembleGithubDebug` 通过（OpenHC 的 core/platform 与本应用一起编译）。

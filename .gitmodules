@@ -1,0 +1,3 @@
+[submodule "third_party/openhc"]
+	path = third_party/openhc
+	url = https://github.com/GGBondLab/OpenHC.git
