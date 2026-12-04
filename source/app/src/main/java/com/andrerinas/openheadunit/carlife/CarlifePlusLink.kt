@@ -104,6 +104,24 @@ class CarlifePlusLink {
     private var host = "127.0.0.1"
 
     /**
+     * 本地端口基址偏移（★ 2026-12-04 五修）：USB AOA 模式下泵要 bind 一整套 7240 组端口，
+     * 而车机上可能同时装着别的 CarLife 车机端 App（如百度 CarLife 车机版
+     * com.baidu.carlifevehicle），它会先占住 7240/8240/… —— 我们 bind 失败之后，连回环
+     * 反而连到了**别人的泵**：手机数据被别人读走，我们这边 outTotal 恒 0、六通道全 0 字节。
+     * AOA 档统一用 +10000（17240 组），彻底避开任何外部 CarLife 车机端 App。
+     */
+    @Volatile
+    private var portOffset = 0
+
+    /** AOA 泵端口偏移，必须在 [start] 之前设置。 */
+    fun setPortOffset(offset: Int) {
+        portOffset = offset
+    }
+
+    /** 通道实际端口 = 协议端口 + 本机偏移。 */
+    private fun portOf(ch: CarlifeChannel): Int = ch.port + portOffset
+
+    /**
      * 对端模式：连另一台开着车联的设备（MD 侧监听，我们作为 HU 侧去连 7240/8240/…）。
      * 一轮就是找到开端口的那头并连上；找不到隔 2 秒再找；本机自己也可作为对端。
      */
@@ -202,6 +220,10 @@ class CarlifePlusLink {
     /** 是否已收到 VIDEO_INIT_DONE（握手完成标志）。 */
     @Volatile
     private var handshakeDone = false
+
+    /** 0x18007（视频格式）是否已发出；关内容加密时对端不会发 0x1006e，改由 0x1004b 兜底触发。 */
+    @Volatile
+    private var videoFormatSent = false
 
     /**
      * 是否压住 0x18009 不发：Surface 未就绪时先存 0x10008，等画面就绪再 ACK，
@@ -657,6 +679,7 @@ class CarlifePlusLink {
         aesKey = null
         encrypted = false
         handshakeDone = false
+        videoFormatSent = false
         proofSeen = false
         mdVersion = null
         videoInitPending = false
@@ -700,7 +723,14 @@ class CarlifePlusLink {
                     CpLog.e("CarLife+", "onRoundEnd callback threw (ignored)", t)
                 }
                 closeRound(why)
-                if (lived < QUICK_DEATH_MS) {
+                // ★ 2026-12-04：USB AOA 重枚举时常见「连上 0.3s、一字节没收到、对端全关」。
+                //   那不是 Car+ 拒绝重复建链，而是配件会话重来；计进 quickDeaths 会让
+                //   刚插上线的 3 轮空转后永久停在「自动重连已停止」。这类空转只退避重试。
+                val noByteFlap = lived < 1500 && firstRxAt.isEmpty()
+                if (noByteFlap) {
+                    CpLog.i("CarLife+", "Round " + round + " died in " + lived
+                            + "ms with 0 bytes - USB re-enumeration flap, not a Car+ rejection")
+                } else if (lived < QUICK_DEATH_MS) {
                     quickDeaths++
                 } else {
                     quickDeaths = 0
@@ -793,7 +823,7 @@ class CarlifePlusLink {
      * @return 要连的地址；没找到返回 null
      */
     private fun findPeer(scan: Int): String? {
-        val cmdPort = CarlifeChannel.CMD.port
+        val cmdPort = portOf(CarlifeChannel.CMD)
         val known = peerHost
         if (known != null) {
             if (LanPeers.open(known, cmdPort)) {
@@ -855,7 +885,7 @@ class CarlifePlusLink {
             CpLog.i("CarLife+", "Listen window ended with no full session, falling back to active connect")
         }
         val session = ++currentSession
-        val cmdPort = CarlifeChannel.CMD.port
+        val cmdPort = portOf(CarlifeChannel.CMD)
         if (peerMode) {
             // 手动连接可连另一台设备，也可「自己连自己」；这一档不拉起 Car+，只管反复找。
             var pass = 0
@@ -993,7 +1023,7 @@ class CarlifePlusLink {
             for (ch in CarlifeChannel.entries) {
                 val ss = ServerSocket()
                 ss.reuseAddress = true
-                ss.bind(InetSocketAddress("0.0.0.0", ch.port), 4)
+                ss.bind(InetSocketAddress("0.0.0.0", portOf(ch)), 4)
                 ss.soTimeout = 400
                 servers[ch] = ss
             }
@@ -1036,14 +1066,14 @@ class CarlifePlusLink {
                                     selfIps.add(a.hostAddress ?: continue)
                                 }
                             }
-                            val hit = LanPeers.scan(CarlifeChannel.CMD.port) {
+                            val hit = LanPeers.scan(portOf(CarlifeChannel.CMD)) {
                                 running && discoveredHost == null
                             }.firstOrNull { it !in selfIps }
                             if (hit != null && running && discoveredHost == null) {
                                 discoveredHost = hit
                                 peerHost = hit
                                 CpLog.e("CarLife+", "listen-window probe found peer $hit on "
-                                        + CarlifeChannel.CMD.port + " — switching to active connect", null)
+                                        + portOf(CarlifeChannel.CMD) + " — switching to active connect", null)
                             }
                         } catch (t: Throwable) {
                             CpLog.w("CarLife+", "listen-window probe failed: " + t.message)
@@ -1063,7 +1093,7 @@ class CarlifePlusLink {
                     try {
                         val s = ss.accept()
                         accepted[ch] = s
-                        CpLog.i("CarLife+", "Phone connected to " + ch + ":" + ch.port
+                        CpLog.i("CarLife+", "Phone connected to " + ch + ":" + portOf(ch)
                                 + " from " + peerAddress(s))
                         val have = need.count { accepted.containsKey(it) }
                         notifyState("手机已连入", have, need.size)
@@ -1141,6 +1171,33 @@ class CarlifePlusLink {
      * → 0x1804a/0x18003/0x18027/0x18052 → 0x1006a → 0x1806b → 0x1006c → 0x1806d
      * → 0x1006e → 0x18007 → 0x1004b → 0x10008 → 0x18009。
      */
+    /**
+     * 发 0x18007（CarlifeVideoEncoderInfo + encrypt ready）。对端收到后才发 0x10008 点火编码器。
+     * 加密路径由 0x1006e 触发；关内容加密时对端不发 0x1006e，由 0x1004b 兜底触发。
+     */
+    private fun sendVideoFormat() {
+        if (videoFormatSent) {
+            return
+        }
+        videoFormatSent = true
+        // needAdapterScreen 固定关；打开会改变输入坐标系导致触控失效。值取快照避免发送途中被改。
+        val size = encodeSize
+        val w = size[0]
+        val h = size[1]
+        val adapter = needAdapterScreen
+        val fmt = Pb.videoEncoderInit(w, h, VIDEO_FPS, adapter)
+        // 明文 hex 单独打一行：加密后日志里看不到载荷内容。
+        CpLog.i("CMD", "0x18007 plaintext " + hex(fmt, 0, fmt.size)
+                + " = {1:" + w + ", 2:" + h + ", 3:" + VIDEO_FPS
+                + (if (adapter) ", 9:needAdapterScreen=1" else "") + "}")
+        reply(
+            MSG_ENCRYPT_READY,
+            fmt,
+            "encrypt ready + video format " + w + "x" + h + "@" + VIDEO_FPS
+                    + (if (adapter) " (needAdapterScreen=1)" else "")
+        )
+    }
+
     private fun onCmdFrame(f: CarlifeFrame) {
         val id = f.messageId
         CpLog.i("CMD", "RX 0x" + Integer.toHexString(id) + " [" + labelOf(id)
@@ -1168,6 +1225,13 @@ class CarlifePlusLink {
                     CpLog.w("CMD", "The phone refused this device (authenResult=false): "
                             + "check that 0x18003 went out before 0x18048 and that the "
                             + "randomValue carries a parseable connect time")
+                }
+                // 关内容加密时对端跳过 0x1006a/0x1006c/0x1006e，0x1004b 之后约 1.2s 就关全部通道；
+                // 说明它在等 0x18007（视频格式）。没有 0x1006e 就补发一次明文 0x18007。
+                if (!videoFormatSent) {
+                    CpLog.w("CMD", "0x1004b arrived but 0x18007 was never sent (peer skipped "
+                            + "0x1006e, content encryption off) - sending plaintext video format now")
+                    sendVideoFormat()
                 }
             }
 
@@ -1226,11 +1290,15 @@ class CarlifePlusLink {
                     "statistics info (channel=" + RECEIVER_CHANNEL + ")"
                 )
                 // 0x18052 必须带 DISABLE_RESOLUTION_OPTION=1，否则 0x18007 的宽会被压回 1920。
-                val feat = Pb.featureConfig(1)
+                // ★ 2026-12-04 实验：CONTENT_ENCRYPTION 改报 0（关掉内容加密）。
+                //   现象：Car+ 走完 RSA/seed 后在收到我方 0x18007（AES/ECB 密文）的 10ms 内
+                //   一次性关闭全部 6 条通道，手机侧 System.err 刷 AESManager.decrypt 失败。
+                //   先验证「不加密」这条路：若对端接受，则视频明文直出，绕开 AES 实现差异。
+                val feat = Pb.featureConfig(0)
                 reply(
                     MSG_CAPABILITY,
                     feat,
-                    "feature config CONTENT_ENCRYPTION=1 + DISABLE_RESOLUTION_OPTION=1"
+                    "feature config CONTENT_ENCRYPTION=0 + DISABLE_RESOLUTION_OPTION=1"
                 )
                 CpLog.i("CMD", "0x18052 plaintext " + hex(feat, 0, feat.size)
                         + " (" + feat.size + "B, 2 entries)")
@@ -1266,25 +1334,7 @@ class CarlifePlusLink {
                         + (if (encrypted) "enabled" else "not enabled"))
             }
 
-            RX_MD_ENCRYPT_READY -> {
-                // 0x18007 载荷是 CarlifeVideoEncoderInfo：{1:宽,2:高,3:帧率} 报屏幕尺寸。
-                // needAdapterScreen 固定关；打开会改变输入坐标系导致触控失效。值取快照避免发送途中被改。
-                val size = encodeSize
-                val w = size[0]
-                val h = size[1]
-                val adapter = needAdapterScreen
-                val fmt = Pb.videoEncoderInit(w, h, VIDEO_FPS, adapter)
-                // 明文 hex 单独打一行：加密后日志里看不到载荷内容。
-                CpLog.i("CMD", "0x18007 plaintext " + hex(fmt, 0, fmt.size)
-                        + " = {1:" + w + ", 2:" + h + ", 3:" + VIDEO_FPS
-                        + (if (adapter) ", 9:needAdapterScreen=1" else "") + "}")
-                reply(
-                    MSG_ENCRYPT_READY,
-                    fmt,
-                    "encrypt ready + video format " + w + "x" + h + "@" + VIDEO_FPS
-                            + (if (adapter) " (needAdapterScreen=1)" else "")
-                )
-            }
+            RX_MD_ENCRYPT_READY -> sendVideoFormat()
 
             RX_VIDEO_INIT -> onVideoInit(f.body)
 
@@ -1462,17 +1512,17 @@ class CarlifePlusLink {
             s.keepAlive = true
             // VIDEO 缓冲给足（VIDEO_RCVBUF），避免读线程偶发拖慢导致对端丢帧。
             s.receiveBufferSize = if (ch == CarlifeChannel.VIDEO) VIDEO_RCVBUF else DEFAULT_RCVBUF
-            s.connect(InetSocketAddress(host, ch.port), connectTimeoutMs)
+            s.connect(InetSocketAddress(host, portOf(ch)), connectTimeoutMs)
             adopt(ch, s, "connected")
             return true
         } catch (e: ConnectException) {
             if (verbose) {
-                CpLog.w("CarLife+", "x " + ch + ":" + ch.port + " connection refused")
+                CpLog.w("CarLife+", "x " + ch + ":" + portOf(ch) + " connection refused")
             }
             return false
         } catch (e: Throwable) {
             if (verbose) {
-                CpLog.e("CarLife+", "✗ " + ch + ":" + ch.port, e)
+                CpLog.e("CarLife+", "✗ " + ch + ":" + portOf(ch), e)
             }
             return false
         }
@@ -1496,7 +1546,7 @@ class CarlifePlusLink {
         firstRxAt.remove(ch)
         connectedAt[ch] = System.currentTimeMillis()
         // 记下对端地址：出问题时第一件事就是确认连的是谁。
-        CpLog.i("CarLife+", "✓ " + ch + ":" + ch.port + " (" + how + ", peer="
+        CpLog.i("CarLife+", "✓ " + ch + ":" + portOf(ch) + " (" + how + ", peer="
                 + peerAddress(s) + ", header=" + ch.headerSize + "B)")
         val r = Thread({ readLoop(ch, s) }, "carlife-plus-" + ch.name)
         r.isDaemon = true

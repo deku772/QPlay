@@ -327,7 +327,7 @@ public class ConnectManager {
                 connectSocket.startConmunication();
             }
         } catch (Exception ex) {
-            LogUtil.d(TAG, "start ConnectSocket fail");
+            LogUtil.e(TAG, "start ConnectSocket fail: " + ex);
             int connectedType = getConnectType();
             switch (connectedType) {
                 case CONNECTED_BY_AOA:
@@ -456,6 +456,8 @@ public class ConnectManager {
 
     public synchronized void addConnectSocket(ConnectSocket connectSocket) {
         numOfSocket++;
+        LogUtil.e(TAG, "addConnectSocket name=" + connectSocket.getConnectSocketName()
+                + " num=" + numOfSocket + "/" + TOTAL_SOCKET);
         if (numOfSocket >= TOTAL_SOCKET) {
             if (CONNECTED_TYPE != CONNECTED_BY_USBMUXD) {
                 ConnectClient.getInstance().setIsConnected(true);
@@ -490,10 +492,17 @@ public class ConnectManager {
         isProtocolVersionMatch = is;
     }
 
+    private static long sCmdWrites = 0L;
+
     public int writeCarlifeCmdMessage(CarlifeCmdMessage msg) {
         if (null == mConnectSocket) {
             LogUtil.e(TAG, "write error: connectSocket is null");
             return -1;
+        }
+        long n = ++sCmdWrites;
+        if (n <= 5 || n % 50 == 0) {
+            LogUtil.e(TAG, "writeCarlifeCmdMessage #" + n + " type=0x"
+                    + Integer.toHexString(msg.getServiceType()));
         }
         return mConnectSocket.writeData(msg);
     }

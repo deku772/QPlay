@@ -31,6 +31,7 @@ import com.baidu.carlifevehicle.message.MsgHandlerCenter;
 
 import com.baidu.carlifevehicle.util.DigitalTrans;
 import com.baidu.carlifevehicle.util.LogUtil;
+import com.andrerinas.openheadunit.carlife.CarLifePlusBridge;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -117,6 +118,33 @@ public class AOAHostSetup {
 
     /** re-arm 发生的时刻；手机若不重枚举（实测会把 START_ACCESSORY 吞掉），3 秒后照样继续 claim 读。 */
     private long mArmedAt = 0L;
+
+    /**
+     * re-arm 等待窗口用尽（手机吞掉 START_ACCESSORY、deviceId 从头到尾没变）后置位。
+     * 置位后不再 re-arm，直接 claim 当前节点兜底 —— 否则「等枚举 → 超时 → 清 armed → 再 re-arm」
+     * 会变成死循环，界面永远停在等待，一个字节都读不到（2026-12-04 车机实测）。
+     */
+    private boolean mAoaReArmExhausted = false;
+
+    /** 「跳过非 AOA 设备」日志节流（车机上 hub/DVR/串口桥三个设备每秒各刷一条，淹掉关键日志）。 */
+    private long mLastSkipLogAt = 0L;
+    /** ★ 2026-12-04 八修：forceReArm() 冷却时间戳。 */
+    private long mLastForceReArmAt = 0L;
+    /** ★ 2026-12-04：USB 通道计数器（临时诊断，确认 OUT 是否真的写出去、IN 是否真的 -1）。 */
+    private long mOutBytesTotal = 0L;
+    private long mInBytesTotal = 0L;
+    private long mLastIoLogAt = 0L;
+    private int mInFailCount = 0;
+
+    private void logIo(String dir, int ret) {
+        long now = System.currentTimeMillis();
+        if (now - mLastIoLogAt < 3000L) {
+            return;
+        }
+        mLastIoLogAt = now;
+        LogUtil.e(TAG, "IO " + dir + " ret=" + ret + " outTotal=" + mOutBytesTotal
+                + " inTotal=" + mInBytesTotal + " inFails=" + mInFailCount);
+    }
 
     private boolean isRequestPermission = false;
 
@@ -300,7 +328,11 @@ public class AOAHostSetup {
             }
             // ★ 非 AOA 设备（DVR/hub/串口桥…）跳过：不对它们发切换、不计重试、不报错。
             if (!isAoaDevice(device)) {
-                LogUtil.e(TAG, "skip non-AOA device (GET_PROTOCOL not 1/2, not accessory)");
+                long now = System.currentTimeMillis();
+                if (now - mLastSkipLogAt > 10000L) {
+                    mLastSkipLogAt = now;
+                    LogUtil.e(TAG, "skip non-AOA device (GET_PROTOCOL not 1/2, not accessory)");
+                }
                 continue;
             }
             if (initUsbDevice(device)) {
@@ -380,6 +412,36 @@ public class AOAHostSetup {
         return false;
     }
 
+    /**
+     * ★ 2026-12-04 八修：claim 现有配件节点但**一个字节都读不到**时的最后手段。
+     * 重发 6 条 ident + START_ACCESSORY 强制手机重新识别配件（等价重新协商），
+     * 之后让看护循环从新枚举出来的节点重新 open + claim。带 60 秒冷却，避免变成 re-arm 死循环。
+     */
+    public boolean forceReArm() {
+        UsbDevice device = mUsbDevice;
+        if (device == null) {
+            LogUtil.e(TAG, "forceReArm: no device");
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (mLastForceReArmAt > 0 && now - mLastForceReArmAt < 60000L) {
+            LogUtil.e(TAG, "forceReArm: skipped (cooldown " + (now - mLastForceReArmAt) + "ms)");
+            return false;
+        }
+        if (!isAccessoryMode()) {
+            LogUtil.e(TAG, "forceReArm: device no longer in accessory mode");
+            return false;
+        }
+        mLastForceReArmAt = now;
+        boolean armed = reArmAccessory();
+        LogUtil.e(TAG, "forceReArm: ident+startAccessory=" + armed);
+        mArmedSerial = null;
+        mArmedDeviceId = -1;
+        mAoaReArmExhausted = false;
+        uninitUsbDevice();
+        return armed;
+    }
+
     public boolean initUsbDevice(UsbDevice device) {
         LogUtil.d(TAG, "initUsbDevice");
         uninitUsbDevice();
@@ -425,6 +487,7 @@ public class AOAHostSetup {
             } catch (Throwable ignored) {
             }
             mArmedDeviceId = mUsbDevice.getDeviceId();
+            mAoaReArmExhausted = false;
             changeToAccessoryMode();
             retryAccessoryMode++;
             if (retryAccessoryMode >= MAX_TIME_CONNECT_RETRY) {
@@ -471,19 +534,16 @@ public class AOAHostSetup {
                 accessorySerial = mUsbDevice.getSerialNumber();
             } catch (Throwable ignored) {
             }
-            if (accessorySerial == null || !accessorySerial.equals(mArmedSerial)) {
-                boolean armed = reArmAccessory();
-                LogUtil.e(TAG, "already in accessory mode (manu=" + accessoryManu + ", serial="
-                        + accessorySerial + "), re-arm ident+startAccessory=" + armed
-                        + ", waiting for re-enumeration");
-                if (armed) {
-                    mArmedSerial = accessorySerial;
-                    mArmedDeviceId = mUsbDevice.getDeviceId();
-                    mArmedAt = System.currentTimeMillis();
-                }
-                uninitUsbDevice();
-                return false;
-            }
+            // ★★ 2026-12-04 八修（对照 mukele 行为）：**启动时绝不 re-arm**。
+            //   mukele 的做法是：设备已经是配件模式就直接 open + claim 现有节点 + 读，从不
+            //   重发 SEND_IDENT / START_ACCESSORY。我们的旧逻辑在进程启动时 mArmedSerial 为 null，
+            //   于是必然 re-arm 一次 —— 而这一次会把手机端**已经建好**的 CarLife 配件会话打掉
+            //   （手机 UsbDeviceManager 记录 "Accessory mode enter timeout: true"），
+            //   之后手机侧一个字节都不推。
+            //   现在：先用当前节点直接 claim + 读；只有真的读不到数据（由 AOAConnectManager
+            //   在 20 秒无字节时调用 forceReArm()）才升级为重发 ident + START 的完整流程。
+            LogUtil.e(TAG, "already in accessory mode (manu=" + accessoryManu + ", serial="
+                    + accessorySerial + "), claim current node without re-arm");
             // ★★ 2026-12-04 七修（对照 mukele 实测）：re-arm 后手机要约 1 秒才重枚举完，这段时间
             //   UsbManager 里还是**旧** device 对象（open+claim 都「成功」，但底层节点已失效，
             //   bulkTransfer 立刻 -1）。mukele 的做法是协商完直接 conn.close()，等**新枚举出来的
@@ -498,12 +558,22 @@ public class AOAHostSetup {
                     LogUtil.e(TAG, "phone is re-enumerating (deviceId still " + mArmedDeviceId
                             + ", waited " + waited + "ms), wait");
                 } else {
+                    // 手机把 START_ACCESSORY 吞了（实测一加 15 + OPPO 车联 Hub 就是这样）：
+                    // re-arm 一辈子也不会重枚举，死等只会让界面永远停在「正在连接」。
+                    // 标位后直接 claim 当前节点兜底，让读线程拿到真实读数（旧代码这里是清
+                    // armed 再 re-arm，实测变成无限循环：re-arm → 等 10s → 清 → re-arm …）。
                     LogUtil.e(TAG, "phone did not re-enumerate in " + waited
-                            + "ms, clear armed flag to re-arm again");
-                    mArmedSerial = null;
+                            + "ms, give up re-arm and claim current node (fallback)");
+                    mAoaReArmExhausted = true;
                 }
-                uninitUsbDevice();
-                return false;
+                if (!mAoaReArmExhausted) {
+                    uninitUsbDevice();
+                    return false;
+                }
+            }
+            if (mUsbDevice.getDeviceId() != mArmedDeviceId) {
+                // 枚举出了新设备对象（真的重枚举了）：兜底标志作废，下次从干净状态开始。
+                mAoaReArmExhausted = false;
             }
             LogUtil.e(TAG, "already in accessory mode (device desc manu=" + accessoryManu
                     + "), already armed once, skip re-sending ident");
@@ -553,6 +623,14 @@ public class AOAHostSetup {
                 MsgHandlerCenter.dispatchMessage(CommonParams.MSG_CONNECT_CHANGE_PROGRESS_NUMBER, numberProgress, 0,
                         null);
             }
+            // ★ 2026-12-04 四修：泵绑 CarLife+ 端口组（7240/8240/9240/9241/9242/9340），
+            //   让 CarLife+ 栈（CarlifePlusLink）连回环即可 —— 手机在 AOA 配件模式下
+            //   由 Car+ 的 CarlifeCastManagerService 接管，与无线同一条协议。
+            // ★ 2026-12-04 五修：端口段 +10000（17240 组）。车机上若跑着别的 CarLife
+            //   车机端（com.baidu.carlifevehicle 等），它们占着 7240 组：我们 bind 失败后
+            //   连回环会连到别人的泵 —— 手机数据别人读走、我们 outTotal 恒 0。
+            AOAConnectManager.getInstance().setPlusPorts(true);
+            AOAConnectManager.getInstance().setPortOffset(AOA_LOCAL_PORT_OFFSET);
             AOAConnectManager.getInstance().startSocketReadThread();
             if (numberProgress < 80) {
                 numberProgress = 80;
@@ -564,22 +642,18 @@ public class AOAHostSetup {
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
-            // ★ 2026-12-03 二次修正：USB 路径必须走**老 protobuf 栈**，不是 CarLife+。
-            //   现场实锤（车机上同源车机端 com.baidu.carlifevehicle + 一加 Car+ 插线）：
-            //     tcp 表 :::7200/8200/9200/9201/9202/9300 LISTEN
-            //     127.0.0.1:7200 <- 127.0.0.1:52778 ESTABLISHED
-            //     日志 Protocol Version Match Version: 1 / contentEncrypt=false
-            //   即手机在 AOA 配件模式下仍然说**老 CarLife protobuf**，不会切 CarLife+
-            //   （0x18001 那套只在车机主动连手机 7240 的无线路径上出现）。
-            //   所以这里恢复 SDK 原生动作：泵起 7200 组 → 老栈连 127.0.0.1:7200。
-            // ★ 2026-12-03 三修：回环 socket 只在没连齐时才重建。六条都已注册时重复调用会
-            //   在泵线程的 accept 队列里堆死连接（每端口只 accept 一次）；
-            //   部分缺失（实测只通 7200）时重建正好把还在 accept 的那五个补上。
-            if (ConnectManager.getInstance().isAllConnectSocketRegistered()) {
-                LogUtil.d(TAG, "loopback sockets already registered, keep them");
-            } else {
-                LogUtil.e(TAG, "loopback sockets missing, (re)starting them");
-                ConnectManager.getInstance().startAllConnectSocket();
+            // ★ 2026-12-04 四修：USB 走 CarLife+ 栈（泵 7240 组 ↔ CarlifePlusLink 连 127.0.0.1）。
+            //   2026-12-03 曾按「手机在 AOA 下说老 protobuf」改回 SDK 原生 7200 组，但那条
+            //   路径的 App 层协议（HU_INFO / 协议版本 / feature config）在这套 SDK 里根本
+            //   没有调用者（CarlifeDeviceInfoManager / CarlifeProtocolVersionInfoManager
+            //   全树无调用点），泵永远等不到首帧 → outTotal 恒 0、手机零字节。
+            //   CarLife+ 栈是本仓已跑通无线投屏的完整实现，AOA 只是把 TCP 换成 USB bulk。
+            try {
+                CarLifePlusBridge.startAtLocalhost(AOA_LOCAL_PORT_OFFSET);
+                LogUtil.e(TAG, "USB AOA: CarLife+ stack started on 127.0.0.1 ("
+                        + (7240 + AOA_LOCAL_PORT_OFFSET) + " group)");
+            } catch (Throwable t) {
+                LogUtil.e(TAG, "USB AOA: start CarLife+ stack failed: " + t);
             }
             AOAConnectManager.getInstance().startAOAReadThread();
             numberProgress = 0;
@@ -588,8 +662,17 @@ public class AOAHostSetup {
         }
     }
 
+    /** ★ 2026-12-04 五修：AOA 泵的私有端口段偏移（17240 组），与 CarLifePlusLink 的 setPortOffset 一致。 */
+    public static final int AOA_LOCAL_PORT_OFFSET = 10000;
+
     public void uninitUsbDevice() {
         LogUtil.d(TAG, "uninitUsbDevice");
+        // 泵线程绑着回环端口且只 accept 一轮；USB 会话拆了就必须连泵一起停，
+        // 否则下次 init 时旧线程还活着（或已死但引用在），新会话永远等不到 accept。
+        try {
+            AOAConnectManager.getInstance().stopSocketReadThread();
+        } catch (Throwable ignored) {
+        }
         try {
             if (mUsbDeviceConnection != null) {
                 mUsbDeviceConnection.releaseInterface(mUsbInterface);
@@ -863,6 +946,12 @@ public class AOAHostSetup {
             int chunk = Math.min(len, AOA_MAX_BUFFER_BYTES);
             byte[] buf = (offset == 0 && data.length >= chunk) ? data : mDataBuffer;
             int ret = mUsbDeviceConnection.bulkTransfer(mUsbEndpointIn, buf, chunk, timeoutMs);
+            if (ret > 0) {
+                mInBytesTotal += ret;
+            } else {
+                mInFailCount++;
+            }
+            logIo("in", ret);
             if (ret > 0 && buf != data) {
                 System.arraycopy(buf, 0, data, offset, ret);
             }
@@ -905,6 +994,8 @@ public class AOAHostSetup {
                 }
             }
 
+            mOutBytesTotal += dataLen;
+            logIo("out", dataLen);
             if (dataLen != len) {
                 LogUtil.e(TAG, "bulkTransferOut error 3: dataLen = " + dataLen + ", len = " + len);
                 ret = -1;

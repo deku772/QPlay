@@ -70,6 +70,15 @@ object CarLifeManager {
     @Volatile
     private var wirelessMode = false
 
+    /**
+     * 视频/触摸管线是否走 CarLife+ 桥（CarLifePlusBridge）。
+     * 2026-12-04：USB(AOA) 也改用 CarLife+ 协议栈（AOA 泵把 bulk 桥到 7240 组），
+     * 所以不能再拿 wirelessMode 判断用哪套解码/触摸 —— 否则 AOA 档会把 Surface
+     * 交给老 SDK 的 DecodeUtil，CarLife+ 的 H264Decoder 永远拿不到帧（数据全通、屏幕全黑）。
+     */
+    @Volatile
+    private var plusStack = false
+
     /** 当前会话是否无线（投屏页用它判断档位是否变了）。 */
     fun isWirelessMode(): Boolean = wirelessMode
 
@@ -191,7 +200,7 @@ object CarLifeManager {
             try {
                 surfaceWidth = width
                 surfaceHeight = height
-                if (wirelessMode) {
+                if (plusStack) {
                     // ★ 2026-12-03：方向变了就整段重连。实测对端不认会话中途的 0x18007
                     //   尺寸补发（回了 OK，但视频流还是老尺寸），SurfaceView 再拉满新方向
                     //   → 画面压扁。重新握手才可靠（用户实测「断开重连就正常」）。
@@ -202,7 +211,8 @@ object CarLifeManager {
                     //   「方向变了」→ 连上 1 秒就整段重连（日志里 First frame 后立刻
                     //   Disconnecting (stop) 就是这么来的）。正方形/太小一律跳过。
                     val orientationKnown = width != height && minOf(width, height) >= 240
-                    if (state.value.connected && negotiated != null && orientationKnown && negotiated != wantLandscape) {
+                    // AOA 不能走「断开重连」——会把 USB 配件会话整个拆掉。
+                    if (wirelessMode && state.value.connected && negotiated != null && orientationKnown && negotiated != wantLandscape) {
                         Log.i(TAG, "方向变了（${if (negotiated) "横" else "竖"} -> ${if (wantLandscape) "横" else "竖"}），断开重连以重新协商视频尺寸")
                         CarLifePlusBridge.bindSurface(surface, width, height)
                         disconnect()
@@ -228,7 +238,7 @@ object CarLifeManager {
     fun unbindSurface() {
         handler.post {
             try {
-                if (wirelessMode) {
+                if (plusStack) {
                     CarLifePlusBridge.unbindSurface()
                 } else {
                     DecodeUtil.getInstance().stopThread()
@@ -244,7 +254,7 @@ object CarLifeManager {
     fun sendTouchEvent(event: MotionEvent) {
         handler.post {
             try {
-                if (wirelessMode) {
+                if (plusStack) {
                     // CarLife+ 触摸：坐标按视频实际尺寸映射后走 TOUCH 通道（9340）。
                     val action = when (event.actionMasked) {
                         android.view.MotionEvent.ACTION_DOWN -> CarlifeTouch.ACTION_DOWN
@@ -389,6 +399,7 @@ object CarLifeManager {
                     //   而现在手机端车联 App 全是 CarLife+（0x18001 握手 / 0x18007 / 0x10008）。
                     //   实测老协议连 7240 收到 RST，TCP 能建但手机不推流，画面全黑。
                     //   无线一律走 CarLifePlusBridge；USB(AOA) 仍保留老 SDK 路径。
+                    plusStack = true
                     CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_ANDROID = 0
                     setupPlusCallbacks()
                     CarLifePlusBridge.start()
@@ -404,6 +415,11 @@ object CarLifeManager {
                     //   链路 = AOA bulk ↔ localhost:7200 组（AOAConnectManager 泵）
                     //        ↔ 老栈 ConnectManager.startAllConnectSocket()。
                     update { LinkState(message = "正在扫描 USB 设备…请把手机插到车机数据口") }
+                    // ★ 2026-12-04：AOA 泵已把 USB bulk 桥到 CarLife+ 的 7240 组
+                    //   （AOAConnectManager.setPlusPorts(true) + CarLifePlusBridge.startAtLocalhost()），
+                    //   所以视频/触摸也必须交给 CarLife+ 栈，否则 Surface 会被老 DecodeUtil 吃掉。
+                    plusStack = true
+                    setupPlusCallbacks()
                     CarlifeConfUtil.VALUE_INT_CONNECT_TYPE_ANDROID = 1
                     ConnectManager.getInstance().initConnectType(ConnectManager.CONNECTED_BY_AOA)
                     ConnectManager.getInstance().startConnectThread()

@@ -47,6 +47,11 @@ public class AOAConnectManager {
     private AOAConnectThread mAOAConnectThread = null;
     private AOAReadThread mAOAReadThread = null;
 
+    /** true = 泵监听 CarLife+ 端口组（7240…），false = 老 protobuf 端口组（7200…）。 */
+    private static boolean sPlusPorts = false;
+    /** ★ 2026-12-04 五修：AOA 泵端口段偏移，避开别的 CarLife 车机端 App 占用的 7240 组。 */
+    private static int sPortOffset = 0;
+
     private SocketReadThread mSocketReadThread = null;
     private SocketReadThread mSocketReadVideoThread = null;
     private SocketReadThread mSocketReadAudioThread = null;
@@ -144,37 +149,80 @@ public class AOAConnectManager {
         }
     }
 
+    /**
+     * ★ 2026-12-04：泵的本地端口组切换。
+     *  - false = 老 protobuf 栈（7200/8200/9200/9201/9202/9300，SDK 原生）；
+     *  - true  = CarLife+ 栈（7240/8240/9240/9241/9242/9340，与 CarlifeChannel 端口一致）。
+     * USB 帧格式两套完全相同（8B 头 = BE 通道号 + BE 总长），所以只换端口即可。
+     */
+    public void setPlusPorts(boolean plus) {
+        if (sPlusPorts == plus && mSocketReadThread != null) {
+            return;
+        }
+        stopSocketReadThread();
+        sPlusPorts = plus;
+        LogUtil.e(TAG, "AOA pump port set = " + (plus ? "CarLife+ (7240 group)" : "legacy (7200 group)"));
+    }
+
+    /**
+     * ★ 2026-12-04 五修：泵端口段偏移（AOA 用 +10000 = 17240 组）。
+     * 车机上若同时装着百度 CarLife 车机版（com.baidu.carlifevehicle）之类的第三方车机端，
+     * 它们会先 bind 7240/8240/…：我们 bind 失败后，CarlifePlusLink 连回环时反而连到
+     * **别人的泵**（实测手机数据被别人读走，我们 outTotal 恒 0、六通道全 0 字节）。
+     * 偏移一段私有端口就能彻底隔离，CarlifePlusLink 侧用 setPortOffset 对齐。
+     */
+    public void setPortOffset(int offset) {
+        if (sPortOffset == offset && mSocketReadThread != null) {
+            return;
+        }
+        stopSocketReadThread();
+        sPortOffset = offset;
+        LogUtil.e(TAG, "AOA pump port offset = +" + offset);
+    }
+
     public void startSocketReadThread() {
         try {
             // ★ 2026-12-03 幂等：广播接收器和扫描线程都会走到 initUsbDevice → 这里。
             //   第二次进来时 uninitUsbDevice 又不停这些线程，ServerSocket(7200/…) 全
             //   EADDRINUSE → 六条读线程全建失败 → AOA 桥断 → 黑屏。已建就跳过。
-            if (mSocketReadThread != null) {
-                LogUtil.e(TAG, "SocketReadThreads already created, skip re-create");
+            // ★ 2026-12-04 五修：原来是「非 null 就跳过」，但泵线程 accept 一次客户端后
+            //   读完就退出（线程死、引用还在）—— 之后的每一轮都连到一个没人 accept 的
+            //   ServerSocket 上，握手永远发不出去（实测 Round 6…16 could not be established）。
+            //   现在按「线程是否还活着」判断，死了就重建。
+            if (mSocketReadThread != null && mSocketReadThread.isAlive()) {
+                LogUtil.e(TAG, "SocketReadThreads already alive, skip re-create");
                 return;
             }
-            mSocketReadThread =
-                    new SocketReadThread(CommonParams.SOCKET_LOCALHOST_PORT, CommonParams.SERVER_SOCKET_NAME);
+            if (mSocketReadThread != null) {
+                LogUtil.e(TAG, "AOA pump threads are dead, recreating them");
+                stopSocketReadThread();
+            }
+            int pCmd = (sPlusPorts ? 7240 : CommonParams.SOCKET_LOCALHOST_PORT) + sPortOffset;
+            int pVideo = (sPlusPorts ? 8240 : CommonParams.SOCKET_VIDEO_LOCALHOST_PORT) + sPortOffset;
+            int pAudio = (sPlusPorts ? 9240 : CommonParams.SOCKET_AUDIO_LOCALHOST_PORT) + sPortOffset;
+            int pTts = (sPlusPorts ? 9241 : CommonParams.SOCKET_AUDIO_TTS_LOCALHOST_PORT) + sPortOffset;
+            int pVr = (sPlusPorts ? 9242 : CommonParams.SOCKET_AUDIO_VR_LOCALHOST_PORT) + sPortOffset;
+            int pTouch = (sPlusPorts ? 9340 : CommonParams.SOCKET_TOUCH_LOCALHOST_PORT) + sPortOffset;
+            LogUtil.e(TAG, "AOA pump listening on " + pCmd + "/" + pVideo + "/" + pAudio + "/"
+                    + pTts + "/" + pVr + "/" + pTouch + " (plus=" + sPlusPorts
+                    + ", offset=+" + sPortOffset + ")");
+
+            mSocketReadThread = new SocketReadThread(pCmd, CommonParams.SERVER_SOCKET_NAME);
             mSocketReadThread.start();
 
-            mSocketReadVideoThread = new SocketReadThread(CommonParams.SOCKET_VIDEO_LOCALHOST_PORT,
-                    CommonParams.SERVER_SOCKET_VIDEO_NAME);
+            mSocketReadVideoThread = new SocketReadThread(pVideo, CommonParams.SERVER_SOCKET_VIDEO_NAME);
             mSocketReadVideoThread.start();
 
-            mSocketReadAudioThread = new SocketReadThread(CommonParams.SOCKET_AUDIO_LOCALHOST_PORT,
-                    CommonParams.SERVER_SOCKET_AUDIO_NAME);
+            mSocketReadAudioThread = new SocketReadThread(pAudio, CommonParams.SERVER_SOCKET_AUDIO_NAME);
             mSocketReadAudioThread.start();
 
-            mSocketReadAudioTTSThread = new SocketReadThread(CommonParams.SOCKET_AUDIO_TTS_LOCALHOST_PORT,
-                    CommonParams.SERVER_SOCKET_AUDIO_TTS_NAME);
+            mSocketReadAudioTTSThread = new SocketReadThread(pTts, CommonParams.SERVER_SOCKET_AUDIO_TTS_NAME);
             mSocketReadAudioTTSThread.start();
 
-            mSocketReadAudioVRThread = new SocketReadThread(CommonParams.SOCKET_AUDIO_VR_LOCALHOST_PORT,
-                    CommonParams.SERVER_SOCKET_AUDIO_VR_NAME);
+            mSocketReadAudioVRThread = new SocketReadThread(pVr, CommonParams.SERVER_SOCKET_AUDIO_VR_NAME);
             mSocketReadAudioVRThread.start();
 
-            mSocketReadTouchThread = new SocketReadThread(CommonParams.SOCKET_TOUCH_LOCALHOST_PORT,
-                    CommonParams.SERVER_SOCKET_TOUCH_NAME);
+            mSocketReadTouchThread = new SocketReadThread(pTouch, CommonParams.SERVER_SOCKET_TOUCH_NAME);
             mSocketReadTouchThread.start();
         } catch (Exception e) {
             LogUtil.e(TAG, "Start SocketRead Thread Fail");
@@ -375,8 +423,14 @@ public class AOAConnectManager {
                         }
                         if (silentMs > AOA_SILENT_DROP_MS) {
                             miss = 0;
+                            // ★ 2026-12-04 九修：读满宽限期仍零字节时**绝不再发 ident/START**。
+                            //   实测（车机 18:03）在已处于配件模式下重发 SEND_STRING+START 会让手机
+                            //   重新走一次 accessory 握手而这次没有 App 接管，手机报
+                            //   "Accessory handshake timeout" 并把整台设备的配件会话打坏
+                            //   （之后连 bulk OUT 都 STALL）。这里只丢本地连接，让看护循环
+                            //   重新 openDevice + claim 当前节点即可。
                             LogUtil.e(TAG, "no bytes for " + silentMs
-                                    + "ms, dropping AOA session for a clean re-init");
+                                    + "ms, dropping AOA session for a clean re-init (no re-arm)");
                             AOAHostSetup.getInstance().uninitUsbDevice();
                             return;
                         }
@@ -501,8 +555,10 @@ public class AOAConnectManager {
                     System.arraycopy(ByteConvert.intToBytes(CommonParams.MSG_CHANNEL_ID_TOUCH), 0, head, 0, 4);
                 }
             } catch (Exception e) {
-                LogUtil.e(TAG, "Create " + mThreadName + " fail");
-                e.printStackTrace();
+                // ★ 2026-12-04 五修：bind 失败最常见的原因是车机上另一个 CarLife 车机端
+                //    App（如 com.baidu.carlifevehicle）已占住同一端口段。日志里直接点明。
+                LogUtil.e(TAG, "Create " + mThreadName + " fail on port " + port
+                        + " (another CarLife host app may hold it): " + e);
             }
         }
 
@@ -586,25 +642,97 @@ public class AOAConnectManager {
         @Override
         public void run() {
             LogUtil.d(TAG, "Begin to listen in " + mThreadName);
-            try {
-                if (null != mServerSocket && isRunning) {
-                    mSocket = mServerSocket.accept();
-                    if (null == mSocket) {
-                        LogUtil.d(TAG, "One client connected fail: " + mThreadName);
-                    }
-                    LogUtil.d(TAG, "One client connected in " + mThreadName);
-                    mSocket.setTcpNoDelay(true);
-                    mSocket.setSendBufferSize(SEND_BUFFER_SIZE);
-                    mSocket.setReceiveBufferSize(RECEIVE_BUFFER_SIZE);
-
-                    mInputStream = new BufferedInputStream(mSocket.getInputStream());
-                    mOutputStream = new BufferedOutputStream(mSocket.getOutputStream());
+            // ★ 2026-12-04 五修：一条通道要能在同一个端口上反复服务多轮会话。
+            //   旧实现只 accept 一次，客户端一断线程就退出 —— 之后 CarlifePlusLink 的
+            //   重连全落到一个没人 accept 的 ServerSocket 上（Round N could not be
+            //   established / 0 字节），只有重启进程或 USB 重新枚举才能恢复。
+            while (isRunning) {
+                if (!acceptOne()) {
+                    break;
                 }
-            } catch (Exception e) {
-                LogUtil.e(TAG, "Get Exception in " + mThreadName);
-                e.printStackTrace();
-                return;
+                readCurrentClient();
+                closeClient();
             }
+            clearSelfReference();
+            LogUtil.d(TAG, mThreadName + " exited (running=" + isRunning + ")");
+        }
+
+        /** accept 下一个回环客户端；返回 false 表示监听已关闭，线程该退出了。 */
+        private boolean acceptOne() {
+            try {
+                if (mServerSocket == null || mServerSocket.isClosed()) {
+                    return false;
+                }
+                mSocket = mServerSocket.accept();
+                if (null == mSocket) {
+                    LogUtil.d(TAG, "One client connected fail: " + mThreadName);
+                    return isRunning;
+                }
+                LogUtil.d(TAG, "One client connected in " + mThreadName);
+                mSocket.setTcpNoDelay(true);
+                mSocket.setSendBufferSize(SEND_BUFFER_SIZE);
+                mSocket.setReceiveBufferSize(RECEIVE_BUFFER_SIZE);
+                mInputStream = new BufferedInputStream(mSocket.getInputStream());
+                mOutputStream = new BufferedOutputStream(mSocket.getOutputStream());
+                return true;
+            } catch (Exception e) {
+                if (!isRunning) {
+                    return false;
+                }
+                LogUtil.e(TAG, mThreadName + " accept failed, retrying: " + e);
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException ie) {
+                    return false;
+                }
+                return isRunning;
+            }
+        }
+
+        /** 关掉当前客户端（保留 ServerSocket，继续 accept 下一轮）。 */
+        private void closeClient() {
+            try {
+                if (mInputStream != null) {
+                    mInputStream.close();
+                }
+            } catch (Exception ignored) {
+            }
+            try {
+                if (mOutputStream != null) {
+                    mOutputStream.close();
+                }
+            } catch (Exception ignored) {
+            }
+            try {
+                if (mSocket != null) {
+                    mSocket.close();
+                }
+            } catch (Exception ignored) {
+            }
+            mInputStream = null;
+            mOutputStream = null;
+            mSocket = null;
+        }
+
+        /** 线程退出时清掉外层引用，startSocketReadThread() 才能重建。 */
+        private void clearSelfReference() {
+            if (mSocketReadThread == this) {
+                mSocketReadThread = null;
+            } else if (mSocketReadVideoThread == this) {
+                mSocketReadVideoThread = null;
+            } else if (mSocketReadAudioThread == this) {
+                mSocketReadAudioThread = null;
+            } else if (mSocketReadAudioTTSThread == this) {
+                mSocketReadAudioTTSThread = null;
+            } else if (mSocketReadAudioVRThread == this) {
+                mSocketReadAudioVRThread = null;
+            } else if (mSocketReadTouchThread == this) {
+                mSocketReadTouchThread = null;
+            }
+        }
+
+        /** 服务当前客户端：按帧读回环 TCP，写进 USB bulk，直到对端关闭或出错。 */
+        private void readCurrentClient() {
             try {
                 while (mSocket != null && isRunning) {
                     if (!mSocket.isConnected()) {

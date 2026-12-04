@@ -83,7 +83,7 @@ object CarLifePlusBridge {
      */
     @JvmStatic
     @JvmOverloads
-    fun start(target: String? = null, localAoa: Boolean = false) {
+    fun start(target: String? = null, localAoa: Boolean = false, portOffset: Int = 0) {
         if (link?.isRunning() == true) {
             Log.e(TAG, "start: session already running")
             return
@@ -115,6 +115,13 @@ object CarLifePlusBridge {
             }
         })
         decoder = dec
+        // ★ 2026-12-04：AOA 档 Surface 常常先于本桥绑定（Activity 先 surfaceCreated、
+        //   配件会话几百毫秒后才建好），那时 decoder 还是 null，bindSurface 里的
+        //   decoder?.start(s) 就落空了 —— 数据/音频全通、屏幕全黑就是这个。这里补绑一次。
+        surface?.let { s ->
+            Log.e(TAG, "start: re-attaching existing surface ${surfaceW}x${surfaceH} to decoder")
+            dec.start(s)
+        }
 
         val stream = AvcStream { annexB, ts, chunks ->
             dec.feed(annexB)
@@ -190,6 +197,9 @@ object CarLifePlusBridge {
             lk.setTarget(target ?: "127.0.0.1", 3000)
             lk.setPeerMode(false)
             lk.setListenMode(false)
+            // ★ 2026-12-04 五修：AOA 泵用私有端口段（默认 +10000），避开别的 CarLife 车机端 App。
+            lk.setPortOffset(portOffset)
+            Log.e(TAG, "AOA local pump port offset = +" + portOffset)
         } else {
             if (target != null) {
                 lk.setTarget(target, 3000)
@@ -228,7 +238,16 @@ object CarLifePlusBridge {
      */
     @JvmStatic
     fun startAtLocalhost() {
-        start(null, true)
+        start(null, true, 0)
+    }
+
+    /**
+     * USB AOA 入口（★ 2026-12-04 五修）：portOffset 必须与 AOA 泵的实际端口段一致
+     * （AOAConnectManager.setPortOffset），否则会在 7240 组上连到别人的 CarLife 车机端。
+     */
+    @JvmStatic
+    fun startAtLocalhost(portOffset: Int) {
+        start(null, true, portOffset)
     }
 
     /** 停会话并释放解码器。 */
