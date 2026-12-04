@@ -92,6 +92,13 @@ class ConnectionSetupFragment : Fragment() {
                 text(option, hint, 16)
             }
         }
+        // 第三种连接方式（2026-12-05）：HiCar 走 USB 有线，入口独立于无线的两档。
+        card(root, getString(R.string.setup_hicar_title)) { box ->
+            text(box, getString(R.string.setup_hicar_hint), 16)
+            button(box, getString(R.string.setup_hicar_open)) {
+                startActivity(android.content.Intent(requireContext(), com.qplay.hicar.HiCarActivity::class.java))
+            }
+        }
         if (pendingCarHotspotSetup || (settings.wifiConnectionMode == 3 && settings.nativeApTransport == 1)) {
             card(root, getString(R.string.setup_configure_hotspot)) { box ->
                 // iCAR03（2026-11-29 用户决策）：车载热点是备选方式 —— 部分手机（如 OPPO Car+）连接时

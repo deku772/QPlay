@@ -86,3 +86,17 @@
 - **构建前置**：`third_party/openhc/local.properties` 写 `sdk.dir=D:/Android`（该文件被 submodule 的 .gitignore 忽略），
   或在环境里导出 `ANDROID_HOME=D:/Android`。
 - 已验证 `./gradlew :app:assembleGithubDebug` 通过（OpenHC 的 core/platform 与本应用一起编译）。
+
+## 有线接收链路（已完成，2026-12-05）
+
+- `source/app/src/main/java/com/qplay/hicar/` 已移植 OpenHC app 侧的有线链路（`ConnectionController`、`ConnectionState`、
+  `AudioOutput`/`AudioCapture`/`MicInput`、`MediaKeys`、`ReplugGate`、`UsbAutoConnect`、`ConnectionService` 等），
+  core/platform 的 `io.github.gcbond.openhc.*` 依赖保持原样，不复制。
+- 身份资产：从已装的 OpenHC 0.3.0 里取出 `assets/openhc-identity.json`，放进 QPlay 的 assets（已加入 `.gitignore`，
+  不进公开仓库）。缺这个文件时页面会提示「缺少 HiCar 身份文件」。
+- 清单：`HiCarActivity`、`ConnectionService`（connectedDevice 前台服务）、指向 `MainActivity` 的
+  `UsbAttachAlias`（Huawei 4817 / Honor 13211 的 USB 过滤器）、`res/xml/usb_device_filter.xml`。
+- 入口：连接设置页在两种无线方式之后新增「HiCar（USB 有线，实验）」卡片，按钮进入 `HiCarActivity`；
+  该页负责 VPN 授权、状态提示、配对码、`ProjectionView` 投屏与触摸转发。
+- 已实测（Redmi K20 Pro，`QPlay-0.5.5-debug`）：入口可进入、页面显示「请插上手机」、前台服务正常启动、
+  已授权 VPN appop，未出现崩溃。**真正的 HiCar 会话还需要华为/荣耀手机插线实测**（用户 2026-12-06 提供）。

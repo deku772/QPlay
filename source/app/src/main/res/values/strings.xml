@@ -1178,4 +1178,7 @@
     <string name="mode_carplay_desc">苹果 CarPlay（iPhone）</string>
     <string name="carlife_connecting">正在连接百度 CarLife…</string>
     <string name="carlife_no_device">等待手机 USB 连接…</string>
+    <string name="setup_hicar_title">HiCar（USB 有线，实验）</string>
+    <string name="setup_hicar_hint">用 USB 数据线连接华为 / 荣耀手机，QPlay 作为 HiCar 车机端接收投屏。此方式与上面两种无线方式相互独立。</string>
+    <string name="setup_hicar_open">进入 HiCar 连接</string>
 </resources>

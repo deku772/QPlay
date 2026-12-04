@@ -9,6 +9,7 @@ include(":app", ":contract")
 includeBuild("../third_party/openhc") {
     dependencySubstitution {
         substitute(module("com.qplay:openhc-platform")).using(project(":platform"))
+        substitute(module("com.qplay:openhc-session")).using(project(":core:session"))
     }
 }
 

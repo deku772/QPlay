@@ -1084,4 +1084,7 @@
     <string name="device_info_share_failed">沒有可用的分享應用</string>
     <string name="device_info_refreshed">已重新整理</string>
     <string name="setup_developer_wechat">微信公眾號：輕消息</string>
+    <string name="setup_hicar_title">HiCar（USB 有線，實驗）</string>
+    <string name="setup_hicar_hint">用 USB 傳輸線連接華為 / 榮耀手機，QPlay 作為 HiCar 車機端接收投屏。此方式與上面兩種無線方式相互獨立。</string>
+    <string name="setup_hicar_open">進入 HiCar 連線</string>
 </resources>

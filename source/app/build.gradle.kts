@@ -363,6 +363,7 @@ dependencies {
     // ★ HiCar 第三种连接方式（OpenHC，AGPL-3.0）：见 settings.gradle.kts 的 includeBuild。
     //   只依赖安卓适配层，协议核心 core:* 由它 api 传递进来。
     implementation("com.qplay:openhc-platform")
+    implementation("com.qplay:openhc-session")
 
     // ── CarPlay 接收端协议栈（2026-12-03 从 DiPlay / xcertplay 移植，GPL-3.0）───────────
     // bouncycastle：P-256 / Ed25519 / X25519 曲线运算，MFi 签名与 AirPlay 配对全靠它。

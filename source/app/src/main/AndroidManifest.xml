@@ -511,5 +511,34 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+
+        <!-- HiCar wired receiver entry page (third connection mode). Not exported. -->
+        <activity
+            android:name="com.qplay.hicar.HiCarActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboardHidden"
+            android:theme="@style/ProjectionTheme" />
+
+        <!-- HiCar wired receiver: foreground service that keeps the socket alive while projecting. -->
+        <service
+            android:name="com.qplay.hicar.ConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- HiCar plug-in entry: the system starts MainActivity through this alias when a Huawei /
+             Honor phone is attached, so the receiver only wakes up for phones it can talk to. -->
+        <activity-alias
+            android:name="com.andrerinas.openheadunit.main.UsbAttachAlias"
+            android:targetActivity="com.andrerinas.openheadunit.main.MainActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_device_filter" />
+        </activity-alias>
     </application>
 </manifest>
