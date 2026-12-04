@@ -18,7 +18,7 @@ import com.qplay.app.update.UpdateChecker
 import android.os.SystemClock
 import java.io.File
 
-class App : Application() {
+class App : com.qplay.hicar.HiCarApp() {
 
     private val component: AppComponent by lazy {
         AppComponent(this)

@@ -540,5 +540,36 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_device_filter" />
         </activity-alias>
+        <!--
+            无线投屏的前台服务：只由本应用自己启动。
+        -->
+        <service
+            android:name="com.qplay.hicar.wireless.WirelessService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- 开机自动打开（设置里的开关启停它，默认停用）：开机广播只有系统能发。 -->
+        <receiver
+            android:name="com.qplay.hicar.startup.BootStartReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+            蓝牙连上自动连接：手机经典蓝牙连上 / 断开车机时由系统广播叫醒；设置里打开「蓝牙连上自动连接」
+            （且没开「只用数据线连接」）时才启用。广播只有系统能发。
+        -->
+        <receiver
+            android:name="com.qplay.hicar.wireless.BluetoothConnectionReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
