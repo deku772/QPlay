@@ -499,6 +499,10 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))
         }
+        // 第三种连接方式（2026-12-05）：HiCar 走 USB 有线，独立入口，不与 CarLink/CarPlay 的 Tab 混在一起。
+        view.findViewById<View>(R.id.hicar_button)?.setOnClickListener {
+            startActivity(Intent(requireContext(), com.qplay.hicar.HiCarActivity::class.java))
+        }
         // 软件更新检测升级（iCAR03，2026-11-28 用户要求）：首页直达，与设置页共用
         // UpdatePromptController（会话门禁/in-flight 守卫/不可取消进度框/下载安装全在一处）。
         updateController = UpdatePromptController(object : UpdatePromptController.Host {
