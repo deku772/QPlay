@@ -17,7 +17,7 @@ object UpdatePrompter {
 
     /** Release 页链接（tag = v{versionName}，发版硬约束）。 */
     fun releasePageUrl(versionName: String): String =
-        "https://gitee.com/deku772/MiAuto/releases/tag/v$versionName"
+        "https://gitee.com/deku772/QPlay/releases/tag/v$versionName"
 
     /**
      * 发现新版本对话框：远端 versionName、Release 页链接、「下载并安装」/「稍后」。

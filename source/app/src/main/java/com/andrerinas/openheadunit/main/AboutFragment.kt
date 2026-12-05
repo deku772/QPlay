@@ -20,7 +20,7 @@ class AboutFragment : Fragment() {
         /** 主仓库（GitHub）：问题反馈、Issues 与 Release 都指向这里。 */
         private const val REPO_URL = "https://github.com/deku772/QPlay"
         /** 国内镜像（Gitee）：应用内检查更新与 Release 资产走这里。 */
-        private const val MIRROR_URL = "https://gitee.com/deku772/MiAuto"
+        private const val MIRROR_URL = "https://gitee.com/deku772/QPlay"
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
