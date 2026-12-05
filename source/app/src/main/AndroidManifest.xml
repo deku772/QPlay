@@ -518,7 +518,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboardHidden"
-            android:theme="@style/ProjectionTheme" />
+            android:theme="@style/AppTheme" />
 
         <!-- HiCar wired receiver: foreground service that keeps the socket alive while projecting. -->
         <service

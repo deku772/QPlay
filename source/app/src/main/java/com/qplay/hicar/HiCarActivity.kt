@@ -106,7 +106,8 @@ class HiCarActivity : ComponentActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        // 背景交给 AppTheme 的 windowBackground，避免 HiCar 页像一块突兀的黑盒。
+        val root = FrameLayout(this)
         projection = ProjectionView(this).apply {
             visibility = View.GONE
             onInput = { input ->
@@ -118,6 +119,36 @@ class HiCarActivity : ComponentActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
 
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(24, 0, 24, 0)
+        }
+        topBar.addView(
+            TextView(this).apply {
+                text = "\u2190"
+                textSize = 26f
+                setTextColor(ContextCompat.getColor(context, com.andrerinas.openheadunit.R.color.brand_teal))
+                setPadding(0, 0, 24, 0)
+                setOnClickListener { finish() }
+                contentDescription = "返回"
+            },
+        )
+        topBar.addView(
+            TextView(this).apply {
+                text = "HiCar"
+                textSize = 20f
+                setTextColor(ContextCompat.getColor(context, com.andrerinas.openheadunit.R.color.text_primary))
+            },
+        )
+        root.addView(
+            topBar,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (56 * resources.displayMetrics.density).toInt(),
+            ).apply { gravity = Gravity.TOP },
+        )
+
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -125,10 +156,10 @@ class HiCarActivity : ComponentActivity() {
         }
         overlay.addView(
             TextView(this).apply {
-                setTextColor(Color.WHITE)
-                textSize = 26f
+                setTextColor(ContextCompat.getColor(context, com.andrerinas.openheadunit.R.color.text_primary))
+                textSize = 18f
                 gravity = Gravity.CENTER
-                text = "HiCar"
+                text = "连接方式"
             },
         )
         overlay.addView(
@@ -283,6 +314,11 @@ class HiCarActivity : ComponentActivity() {
                 runOnUiThread { startWired() }
             }
         }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(usbAttachReceiver) }
+        super.onDestroy()
     }
 
     private fun switchMode(target: Mode) {
