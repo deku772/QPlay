@@ -60,7 +60,7 @@
     <string name="cast_res_changed">Resolution changed — reconnect to apply.</string>
     <!-- 热点控制工具分发（iCAR03，2026-11-17）：APK 内置 assets，点击即装/拉起。 -->
 
-    <string name="hotspot_open_system_settings">Open system hotspot settings</string>
+    <string name="hotspot_open_system_settings">Hotspot settings</string>
     <string name="da_connecting">Connecting to your phone…</string>
     <string name="da_connected">Phone connected</string>
     <string name="da_pin">Pairing code: %1$s</string>
@@ -69,7 +69,7 @@
     <string name="da_hint">Keep Bluetooth and Wi-Fi on. Open Xiaomi CarWith, OPPO Car+ or vivo Jovi InCar on your phone, tap this car, then check the pairing code shown here.</string>
     <!-- 无线/有线 Tab（iCAR03，2026-11-17）：无线为主，USB 为备用通道。 -->
     <string name="link_mode_wireless">Wireless</string>
-    <string name="link_mode_usb">USB cable</string>
+    <string name="link_mode_usb">Wired</string>
     <string name="link_mode_usb_hint">USB fallback is on: connect a data cable between the phone and the car’s data port and the wired link starts by itself — no pairing code. Wireless keeps running in parallel.</string>
     <string name="da_wireless">QPlay CARLINK · CARWITH / CAR+ / JOVI</string>
     <string name="da_usb">Pair via Bluetooth</string>
@@ -108,9 +108,9 @@
     <string name="da_settings_subtitle">Tune your display, sound and connection.</string>
     <string name="da_bluetooth_music">Music through car Bluetooth</string>
     <string name="da_bluetooth_music_hint">Keep music with the car’s Bluetooth player. QPlay leaves its audio focus alone; navigation and assistant audio remain available. Reconnect after changing this.</string>
-    <string name="cast_fps_quick">Cast FPS</string>
-    <string name="cast_fps_30">30 fps</string>
-    <string name="cast_fps_60">60 fps</string>
+    <string name="cast_fps_quick">FPS</string>
+    <string name="cast_fps_30">30fps</string>
+    <string name="cast_fps_60">60fps</string>
     <string name="da_legal">QPlay is an independent third-party open-source project, built on DiAuto Pro and Open Headunit. It is not affiliated with, authorized by or endorsed by BYD, ICCOA, Google, Xiaomi, OPPO, vivo or their trademark owners. ICCOA CarLink is an in-car connectivity standard jointly initiated by Xiaomi, OPPO and vivo; Xiaomi CarWith, OPPO Car+ and vivo Jovi InCar are its three phone-side front ends, and QPlay is an independent receiver for it on the car side. All names and trademarks belong to their respective owners. This project is provided for learning and technical exchange only. Do not use it commercially. You are responsible for any consequences of its use.</string>
     <string name="hotspot_ap_off_notice">Car hotspot mode: the hotspot is OFF. Turn it on and pin it (system settings or the hotspot control tool), then come back to connect.</string>
     <string name="hotspot_ap_unknown_notice">Car hotspot mode: this head unit does not report the hotspot state. Please confirm it is ON and pinned in system settings.</string>
@@ -123,6 +123,19 @@
     <string name="home_carplay_check">Connect CarPlay</string>
     <string name="home_rotate_toast_landscape">Switched to landscape — the cast canvas follows on the next connection.</string>
     <string name="home_rotate_toast_portrait">Switched to portrait — the cast canvas follows on the next connection.</string>
+    <!-- 2026-12-05 用户要求：设置拆成「通用设置」+「模式设置」（HiCar / CarLink / CarPlay 各自名下）。 -->
+    <string name="da_general_settings">General settings</string>
+    <string name="da_general_settings_hint">Connection, device info and permissions.</string>
+    <string name="da_mode_settings">Mode settings</string>
+    <string name="da_mode_settings_hint">Options specific to the current projection mode.</string>
+    <string name="mode_settings_hicar">HiCar settings</string>
+    <string name="mode_settings_hicar_hint">Wired / wireless, car hotspot, band and Bluetooth address.</string>
+    <string name="mode_settings_carlink">CarLink settings</string>
+    <string name="mode_settings_carlink_hint">Connection method, resolution and frame rate.</string>
+    <string name="mode_settings_carplay">CarPlay settings</string>
+    <string name="carplay_steps_title">Pairing steps</string>
+    <string name="mode_settings_carplay_hint">iPhone Bluetooth pairing steps and hotspot tips.</string>
+    <string name="hicar_bt_address_invalid">Invalid Bluetooth address format, expected AA:BB:CC:DD:EE:FF</string>
     <!-- 三模式各自的档位说明：切模式时同步换掉，并据此显示/隐藏对应的 Tab。 -->
     <string name="mode_hint_carlink">ICCOA CarLink (Xiaomi / OPPO / vivo) · wireless or USB · 2K / 1080p · 30 / 60 fps</string>
     <string name="mode_hint_carlife">Baidu CarLife (Android) · wireless (same Wi-Fi) or USB cable (AOA) · resolution negotiated by the phone</string>

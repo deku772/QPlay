@@ -9,22 +9,22 @@ import android.content.res.Configuration
 import android.os.Build
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.app.BaseActivity
+import com.andrerinas.openheadunit.utils.LocaleHelper
 import com.andrerinas.openheadunit.utils.Settings
+import com.andrerinas.openheadunit.utils.UiAutoScale
 import com.andrerinas.openheadunit.utils.SystemUI
 
 class SettingsActivity : BaseActivity() {
 
     override fun attachBaseContext(newBase: Context) {
-        val settings  = Settings(newBase)
-        val scale = settings.uiScaleSettingsPercent / 100.0f
-        if (scale != 1.0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            val cfg = Configuration(newBase.resources.configuration)
-            val metrics = newBase.resources.displayMetrics
-            cfg.densityDpi = (metrics.densityDpi * scale).toInt()
-            val ctx = newBase.createConfigurationContext(cfg)
-            super.attachBaseContext(ctx)
+        // 2026-12-05：设置页（SettingsActivity 独立进程窗口）同样按屏幕自动缩放，
+        // 手动 uiScaleSettingsPercent 乘在自动系数上（与首页 uiScaleHomePercent 各自独立）。
+        val settings = Settings(newBase)
+        val wrapped = LocaleHelper.wrapContext(newBase)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+            super.attachBaseContext(UiAutoScale.wrapContext(wrapped, settings.uiScaleSettingsPercent))
         } else {
-            super.attachBaseContext(newBase)
+            super.attachBaseContext(wrapped)
         }
     }
 

@@ -36,7 +36,9 @@ import android.content.res.Configuration
 import com.andrerinas.openheadunit.utils.ScreenOrientationLock
 import com.andrerinas.openheadunit.utils.Settings
 import android.os.SystemClock
+import com.andrerinas.openheadunit.utils.LocaleHelper
 import com.andrerinas.openheadunit.utils.OwnScreenStart
+import com.andrerinas.openheadunit.utils.UiAutoScale
 import com.andrerinas.openheadunit.utils.ProjectionMode
 import com.andrerinas.openheadunit.utils.SystemUI
 import com.bumptech.glide.Glide
@@ -106,16 +108,14 @@ class MainActivity : BaseActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        val settings  = Settings(newBase)
-        val scale = settings.uiScaleHomePercent / 100.0f
-        if (scale != 1.0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            val cfg = Configuration(newBase.resources.configuration)
-            val metrics = newBase.resources.displayMetrics
-            cfg.densityDpi = (metrics.densityDpi * scale).toInt()
-            val ctx = newBase.createConfigurationContext(cfg)
-            super.attachBaseContext(ctx)
+        // 2026-12-05：整体 UI 随屏幕自动缩放（手机小屏自动缩小，车机大屏原样），
+        // 用户手动缩放百分比在其上乘。设置页与首页同属本 Activity，一并生效。
+        val settings = Settings(newBase)
+        val wrapped = LocaleHelper.wrapContext(newBase)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+            super.attachBaseContext(UiAutoScale.wrapContext(wrapped, settings.uiScaleHomePercent))
         } else {
-            super.attachBaseContext(newBase)
+            super.attachBaseContext(wrapped)
         }
     }
 

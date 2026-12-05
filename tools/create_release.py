@@ -133,6 +133,7 @@ def main():
     ap = argparse.ArgumentParser(description="创建 / 复用 Gitee Release 并上传 MiAuto 发布包")
     ap.add_argument("--version", help="versionName，例如 0.1.8.1（缺省读 build.gradle.kts）")
     ap.add_argument("--repo", default=DEFAULT_REPO, help="owner/repo，默认 %s" % DEFAULT_REPO)
+    ap.add_argument("--apk-prefix", default="MiAuto", help="发布包文件名前缀（QPlay 仓库传 QPlay）")
     ap.add_argument("--target", help="tag 指向的分支或提交，默认当前 HEAD")
     ap.add_argument("--name", help="Release 标题，默认纯版本号 tag（如 v0.1.11.1），不加任何后缀")
     ap.add_argument("--dry-run", action="store_true", help="只校验本地文件与远端状态，不写任何东西")
@@ -146,9 +147,9 @@ def main():
     if not owner or not repo:
         return die("--repo 需要 owner/repo 形式")
 
-    apk = os.path.join(OUT_DIR, "MiAuto-%s.apk" % version)
-    debug_apk = os.path.join(OUT_DIR, "MiAuto-%s-debug.apk" % version)
-    floating_apk = os.path.join(OUT_DIR, "MiAuto-%s-floating.apk" % version)
+    apk = os.path.join(OUT_DIR, "%s-%s.apk" % (args.apk_prefix, version))
+    debug_apk = os.path.join(OUT_DIR, "%s-%s-debug.apk" % (args.apk_prefix, version))
+    floating_apk = os.path.join(OUT_DIR, "%s-%s-floating.apk" % (args.apk_prefix, version))
     notes = os.path.join(NOTES_DIR, "%s.md" % tag)
 
     # ---- 本地校验：缺文件或校验值对不上就不发，避免把错的包传上去 ----
@@ -156,12 +157,12 @@ def main():
         if not os.path.isfile(path):
             return die("缺少文件：%s" % os.path.relpath(path, ROOT))
     actual = sha256_of(apk)
-    recorded = recorded_sha(version)
+    recorded = recorded_sha("%s-%s.apk" % (args.apk_prefix, version))
     if recorded is None:
-        return die("缺少校验值文件：releases/MiAuto-%s.apk.sha256" % version)
+        return die("缺少校验值文件：releases/%s-%s.apk.sha256" % (args.apk_prefix, version))
     if actual != recorded:
         return die("发布包与校验值不一致\n  包  ：%s\n  记录：%s\n"
-                   "  重新出包后请同步更新 releases/MiAuto-%s.apk.sha256"
+                   "  重新出包后请同步更新 releases/%s-%s.apk.sha256" % (args.apk_prefix, version)
                    % (actual, recorded, version))
 
     print("版本      %s（tag %s）" % (version, tag))
