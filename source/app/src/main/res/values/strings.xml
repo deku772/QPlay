@@ -1175,6 +1175,7 @@
     <string name="mode_carlife">CarLife</string>
     <string name="mode_carlife_desc">百度 CarLife（安卓手机）</string>
     <string name="mode_carplay">CarPlay</string>
+    <string name="mode_hicar">HiCar</string>
     <string name="mode_carplay_desc">苹果 CarPlay（iPhone）</string>
     <string name="carlife_connecting">正在连接百度 CarLife…</string>
     <string name="carlife_no_device">等待手机 USB 连接…</string>

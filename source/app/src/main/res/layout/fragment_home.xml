@@ -171,6 +171,20 @@
                     android:textAllCaps="false"
                     android:textColor="@color/da_text"
                     android:textSize="15sp" />
+
+                <!-- HiCar 是第三种连接方式（2026-12-05 用户要求）：与 CarLink/CarPlay 并排做 Tab，样式完全一致；
+                     点它进入 HiCar 独立页面（有线 USB / 无线扫码），不参与本页的投屏模式切换。 -->
+                <Button
+                    android:id="@+id/mode_hicar"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/da_surface"
+                    android:text="@string/mode_hicar"
+                    android:textAllCaps="false"
+                    android:textColor="@color/da_text"
+                    android:textSize="15sp" />
             </LinearLayout>
 
             <TextView
@@ -661,18 +675,6 @@
                     app:backgroundTint="@color/da_accent"
                     app:cornerRadius="16dp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/hicar_button"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:text="@string/home_hicar"
-                    android:textAllCaps="false"
-                    android:textSize="16sp"
-                    app:cornerRadius="16dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/exit_button"
