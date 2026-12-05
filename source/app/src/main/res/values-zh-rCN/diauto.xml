@@ -93,7 +93,7 @@
     <string name="home_rotate_toast_portrait">已切换为竖屏 —— 投屏画布同步，下次连接即按新方向协商。</string>
     <string name="mode_hint_carlink">ICCOA 车联（小米 / OPPO / vivo）· 无线或 USB · 2K / 1080p · 30 / 60 帧</string>
     <string name="mode_hint_carlife">百度 CarLife（安卓手机）· 无线（同一 Wi-Fi）或 USB 数据线（AOA）· 分辨率由手机端协商</string>
-    <string name="mode_hint_carplay">苹果 CarPlay（iPhone 零安装）· 第一步必须先在 iPhone 设置 → 蓝牙与车机配对，并在车机确认配对请求；配对成功后才进入后续无线连接 · MFi 认证由内置软件模拟（无需认证芯片）</string>
+    <string name="mode_hint_carplay">苹果 CarPlay（iPhone 零安装）· 先在 iPhone「设置 → 蓝牙」与车机配对 · 车机没有 Wi-Fi Direct 时自动复用「车机热点」：请先在车机设置里打开热点，iPhone 连上该热点后即可发现车机 · MFi 认证由内置软件模拟</string>
     <string name="mode_switched">已切换到 %1$s</string>
     <string name="da_hint_carlife">百度 CarLife：无线 —— 手机开热点、车机连上同一个 Wi-Fi，手机端打开 CarLife 即自动连；有线 —— 把手机插到车机数据口。车机侧不需要配对码。</string>
     <string name="da_hint_carlife_wireless">百度 CarLife 无线：本机 Wi-Fi 地址 %1$s。手机要连到同一个 Wi-Fi（或让车机连上手机热点），然后在手机端打开 CarLife，它会往本机 UDP 7999 发广播，收到即自动连接。</string>

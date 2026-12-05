@@ -629,12 +629,16 @@ class HomeFragment : Fragment() {
                 highlightModeButton(mode)
                 updateModeHint(mode)
                 applyModeVisibility(mode)
+                // 从 HiCar 面板切回同一个 Tab 时，link_action_row 是被 applyHiCarVisibility() 收起的；
+                // 这里不多画一次，「打开投屏 / 断开连接」就会一直不出现（用户 2026-12-05 反馈）。
+                render(app.icocaBridge.state.value)
                 return
             }
         }
         if (mode == currentMode) {
             // 重复点同一个模式：当作「重试一次」，但仍然不打断正在跑的会话。
             AppLog.i("HomeFragment: mode already $mode — ignoring")
+            render(app.icocaBridge.state.value)
             return
         }
         val previous = currentMode
@@ -955,7 +959,13 @@ class HomeFragment : Fragment() {
                     openCarPlayProjection()
                     return@setOnClickListener
                 }
-                ProjectionMode.CARLINK -> Unit
+                ProjectionMode.CARLINK -> {
+                    // 已连上时这颗按钮是「打开投屏」：回到正在跑的投屏页，不重连。
+                    if (app.icocaBridge.state.value.phase == IcocaBridge.Phase.Connected) {
+                        openProjection()
+                        return@setOnClickListener
+                    }
+                }
             }
             when (app.icocaBridge.state.value.phase) {
                 IcocaBridge.Phase.WaitingForHotspot -> (activity as? MainActivity)?.retryLinkStart()
@@ -1093,11 +1103,15 @@ class HomeFragment : Fragment() {
         view.findViewById<View>(R.id.wifi_button)?.visibility =
             if (carlink && connected) View.VISIBLE else View.GONE
 
-        // 「打开投屏」与「断开连接」各占一半：CarLife 档两颗按钮常驻（无会话时断开置灰）。
-        view.findViewById<View>(R.id.disconnect_button)?.visibility =
-            if (currentMode == ProjectionMode.CARLIFE) View.VISIBLE
-            else if (carlink && connected) View.VISIBLE
-            else View.GONE
+        // 「打开投屏」与「断开连接」各占一半，常驻显示（用户 2026-12-05：切 Tab 后不能消失）。
+        // 没有会话时「断开连接」置灰，而不是整颗藏起来。
+        view.findViewById<View>(R.id.disconnect_button)?.visibility = View.VISIBLE
+        if (currentMode == ProjectionMode.CARLINK) {
+            view.findViewById<View>(R.id.disconnect_button)?.let { btn ->
+                btn.isEnabled = connected
+                btn.alpha = if (connected) 1f else 0.45f
+            }
+        }
 
         val stopped = state.phase == IcocaBridge.Phase.Disconnected
         val waitingHotspot = state.phase == IcocaBridge.Phase.WaitingForHotspot
@@ -1114,9 +1128,14 @@ class HomeFragment : Fragment() {
                     else R.string.da_open
                 )
             } else {
-                button.visibility = if (stopped || waitingHotspot || hotspotReady) View.VISIBLE else View.GONE
+                // CarLink：按钮常驻。连上时它就是「打开投屏」，没连上才是「重新连接」。
+                button.visibility = View.VISIBLE
                 (button as? TextView)?.setText(
-                    if (waitingHotspot) R.string.hotspot_gate_open_settings else R.string.da_reconnect
+                    when {
+                        waitingHotspot -> R.string.hotspot_gate_open_settings
+                        connected -> R.string.da_open
+                        else -> R.string.da_reconnect
+                    }
                 )
             }
         }

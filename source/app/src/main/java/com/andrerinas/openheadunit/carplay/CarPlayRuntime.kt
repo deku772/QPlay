@@ -282,12 +282,40 @@ object CarPlayRuntime {
             }
         }
 
+        // 2026-12-05 用户反馈 iCAR03 上 Wi-Fi Direct 起不来（老车机没有 P2P，CarLink 早上
+        // 也改成了「手动开车机热点 + 手机加入」）。这里复用 QPlay「连接设置 → 车载热点」
+        // 的选择：选了车机热点就用 MANUAL 模式（不再自己开 P2P 组），否则保持 Wi-Fi Direct。
+        val qplay = com.andrerinas.openheadunit.utils.Settings(app)
+        val manualHotspot = qplay.wifiConnectionMode == 3 &&
+            qplay.nativeApTransport == 1 &&
+            qplay.hotspotSsid.isNotBlank()
+        val manualSsid = if (manualHotspot) qplay.hotspotSsid else null
+        val manualPassphrase = if (manualHotspot) qplay.hotspotPassword.ifBlank { null } else null
+        Log.i(
+            TAG,
+            if (manualHotspot) {
+                "CarPlay 热点：车机自带热点模式（ssid=${qplay.hotspotSsid}，密码${if (manualPassphrase == null) "无" else "已配置"}）"
+            } else {
+                "CarPlay 热点：Wi-Fi Direct（P2P）模式"
+            }
+        )
+
         val config = CarPlayRuntimeConfig(
             mfiTarget = MfiTarget.LOCAL,
             transport = CarPlayTransport.WIRELESS,
             // Wi-Fi Direct 建组：普通 App 就能拿到 AP 能力，不需要系统签名或 root。
             // iPhone 会以 STA 身份加入这个组，之后 mDNS 发现 + RTSP 建流。
-            wirelessHotspotMode = WirelessHotspotMode.WIFI_P2P,
+            // 车机热点模式（MANUAL）则直接复用用户在系统设置里开好的热点，不自建网络。
+            wirelessHotspotMode =
+                if (manualHotspot) com.shilapi.xcertplay.orchestration.WirelessHotspotMode.MANUAL
+                else WirelessHotspotMode.WIFI_P2P,
+            manualHotspotSsid = manualSsid,
+            manualHotspotPassphrase = manualPassphrase,
+            manualHotspotBand = com.shilapi.xcertplay.orchestration.ManualHotspotBand.AUTO,
+            manualHotspotChannel = 0,
+            manualHotspotSecurity =
+                if (manualPassphrase == null) com.shilapi.xcertplay.orchestration.ManualHotspotSecurity.OPEN
+                else com.shilapi.xcertplay.orchestration.ManualHotspotSecurity.WPA2,
             identification = Iap2IdentificationConfig(
                 name = "QPlay",
                 modelIdentifier = "QPlay1,1",
@@ -297,7 +325,7 @@ object CarPlayRuntime {
                 hardwareVersion = "1.0",
                 carPlayUsbInterfaceNumber = 0,
                 language = "zh",
-                wireless = Iap2WirelessIdentification(btMac, ssid),
+                wireless = Iap2WirelessIdentification(btMac, manualSsid ?: ssid),
             ),
             label = "QPlay",
             hostName = "QPlay",
@@ -337,7 +365,18 @@ object CarPlayRuntime {
             true
         } catch (t: Throwable) {
             Log.e(TAG, "启动失败", t)
-            _state.value = State(failed = true, status = "启动失败：${t.message}")
+            val raw = t.message.orEmpty()
+            // 车机热点模式下 SDK 抛的是英文原因；换成用户能照做的中文，避免「启动失败：The car
+            // hotspot is off…」这种看不懂的提示（用户 2026-12-05 反馈）。
+            val reason = when {
+                raw.contains("car hotspot is off", ignoreCase = true) ->
+                    "车机热点未开启：请先在车机设置里打开热点（名称/密码要与「连接设置 → 车载热点」一致），再回来重试"
+                raw.contains("not connected to", ignoreCase = true) ->
+                    "当前不在车机热点网络上：请先让车机连上自己的热点，再回来重试"
+                raw.isBlank() -> "未知错误"
+                else -> raw
+            }
+            _state.value = State(failed = true, status = "启动失败：$reason")
             teardown()
             false
         }
@@ -501,6 +540,11 @@ object CarPlayRuntime {
                 "留意手机上是否弹出「允许使用 CarPlay」"
         raw.contains("closed before tunnel iAP2 ready", true) ->
             "iPhone 在 Wi-Fi 控制通道就绪前断开了蓝牙。确认 iPhone 解锁亮屏，并在 设置 → 通用 → CarPlay 车载 里允许 QPlay"
+        raw.contains("car hotspot is off", true) ->
+            "车机热点未开启。请先在车机设置里打开热点（名称/密码要与「连接设置 → 车载热点」一致），" +
+                "iPhone 连上该热点后再点「打开投屏」"
+        raw.contains("not connected to", true) ->
+            "车机没连在自己的热点上。请先打开车机热点并让车机连上它，再回来重试"
         raw.contains("First TCP", true) || raw.contains("first tcp", true) ->
             "iPhone 没有发起 AirPlay 连接。确认 iPhone 已加入上面的热点、蓝牙保持开启"
         else -> raw
