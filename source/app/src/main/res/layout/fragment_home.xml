@@ -585,14 +585,6 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/setup_reward_caption"
-                        android:textColor="@color/da_muted"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/setup_developer_wechat"
                         android:textColor="@color/da_text"

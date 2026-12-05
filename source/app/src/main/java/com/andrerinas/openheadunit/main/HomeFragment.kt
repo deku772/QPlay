@@ -813,20 +813,11 @@ class HomeFragment : Fragment() {
             setPadding(pad, pad, pad, pad)
             layoutParams = ViewGroup.LayoutParams(size, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        // 0.3.10：赞助码下面直接给公众号「轻消息」，用户扫码关注即可收到更新与反馈通道。
-        val wechat = TextView(requireContext()).apply {
-            text = getString(R.string.setup_developer_wechat)
-            textSize = 16f
-            setTextColor(ContextCompat.getColor(requireContext(), R.color.da_text))
-            gravity = android.view.Gravity.CENTER
-            setTextIsSelectable(true) // 长按可复制公众号名
-            setPadding(pad, 0, pad, pad)
-        }
+        // 2026-12-05 用户要求：赞赏二维码上面的文字去掉，只留二维码本身（弹窗里也不再挂公众号名）。
         val container = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER_HORIZONTAL
             addView(image)
-            addView(wechat)
         }
         MaterialAlertDialogBuilder(requireContext())
             .setView(container)
