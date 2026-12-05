@@ -63,6 +63,9 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var usbAttachReceiver: BroadcastReceiver
     private lateinit var wireless: WirelessController
     private lateinit var projection: ProjectionView
+
+    /** 当前给画面加的角度（0 或 90），与 [applyContentRotation] 去重。 */
+    private var appliedRotation = 0f
     private lateinit var overlay: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var pinText: TextView
@@ -462,8 +465,37 @@ class HiCarActivity : ComponentActivity() {
         projection.visibility = if (decoder != null) View.VISIBLE else View.GONE
     }
 
+    /**
+     * 2026-12-05 用户反馈：HiCar 横屏时画面是「竖屏显示在横屏里」，再顺时针转 90° 才正常。
+     * 手机端常按自己的固定方向编码，与车机画布方向不一致时，把画面顺时针转 90°，
+     * 再等比放大填满整块画面，避免旋转后留下黑边。
+     */
+    private fun applyContentRotation(videoWidth: Int, videoHeight: Int) {
+        if (videoWidth <= 0 || videoHeight <= 0 || videoWidth == videoHeight) {
+            setContentRotation(0f)
+            return
+        }
+        val pageLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val videoLandscape = videoWidth > videoHeight
+        setContentRotation(if (pageLandscape != videoLandscape) 90f else 0f)
+    }
+
+    private fun setContentRotation(degrees: Float) {
+        if (appliedRotation == degrees) return
+        appliedRotation = degrees
+        projection.rotation = degrees
+        projection.post {
+            val w = projection.width.toFloat()
+            val h = projection.height.toFloat()
+            val scale = if (degrees == 0f || w <= 0f || h <= 0f) 1f else maxOf(w / h, h / w)
+            projection.scaleX = scale
+            projection.scaleY = scale
+        }
+    }
+
     private fun renderWired(state: ConnectionUiState) {
         projection.setVideoSize(state.videoWidth, state.videoHeight)
+        applyContentRotation(state.videoWidth, state.videoHeight)
         val projecting = state.phase == Phase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && state.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
@@ -567,6 +599,7 @@ class HiCarActivity : ComponentActivity() {
     private fun renderWireless(state: WirelessUiState) {
         val proj = state.projection
         projection.setVideoSize(proj.videoWidth, proj.videoHeight)
+        applyContentRotation(proj.videoWidth, proj.videoHeight)
         val projecting = state.phase == WirelessPhase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && proj.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE

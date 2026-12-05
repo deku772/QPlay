@@ -1150,4 +1150,15 @@
     <string name="hicar_hint_common">无线：手机先与车机蓝牙配对，再用 HiCar 扫描投屏页二维码。有线：插上 USB 数据线。</string>
     <string name="hicar_hint_car_hotspot">车机热点：请先在车机设置里打开热点，名称/密码要与「连接设置 → 车载热点」一致；手机需先与车机蓝牙配对。</string>
     <string name="hicar_need_bt">还没有配置车机蓝牙地址，请先填写。</string>
+    <string name="category_hicar">HiCar 连接</string>
+    <string name="hicar_transport">连接方式</string>
+    <string name="hicar_switch_on">开</string>
+    <string name="hicar_switch_off">关</string>
+    <string name="hicar_band_title">车机热点频段</string>
+    <string name="hicar_bt_not_set">未填写</string>
+    <string name="hicar_bt_help">车机蓝牙地址在车机「设置 → 关于本机 / 状态信息」里查看，或 root 后执行 settings get secure bluetooth_address。</string>
+    <string name="hicar_bt_invalid">地址格式不对，应为 AA:BB:CC:DD:EE:FF。</string>
+    <string name="hicar_band_value_24">2.4G</string>
+    <string name="hicar_band_value_5">5G</string>
+    <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
 </resources>

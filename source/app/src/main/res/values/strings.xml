@@ -1206,4 +1206,15 @@
     <string name="hicar_hint_common">Wireless: scan the QR code on the projection page with the phone\'s HiCar. Wired: plug in a USB data cable.</string>
     <string name="hicar_hint_car_hotspot">Car hotspot: turn the hotspot on in the car settings first (name and password must match Connection settings â†’ Car hotspot), and pair the phone with the car Bluetooth.</string>
     <string name="hicar_need_bt">The car Bluetooth address is not set yet. Fill it in before starting.</string>
+    <string name="category_hicar">HiCar</string>
+    <string name="hicar_transport">Connection method</string>
+    <string name="hicar_switch_on">On</string>
+    <string name="hicar_switch_off">Off</string>
+    <string name="hicar_band_title">Car hotspot band</string>
+    <string name="hicar_bt_not_set">Not set</string>
+    <string name="hicar_bt_help">Find the car Bluetooth address under Settings â†’ About / Status, or run (root) settings get secure bluetooth_address.</string>
+    <string name="hicar_bt_invalid">Invalid address; expected AA:BB:CC:DD:EE:FF.</string>
+    <string name="hicar_band_value_24">2.4G</string>
+    <string name="hicar_band_value_5">5G</string>
+    <string name="hicar_hotspot_need_config">ÏÈÔÚ¡¸Á¬½ÓÉèÖÃ ¡ú ³µÔØÈÈµã¡¹ÀïÌîºÃÈÈµãÃû³ÆºÍÃÜÂë</string>
 </resources>

@@ -276,8 +276,14 @@ class HomeFragment : Fragment() {
     private fun setupModeSelection() {
         currentMode = ProjectionMode.current(requireContext())
         updateModeHint(currentMode)
-        highlightModeButton(currentMode)
-        applyModeVisibility(currentMode)
+        // 2026-12-05：HiCar Tab 选中时只能亮 HiCar，不能因为 onResume 又把 CarPlay 点亮。
+        if (hicarSelected) {
+            highlightHiCarButton(true)
+            applyHiCarVisibility()
+        } else {
+            highlightModeButton(currentMode)
+            applyModeVisibility(currentMode)
+        }
         // 必须重画一次：onCreateView 之后的第一次 render 发生在 onResume 之前，那时 currentMode
         // 还是默认值 CARLINK —— 只改高亮不重画的话，重启后会出现「模式按钮选的是 CarLife、
         // 状态和按钮却是 CarLink 的」，看起来就是「选中的模式没保存」。
@@ -317,18 +323,23 @@ class HomeFragment : Fragment() {
     private fun selectHiCar() {
         hicarSelected = true
         highlightHiCarButton(true)
+        applyHiCarVisibility()
+        refreshHicarOptions()
+        (requireActivity().application as? HiCarApp)?.let { renderHiCarInline(it.wireless.state.value) }
+        AppLog.i("HomeFragment: HiCar tab selected")
+    }
+
+    /** HiCar Tab 的可见性收口：收起 CarLink 的档位字段，只显示 HiCar 面板。 */
+    private fun applyHiCarVisibility() {
         val v = view ?: return
-        // CarLink 的档位字段先收起，避免两套设置同时出现在一屏。
         v.findViewById<View>(R.id.block_link_mode)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = View.GONE
+        v.findViewById<View>(R.id.hotspot_row)?.visibility = View.GONE
         v.findViewById<View>(R.id.link_action_row)?.visibility = View.GONE
         v.findViewById<View>(R.id.mode_hint)?.let { (it as TextView).text = getString(R.string.hicar_hint_common) }
         v.findViewById<View>(R.id.block_hicar)?.visibility = View.VISIBLE
-        refreshHicarOptions()
-        (requireActivity().application as? HiCarApp)?.let { renderHiCarInline(it.wireless.state.value) }
-        AppLog.i("HomeFragment: HiCar tab selected")
     }
 
     private fun highlightHiCarButton(on: Boolean) {
@@ -353,40 +364,19 @@ class HomeFragment : Fragment() {
 
     private fun setupHicarPanel() {
         val v = view ?: return
-        val prefs = WirelessPreferences(requireContext())
-        val tabs = v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_transport_tabs)
-        tabs.check(if (prefs.hicarWired) R.id.hicar_transport_wired else R.id.hicar_transport_wireless)
-        tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            prefs.hicarWired = checkedId == R.id.hicar_transport_wired
-            refreshHicarOptions()
-        }
-        v.findViewById<CheckBox>(R.id.hicar_car_hotspot)?.apply {
-            isChecked = prefs.carHotspot
-            setOnCheckedChangeListener { _, checked -> applyHicarCarHotspot(prefs, checked) }
-        }
-        v.findViewById<Button>(R.id.hicar_band_button)?.setOnClickListener {
-            prefs.carHotspotFiveGhz = !prefs.carHotspotFiveGhz
-            refreshHicarOptions()
-        }
-        v.findViewById<Button>(R.id.hicar_bt_button)?.setOnClickListener { editHicarBluetoothAddress() }
+        // 2026-12-05 用户要求：首页 HiCar Tab 只留配对码/二维码/开始按钮，
+        // 有线/无线、车机热点、频段、蓝牙地址这些配置统一搬到「设置 → HiCar」。
         v.findViewById<Button>(R.id.hicar_open_button)?.setOnClickListener { toggleHiCar() }
         startHiCarInlineWatch()
         refreshHicarOptions()
     }
 
-    /** 按有线/无线、车机热点开关刷新面板上哪些项可见，以及提示文案。 */
+    /** 按有线/无线、车机热点开关刷新面板上的提示文案（配置项已移到设置页）。 */
     private fun refreshHicarOptions() {
         val v = view ?: return
         val prefs = WirelessPreferences(requireContext())
-        val wired = prefs.hicarWired
-        v.findViewById<CheckBox>(R.id.hicar_car_hotspot)?.visibility = if (wired) View.GONE else View.VISIBLE
-        v.findViewById<Button>(R.id.hicar_band_button)?.visibility =
-            if (!wired && prefs.carHotspot) View.VISIBLE else View.GONE
-        v.findViewById<Button>(R.id.hicar_band_button)?.text =
-            getString(if (prefs.carHotspotFiveGhz) R.string.hicar_band_5 else R.string.hicar_band_24)
         v.findViewById<TextView>(R.id.hicar_hint)?.text = when {
-            wired -> "有线：用 USB 数据线把手机接到车机，首次连接手机上会弹出授权/连接码。"
+            prefs.hicarWired -> "有线：用 USB 数据线把手机接到车机，首次连接手机上会弹出授权/连接码。"
             prefs.carHotspot -> getString(R.string.hicar_hint_car_hotspot)
             else -> getString(R.string.hicar_hint_common)
         }
@@ -487,6 +477,18 @@ class HomeFragment : Fragment() {
     private fun beginHiCarWireless() {
         val ctx = requireContext()
         val app = requireActivity().application as? HiCarApp ?: return
+        val prefs = WirelessPreferences(ctx)
+        // 默认走车机自带热点（2026-12-05 用户要求）：名称/密码还没单独填过时，
+        // 从「连接设置 → 车载热点」同步一份，保证第一次就能直接用。
+        if (prefs.carHotspot && (prefs.carHotspotName.isEmpty() || prefs.carHotspotPassword.isEmpty())) {
+            val settings = Settings(ctx)
+            val name = settings.hotspotSsid
+            val password = settings.hotspotPassword
+            if (name.isNotEmpty() && password.length >= 8) {
+                prefs.carHotspotName = name
+                prefs.carHotspotPassword = password
+            }
+        }
         ContextCompat.startForegroundService(ctx, Intent(ctx, WirelessService::class.java))
         app.wireless.start()
     }
@@ -759,6 +761,8 @@ class HomeFragment : Fragment() {
     }
 
     private fun highlightModeButton(mode: ProjectionMode) {
+        // HiCar Tab 选中时不点亮 CarLink/CarPlay —— 切换 Tab 由 highlightHiCarButton 统一收口。
+        if (hicarSelected) return
         val ctx = requireContext()
         val accent = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_accent))
         val surface = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_surface))

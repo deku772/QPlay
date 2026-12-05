@@ -49,7 +49,7 @@ class WirelessPreferences(context: Context) {
      * 用车主填的热点名、密码和频段（[carHotspotSettings]）。和 [wifiDirect] 二选一，设置页保证只开一个。
      */
     var carHotspot: Boolean
-        get() = prefs.getBoolean(KEY_CAR_HOTSPOT, false)
+        get() = prefs.getBoolean(KEY_CAR_HOTSPOT, true)
         set(value) = prefs.edit { putBoolean(KEY_CAR_HOTSPOT, value) }
 
     /** 车机自带热点的名称（车主填的，原样）。 */
