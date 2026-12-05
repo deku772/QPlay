@@ -1136,4 +1136,17 @@
     <string name="notification_stopping_text">正在停止…</string>
     <string name="wireless_auto_notification_text">等待已配对的手机回连</string>
     <string name="wireless_notification_scan_text">等待手机接入</string>
+
+    <!-- 首页 HiCar 面板（2026-12-05） -->
+    <string name="hicar_panel_label">HiCar 连接方式</string>
+    <string name="hicar_wireless">无线（热点）</string>
+    <string name="hicar_wired">有线（USB）</string>
+    <string name="hicar_car_hotspot">使用车机自带热点（先在车机设置里打开）</string>
+    <string name="hicar_band_24">车机热点频段：2.4G</string>
+    <string name="hicar_band_5">车机热点频段：5G</string>
+    <string name="hicar_bt_address">填写车机蓝牙地址</string>
+    <string name="hicar_open">打开 HiCar 投屏</string>
+    <string name="hicar_hint_common">无线：用手机的 HiCar 扫描投屏页二维码。有线：插上 USB 数据线。</string>
+    <string name="hicar_hint_car_hotspot">车机热点：请先在车机设置里打开热点，名称/密码要与「连接设置 → 车载热点」一致。</string>
+    <string name="hicar_need_bt">还没有配置车机蓝牙地址，请先填写。</string>
 </resources>

@@ -39,6 +39,11 @@ class WirelessPreferences(context: Context) {
     /** 下一次无线连接真的走 WiFi 直连：选了直连（没选车机自带热点），而且系统支持（[wifiDirectSupported]）。 */
     val usesWifiDirect: Boolean get() = wifiDirect && !carHotspot && wifiDirectSupported
 
+    /** HiCar 首页面板选的是有线还是无线（默认无线）：进入 HiCar 页时按它初始化。 */
+    var hicarWired: Boolean
+        get() = prefs.getBoolean(KEY_HICAR_WIRED, false)
+        set(value) = prefs.edit { putBoolean(KEY_HICAR_WIRED, value) }
+
     /**
      * 无线方式选「车机自带热点」（试验，默认关）：车主先在车机设置里打开车机自带的热点，OpenHC 不开本地热点，
      * 用车主填的热点名、密码和频段（[carHotspotSettings]）。和 [wifiDirect] 二选一，设置页保证只开一个。
@@ -128,6 +133,7 @@ class WirelessPreferences(context: Context) {
 
         private const val FILE = "openhc-wireless"
         private const val KEY_WIRED_ONLY = "wired_only"
+        private const val KEY_HICAR_WIRED = "hicar_wired"
         private const val KEY_WIFI_DIRECT = "wifi_direct"
         private const val KEY_CAR_HOTSPOT = "car_hotspot"
         private const val KEY_CAR_HOTSPOT_NAME = "car_hotspot_name"

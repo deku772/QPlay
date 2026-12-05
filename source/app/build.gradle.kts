@@ -17,7 +17,6 @@ import java.security.MessageDigest
 plugins {
     id("com.android.application")
     kotlin("android")
-    kotlin("kapt")
 }
 
 // Single source of truth for the BYD HUD gate's package allowlist.
@@ -348,7 +347,6 @@ dependencies {
     implementation("androidx.startup:startup-runtime:1.1.1")
     // ViewModel and LiveData
     implementation("androidx.lifecycle:lifecycle-extensions:2.2.0")
-    kapt("androidx.lifecycle:lifecycle-compiler:2.6.2")
 
     // KTX
     implementation("androidx.core:core-ktx:1.12.0")
@@ -383,7 +381,6 @@ dependencies {
 
     // Glide for image/GIF loading (custom loading screen)
     implementation("com.github.bumptech.glide:glide:4.16.0")
-    kapt("com.github.bumptech.glide:compiler:4.16.0")
 
     // ZXing for QR Code generation
     implementation("com.google.zxing:core:3.5.3")

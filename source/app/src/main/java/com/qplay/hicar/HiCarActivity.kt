@@ -305,7 +305,7 @@ class HiCarActivity : ComponentActivity() {
             }
         }
 
-        switchMode(Mode.WIRED)
+        switchMode(if (intent?.getBooleanExtra(EXTRA_WIRED, true) == false) Mode.WIRELESS else Mode.WIRED)
 
         // 已插好线就直接开始，否则等用户点按钮（只对有线生效）。
         wired.checkPlug { plugged ->
@@ -687,7 +687,10 @@ class HiCarActivity : ComponentActivity() {
         is WirelessNotice.Ended -> "上次连接结束：${notice.cause}"
     }
 
-    private companion object {
-        const val VPN_REQUEST = 7
+    companion object {
+        /** 首页 HiCar 面板传入：true/缺省 = 有线，false = 无线。 */
+        const val EXTRA_WIRED = "hicar_wired"
+
+        private const val VPN_REQUEST = 7
     }
 }

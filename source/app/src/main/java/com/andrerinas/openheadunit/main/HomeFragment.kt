@@ -10,6 +10,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -34,6 +36,12 @@ import com.andrerinas.openheadunit.utils.ScreenOrientationLock
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.SystemHome
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.qplay.hicar.AppSettings
+import com.qplay.hicar.BluetoothAddressPolicy
+import com.qplay.hicar.DeviceInfo
+import com.qplay.hicar.HiCarActivity
+import com.qplay.hicar.WirelessPreferences
 import com.qplay.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
 
@@ -269,11 +277,153 @@ class HomeFragment : Fragment() {
         view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener {
             switchMode(ProjectionMode.CARPLAY)
         }
-        // HiCar 是第三种连接方式的 Tab（2026-12-05 用户要求：放在 CarPlay 右边，样式与另两个 Tab 一致）。
-        // 它不是本页的投影模式，点了直接进 HiCar 独立页面（有线 USB / 无线扫码）。
+        // HiCar 是第三种连接方式的 Tab（2026-12-05）：
+        // 选它不跳页，而是把连接设置（有线/无线、车机热点、频段、蓝牙地址）直接展开在首页，
+        // 只有真正投屏时才进全屏页 —— 与 CarLink/CarPlay「首页配置 + 独立投屏页」保持一致。
         view?.findViewById<Button>(R.id.mode_hicar)?.setOnClickListener {
-            startActivity(Intent(requireContext(), com.qplay.hicar.HiCarActivity::class.java))
+            selectHiCar()
         }
+        setupHicarPanel()
+    }
+
+    /** 是否选中了 HiCar Tab（它不属于 ProjectionMode，单独记）。 */
+    private var hicarSelected = false
+
+    private fun selectHiCar() {
+        hicarSelected = true
+        highlightHiCarButton(true)
+        val v = view ?: return
+        // CarLink 的档位字段先收起，避免两套设置同时出现在一屏。
+        v.findViewById<View>(R.id.block_link_mode)?.visibility = View.GONE
+        v.findViewById<View>(R.id.block_resolution)?.visibility = View.GONE
+        v.findViewById<View>(R.id.block_fps)?.visibility = View.GONE
+        v.findViewById<View>(R.id.hotspot_notice)?.visibility = View.GONE
+        v.findViewById<View>(R.id.link_action_row)?.visibility = View.GONE
+        v.findViewById<View>(R.id.mode_hint)?.let { (it as TextView).text = getString(R.string.hicar_hint_common) }
+        v.findViewById<View>(R.id.block_hicar)?.visibility = View.VISIBLE
+        refreshHicarOptions()
+        AppLog.i("HomeFragment: HiCar tab selected")
+    }
+
+    private fun highlightHiCarButton(on: Boolean) {
+        val ctx = requireContext()
+        val accent = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_accent))
+        val surface = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_surface))
+        val selected = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_background))
+        val normal = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_text))
+        view?.findViewById<Button>(R.id.mode_hicar)?.let { button ->
+            button.backgroundTintList = if (on) accent else surface
+            button.setTextColor(if (on) selected else normal)
+        }
+        if (on) {
+            listOf(R.id.mode_carlink, R.id.mode_carplay).forEach { id ->
+                view?.findViewById<Button>(id)?.let {
+                    it.backgroundTintList = surface
+                    it.setTextColor(normal)
+                }
+            }
+        }
+    }
+
+    private fun setupHicarPanel() {
+        val v = view ?: return
+        val prefs = WirelessPreferences(requireContext())
+        val tabs = v.findViewById<MaterialButtonToggleGroup>(R.id.hicar_transport_tabs)
+        tabs.check(if (prefs.hicarWired) R.id.hicar_transport_wired else R.id.hicar_transport_wireless)
+        tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            prefs.hicarWired = checkedId == R.id.hicar_transport_wired
+            refreshHicarOptions()
+        }
+        v.findViewById<CheckBox>(R.id.hicar_car_hotspot)?.apply {
+            isChecked = prefs.carHotspot
+            setOnCheckedChangeListener { _, checked -> applyHicarCarHotspot(prefs, checked) }
+        }
+        v.findViewById<Button>(R.id.hicar_band_button)?.setOnClickListener {
+            prefs.carHotspotFiveGhz = !prefs.carHotspotFiveGhz
+            refreshHicarOptions()
+        }
+        v.findViewById<Button>(R.id.hicar_bt_button)?.setOnClickListener { editHicarBluetoothAddress() }
+        v.findViewById<Button>(R.id.hicar_open_button)?.setOnClickListener { openHiCar() }
+        refreshHicarOptions()
+    }
+
+    /** 按有线/无线、车机热点开关刷新面板上哪些项可见，以及提示文案。 */
+    private fun refreshHicarOptions() {
+        val v = view ?: return
+        val prefs = WirelessPreferences(requireContext())
+        val wired = prefs.hicarWired
+        v.findViewById<CheckBox>(R.id.hicar_car_hotspot)?.visibility = if (wired) View.GONE else View.VISIBLE
+        v.findViewById<Button>(R.id.hicar_band_button)?.visibility =
+            if (!wired && prefs.carHotspot) View.VISIBLE else View.GONE
+        v.findViewById<Button>(R.id.hicar_band_button)?.text =
+            getString(if (prefs.carHotspotFiveGhz) R.string.hicar_band_5 else R.string.hicar_band_24)
+        v.findViewById<TextView>(R.id.hicar_hint)?.text = when {
+            wired -> "有线：用 USB 数据线把手机接到车机，首次连接手机上会弹出授权/连接码。"
+            prefs.carHotspot -> getString(R.string.hicar_hint_car_hotspot)
+            else -> getString(R.string.hicar_hint_common)
+        }
+    }
+
+    /** 勾选「车机自带热点」：名称/密码为空时从「连接设置 → 车载热点」拷一份。 */
+    private fun applyHicarCarHotspot(prefs: WirelessPreferences, checked: Boolean) {
+        if (checked) {
+            if (prefs.carHotspotName.isEmpty() || prefs.carHotspotPassword.isEmpty()) {
+                val settings = Settings(requireContext())
+                val name = settings.hotspotSsid
+                val password = settings.hotspotPassword
+                if (name.isNotEmpty() && password.length >= 8) {
+                    prefs.carHotspotName = name
+                    prefs.carHotspotPassword = password
+                } else {
+                    Toast.makeText(requireContext(), "先在「连接设置 → 车载热点」里填好热点名称和密码", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        prefs.carHotspot = checked
+        refreshHicarOptions()
+    }
+
+    private fun editHicarBluetoothAddress() {
+        val ctx = requireContext()
+        val settings = AppSettings(ctx)
+        val input = EditText(ctx).apply {
+            hint = "AA:BB:CC:DD:EE:FF"
+            setText(settings.manualBluetoothAddress.orEmpty())
+            setSelection(text.length)
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.hicar_bt_address)
+            .setMessage("车机蓝牙地址在车机「设置 → 关于本机 / 状态信息」里查看，或 root 后执行 settings get secure bluetooth_address。")
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val normalized = BluetoothAddressPolicy.normalize(input.text?.toString())
+                if (normalized == null) {
+                    Toast.makeText(ctx, "地址格式不对，应为 AA:BB:CC:DD:EE:FF", Toast.LENGTH_LONG).show()
+                } else {
+                    settings.manualBluetoothAddress = normalized
+                    Toast.makeText(ctx, "已保存：$normalized", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openHiCar() {
+        val ctx = requireContext()
+        val prefs = WirelessPreferences(ctx)
+        if (!prefs.hicarWired) {
+            val manual = AppSettings(ctx).manualBluetoothAddress
+            val system = DeviceInfo.systemBluetoothAddress(ctx)
+            if (BluetoothAddressPolicy.normalize(manual) == null && BluetoothAddressPolicy.normalize(system) == null) {
+                Toast.makeText(ctx, R.string.hicar_need_bt, Toast.LENGTH_LONG).show()
+                editHicarBluetoothAddress()
+                return
+            }
+        }
+        val intent = Intent(ctx, HiCarActivity::class.java)
+            .putExtra(HiCarActivity.EXTRA_WIRED, prefs.hicarWired)
+        startActivity(intent)
     }
 
     /**
@@ -283,6 +433,19 @@ class HomeFragment : Fragment() {
      * 界面状态变了，链路一条没动。现在三条路各自有真实的动作。
      */
     private fun switchMode(mode: ProjectionMode) {
+        val leavingHiCar = hicarSelected
+        if (leavingHiCar) {
+            // 从 HiCar 面板切回 CarLink/CarPlay：收起面板、恢复按钮高亮即可，不重启正在跑的链路。
+            hicarSelected = false
+            highlightHiCarButton(false)
+            view?.findViewById<View>(R.id.block_hicar)?.visibility = View.GONE
+            if (mode == currentMode) {
+                highlightModeButton(mode)
+                updateModeHint(mode)
+                applyModeVisibility(mode)
+                return
+            }
+        }
         if (mode == currentMode) {
             // 重复点同一个模式：当作「重试一次」，但仍然不打断正在跑的会话。
             AppLog.i("HomeFragment: mode already $mode — ignoring")
