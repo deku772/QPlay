@@ -46,6 +46,7 @@ import com.qplay.hicar.wireless.WirelessStep
 import com.qplay.hicar.wireless.WirelessUiState
 import io.github.gcbond.openhc.platform.media.VideoDecoder
 import io.github.gcbond.openhc.platform.net.VpnConsent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -64,8 +65,9 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var wireless: WirelessController
     private lateinit var projection: ProjectionView
 
-    /** 当前给画面加的角度（0 或 90），与 [applyContentRotation] 去重。 */
-    private var appliedRotation = 0f
+    /** 上一次的页面横竖状态；变化时重建会话来重新协商画布。 */
+    private var lastLandscape: Boolean? = null
+
     private lateinit var overlay: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var pinText: TextView
@@ -101,8 +103,7 @@ class HiCarActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 方向由车机「旋转画布」决定（与 CarLink/CarPlay 一致），不再按手机视频尺寸反推。
-        ScreenOrientationLock.apply(this, projectionScope = projectOnly)
+        applyHiCarOrientation()
         super.onCreate(savedInstanceState)
         if (projectOnly) {
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -303,6 +304,7 @@ class HiCarActivity : ComponentActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
         setContentView(root)
+        lastLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -355,7 +357,16 @@ class HiCarActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 用户可能在其他页面按过「旋转显示」：回到投屏页时重新按当前画布方向锁一次。
+        // 用户可能在其他页面按过「旋转显示」：回到投屏页时重新同步一次方向。
+        applyHiCarOrientation()
+    }
+
+    /**
+     * 投屏页（projectOnly）跟随系统旋转，才能让用户/车机转屏真正发生；
+     * 会话在 onConfigurationChanged 里按新画布重建，手机原生重编码。
+     * 非投屏页仍按 QPlay 的旋转设置锁定。
+     */
+    private fun applyHiCarOrientation() {
         ScreenOrientationLock.apply(this, projectionScope = projectOnly)
     }
 
@@ -470,32 +481,38 @@ class HiCarActivity : ComponentActivity() {
      * 手机端常按自己的固定方向编码，与车机画布方向不一致时，把画面顺时针转 90°，
      * 再等比放大填满整块画面，避免旋转后留下黑边。
      */
-    private fun applyContentRotation(videoWidth: Int, videoHeight: Int) {
-        if (videoWidth <= 0 || videoHeight <= 0 || videoWidth == videoHeight) {
-            setContentRotation(0f)
-            return
-        }
-        val pageLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val videoLandscape = videoWidth > videoHeight
-        setContentRotation(if (pageLandscape != videoLandscape) 90f else 0f)
-    }
-
-    private fun setContentRotation(degrees: Float) {
-        if (appliedRotation == degrees) return
-        appliedRotation = degrees
-        projection.rotation = degrees
-        projection.post {
-            val w = projection.width.toFloat()
-            val h = projection.height.toFloat()
-            val scale = if (degrees == 0f || w <= 0f || h <= 0f) 1f else maxOf(w / h, h / w)
-            projection.scaleX = scale
-            projection.scaleY = scale
+    /**
+     * 2026-12-05 用户反馈（第二轮）：HiCar 投屏画面仍是「竖屏显示在横屏里」并拉伸，
+     * 原因是手机端按会话建立时协商的画布方向编码，之后车机转屏它并不知道。
+     * 只旋转 View 救不回来 —— 正确做法与 CarLink 一致：方向变化时重建会话，
+     * 让手机按新的横/竖画布重新协商、重新编码。
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyHiCarOrientation()
+        val landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val previous = lastLandscape
+        lastLandscape = landscape
+        if (previous == null || previous == landscape) return
+        if (mode == Mode.WIRELESS && wireless.state.value.active) {
+            statusText.text = "正在按新的画面方向重新连接…"
+            wireless.stop()
+            lifecycleScope.launch {
+                delay(450)
+                if (!isFinishing && !isDestroyed) wireless.start()
+            }
+        } else if (mode == Mode.WIRED && wired.state.value.active) {
+            statusText.text = "正在按新的画面方向重新连接…"
+            wired.stop()
+            lifecycleScope.launch {
+                delay(450)
+                if (!isFinishing && !isDestroyed) wired.start()
+            }
         }
     }
 
     private fun renderWired(state: ConnectionUiState) {
         projection.setVideoSize(state.videoWidth, state.videoHeight)
-        applyContentRotation(state.videoWidth, state.videoHeight)
         val projecting = state.phase == Phase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && state.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
@@ -599,7 +616,6 @@ class HiCarActivity : ComponentActivity() {
     private fun renderWireless(state: WirelessUiState) {
         val proj = state.projection
         projection.setVideoSize(proj.videoWidth, proj.videoHeight)
-        applyContentRotation(proj.videoWidth, proj.videoHeight)
         val projecting = state.phase == WirelessPhase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && proj.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
