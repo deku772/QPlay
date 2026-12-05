@@ -83,3 +83,4 @@ source/app/stubs/*.jar.before-*
 
 # HiCar identity asset (device secret, not for the public repo)
 source/app/src/main/assets/openhc-identity.json
+.release-tmp/
