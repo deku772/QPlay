@@ -143,6 +143,14 @@ class MainActivity : BaseActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
+        // HiCar 手机插线时，清单里的 USB 过滤器别名会把本页拉起；这里直接转到 HiCar 页面，
+        // 由它按「插着手机」自动开始会话（否则用户插了线却停在我们自己的 CarPlay 首页）。
+        if (intent?.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            com.andrerinas.openheadunit.utils.AppLog.i("ICCOA: 检测到 USB 设备接入（HiCar 过滤器）→ 进入 HiCar 页面")
+            runCatching { startActivity(Intent(this, com.qplay.hicar.HiCarActivity::class.java)) }
+                .onFailure { com.andrerinas.openheadunit.utils.AppLog.w("ICCOA: 进入 HiCar 页面失败（${it.message}）") }
+        }
+
         val appSettings = Settings(this)
 
         // Sync UsbAttachedActivity component state with the listen for USB devices setting.

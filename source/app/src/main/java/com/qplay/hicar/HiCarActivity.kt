@@ -1,13 +1,17 @@
 package com.qplay.hicar
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
+import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -52,6 +56,7 @@ class HiCarActivity : ComponentActivity() {
     private enum class Mode { WIRED, WIRELESS }
 
     private lateinit var wired: ConnectionController
+    private lateinit var usbAttachReceiver: BroadcastReceiver
     private lateinit var wireless: WirelessController
     private lateinit var projection: ProjectionView
     private lateinit var overlay: LinearLayout
@@ -85,6 +90,21 @@ class HiCarActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         wired = HiCarHost.controller(this)
         wireless = (application as HiCarApp).wireless
+
+        // 页面已经开着时插线：系统广播到这里的监听，交给有线控制器按 StartPolicy 判断是否开始。
+        usbAttachReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+                android.util.Log.i("QPlay-HiCar", "USB 设备接入 → 通知有线控制器")
+                wired.onUsbAttached()
+            }
+        }
+        ContextCompat.registerReceiver(
+            this,
+            usbAttachReceiver,
+            IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         projection = ProjectionView(this).apply {
