@@ -186,3 +186,15 @@
 - 结果：`状态 CONNECTING/NEGOTIATING_PROJECTION → PROJECTING`，`投屏开始：车机自己的 WiFi 没在搜`，画面投出、会话保持。
 - **关键前置：手机必须先在系统蓝牙设置里与车机蓝牙配对。** 之前没有配对时，手机在认证握手应答后 40ms 直接回 `0x8080`（`errorCode=0x80000002`），日志表现为「认证失败（Peer(-2147483646)）」，与连接码无关。配对后同一流程一次通过。
 - 结论：OpenHC 上游把「蓝牙已配对」当作隐式前提；QPlay 的无线引导里应明确提示这一点（待补 UI 文案）。
+
+## 2026-12-05 晚 · 配置迁移与投屏方向校正
+
+用户反馈五项问题，处理如下：
+
+1. **回首页双高亮**：`HomeFragment.setupModeSelection()` 在 `hicarSelected` 为真时只走 `highlightHiCarButton(true)`，`highlightModeButton()` 也加了 `hicarSelected` 早退，避免 CarPlay 被 onResume 重新点亮。
+2. **配置搬到设置页**：`fragment_home.xml` 的 HiCar 面板只保留提示、二维码、连接码、开始按钮；无线/有线、车机热点开关、频段、车机蓝牙地址改到「设置 → HiCar 连接」（`fragment_drive_settings.xml` + `DriveSettingsFragment`），仍持久化在 `openhc-wireless` / `openhc-settings`。
+3. **默认车机热点**：`WirelessPreferences.carHotspot` 默认值改为 `true`（2.4G 频段默认）。
+4. **频段显示**：设置页频段行改为短值 `2.4G` / `5G`，不再用整句，竖屏不截断。
+5. **画面方向**：HiCar 投屏页新增 `applyContentRotation()`，当页面方向与视频宽高相反时把 `ProjectionView` 顺时针旋转 90° 并按 `max(w/h, h/w)` 放大填满。
+
+验证：设置页四项可改且持久化（实测切 5G、切有线均写入 prefs）；首页 HiCar 面板只剩「提示 + 开始连接」，空闲时二维码/连接码隐藏；构建安装到 K20 Pro 成功。投屏 90° 校正需 HiCar 手机复测。
