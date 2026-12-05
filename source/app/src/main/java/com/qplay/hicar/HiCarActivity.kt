@@ -29,9 +29,13 @@ import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.andrerinas.openheadunit.utils.ScreenOrientationLock
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.qplay.hicar.wireless.WirelessController
@@ -75,6 +79,13 @@ class HiCarActivity : ComponentActivity() {
     private var autoStartOffered = false
     private var lastQr: String? = null
 
+    /**
+     * 纯投屏模式（2026-12-05 用户要求）：首页 HiCar 面板负责二维码/连接码与开始/停止，
+     * 这里只显示画面 —— 不要返回栏、不要控制区；方向跟随车机旋转画布。
+     */
+    private val projectOnly: Boolean
+        get() = intent?.getBooleanExtra(EXTRA_PROJECT_ONLY, false) == true
+
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             if (mode != Mode.WIRELESS) return@registerForActivityResult
@@ -87,7 +98,16 @@ class HiCarActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 方向由车机「旋转画布」决定（与 CarLink/CarPlay 一致），不再按手机视频尺寸反推。
+        ScreenOrientationLock.apply(this, projectionScope = projectOnly)
         super.onCreate(savedInstanceState)
+        if (projectOnly) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                hide(WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        }
         wired = HiCarHost.controller(this)
         wireless = (application as HiCarApp).wireless
 
@@ -119,6 +139,7 @@ class HiCarActivity : ComponentActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
 
+        if (!projectOnly) {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -148,11 +169,13 @@ class HiCarActivity : ComponentActivity() {
                 (56 * resources.displayMetrics.density).toInt(),
             ).apply { gravity = Gravity.TOP },
         )
+        }
 
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(64, 48, 64, 48)
+            if (projectOnly) visibility = View.GONE
         }
         overlay.addView(
             TextView(this).apply {
@@ -305,10 +328,16 @@ class HiCarActivity : ComponentActivity() {
             }
         }
 
-        switchMode(if (intent?.getBooleanExtra(EXTRA_WIRED, true) == false) Mode.WIRELESS else Mode.WIRED)
+        switchMode(
+            when {
+                projectOnly -> Mode.WIRELESS
+                intent?.getBooleanExtra(EXTRA_WIRED, true) == false -> Mode.WIRELESS
+                else -> Mode.WIRED
+            },
+        )
 
-        // 已插好线就直接开始，否则等用户点按钮（只对有线生效）。
-        wired.checkPlug { plugged ->
+        // 已插好线就直接开始，否则等用户点按钮（只对有线生效；纯投屏页由首页负责开始）。
+        if (!projectOnly) wired.checkPlug { plugged ->
             if (plugged && !autoStartOffered && mode == Mode.WIRED) {
                 autoStartOffered = true
                 runOnUiThread { startWired() }
@@ -319,6 +348,12 @@ class HiCarActivity : ComponentActivity() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(usbAttachReceiver) }
         super.onDestroy()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 用户可能在其他页面按过「旋转显示」：回到投屏页时重新按当前画布方向锁一次。
+        ScreenOrientationLock.apply(this, projectionScope = projectOnly)
     }
 
     private fun switchMode(target: Mode) {
@@ -427,39 +462,12 @@ class HiCarActivity : ComponentActivity() {
         projection.visibility = if (decoder != null) View.VISIBLE else View.GONE
     }
 
-    /**
-     * HiCar 手机按协商好的画布编码；画布横竖要与页面一致，否则画面会被塞进错误朝向的 Surface。
-     * 收到真实视频尺寸后，若与当前页面朝向不同就把页面转过去（本页声明了 orientation configChanges，不会重建）。
-     */
-    private fun followVideoOrientation(width: Int, height: Int) {
-        if (width <= 0 || height <= 0 || width == height) return
-        val videoLandscape = width > height
-        val pageLandscape = when (requestedOrientation) {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
-            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
-            -> true
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
-            ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT,
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
-            -> false
-            else -> resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        }
-        if (videoLandscape == pageLandscape) return
-        requestedOrientation =
-            if (videoLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        android.util.Log.i(
-            "HiCarActivity",
-            "视频 ${width}x$height（${if (videoLandscape) "横屏" else "竖屏"}）与页面方向不一致 → 转屏跟随",
-        )
-    }
-
     private fun renderWired(state: ConnectionUiState) {
         projection.setVideoSize(state.videoWidth, state.videoHeight)
         val projecting = state.phase == Phase.PROJECTING
-        if (projecting) followVideoOrientation(state.videoWidth, state.videoHeight)
-        overlay.visibility = if (projecting && state.firstFrame) View.GONE else View.VISIBLE
+        overlay.visibility = if (projectOnly || (projecting && state.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
+        if (projectOnly && !state.active) finish()
 
         qrImage.visibility = View.GONE
         pinText.visibility = if (state.pinCode != null) View.VISIBLE else View.GONE
@@ -560,9 +568,9 @@ class HiCarActivity : ComponentActivity() {
         val proj = state.projection
         projection.setVideoSize(proj.videoWidth, proj.videoHeight)
         val projecting = state.phase == WirelessPhase.PROJECTING
-        if (projecting) followVideoOrientation(proj.videoWidth, proj.videoHeight)
-        overlay.visibility = if (projecting && proj.firstFrame) View.GONE else View.VISIBLE
+        overlay.visibility = if (projectOnly || (projecting && proj.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
+        if (projectOnly && !state.active) finish()
 
         val qr = state.qrCode.takeIf { state.phase == WirelessPhase.WAITING_FOR_SCAN }
         if (qr != lastQr) {
@@ -690,6 +698,9 @@ class HiCarActivity : ComponentActivity() {
     companion object {
         /** 首页 HiCar 面板传入：true/缺省 = 有线，false = 无线。 */
         const val EXTRA_WIRED = "hicar_wired"
+
+        /** 首页面板点「打开 HiCar 投屏」时传 true：只显示画面，控制项都在首页。 */
+        const val EXTRA_PROJECT_ONLY = "hicar_project_only"
 
         private const val VPN_REQUEST = 7
     }

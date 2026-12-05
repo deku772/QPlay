@@ -516,6 +516,40 @@
                     android:textColor="@color/da_muted"
                     android:textSize="13sp" />
 
+                <!-- 连接码/状态/二维码直接显示在 HiCar Tab 下面，不再单独开控制页（2026-12-05 用户要求）。 -->
+                <TextView
+                    android:id="@+id/hicar_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:textColor="@color/da_text"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/hicar_pin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:letterSpacing="0.15"
+                    android:textColor="@color/da_text"
+                    android:textSize="40sp"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/hicar_qr"
+                    android:layout_width="200dp"
+                    android:layout_height="200dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="10dp"
+                    android:background="@android:color/white"
+                    android:contentDescription="@string/hicar_qr_desc"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/hicar_open_button"
                     android:layout_width="match_parent"

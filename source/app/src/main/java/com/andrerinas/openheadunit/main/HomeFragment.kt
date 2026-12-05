@@ -2,8 +2,11 @@ package com.andrerinas.openheadunit.main
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
@@ -17,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -41,7 +45,16 @@ import com.qplay.hicar.AppSettings
 import com.qplay.hicar.BluetoothAddressPolicy
 import com.qplay.hicar.DeviceInfo
 import com.qplay.hicar.HiCarActivity
+import com.qplay.hicar.HiCarApp
 import com.qplay.hicar.WirelessPreferences
+import com.qplay.hicar.wireless.WirelessNotice
+import com.qplay.hicar.wireless.WirelessPermissions
+import com.qplay.hicar.wireless.WirelessPhase
+import com.qplay.hicar.wireless.WirelessService
+import com.qplay.hicar.wireless.WirelessUiState
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import androidx.activity.result.contract.ActivityResultContracts
 import com.qplay.app.update.UpdatePromptController
 import kotlinx.coroutines.launch
 
@@ -289,6 +302,18 @@ class HomeFragment : Fragment() {
     /** 是否选中了 HiCar Tab（它不属于 ProjectionMode，单独记）。 */
     private var hicarSelected = false
 
+    /** 已经因为「投屏中」跳过一次全屏页，避免重复打开。 */
+    private var hicarProjectionOpened = false
+
+    /** 无线 HiCar 的运行时权限：齐了再真正开始。 */
+    private val hicarPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.all { it }) {
+            beginHiCarWireless()
+        } else {
+            Toast.makeText(requireContext(), "缺少权限，无法开始 HiCar 无线连接", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun selectHiCar() {
         hicarSelected = true
         highlightHiCarButton(true)
@@ -302,6 +327,7 @@ class HomeFragment : Fragment() {
         v.findViewById<View>(R.id.mode_hint)?.let { (it as TextView).text = getString(R.string.hicar_hint_common) }
         v.findViewById<View>(R.id.block_hicar)?.visibility = View.VISIBLE
         refreshHicarOptions()
+        (requireActivity().application as? HiCarApp)?.let { renderHiCarInline(it.wireless.state.value) }
         AppLog.i("HomeFragment: HiCar tab selected")
     }
 
@@ -344,7 +370,8 @@ class HomeFragment : Fragment() {
             refreshHicarOptions()
         }
         v.findViewById<Button>(R.id.hicar_bt_button)?.setOnClickListener { editHicarBluetoothAddress() }
-        v.findViewById<Button>(R.id.hicar_open_button)?.setOnClickListener { openHiCar() }
+        v.findViewById<Button>(R.id.hicar_open_button)?.setOnClickListener { toggleHiCar() }
+        startHiCarInlineWatch()
         refreshHicarOptions()
     }
 
@@ -409,6 +436,154 @@ class HomeFragment : Fragment() {
             .show()
     }
 
+    /**
+     * 首页内联无线 HiCar：二维码/连接码/状态/开始停止都在这个面板里（2026-12-05 用户要求），
+     * 只有进入投屏时才开全屏页。
+     */
+    private fun startHiCarInlineWatch() {
+        val app = requireActivity().application as? HiCarApp ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.wireless.state.collect { state ->
+                    if (hicarSelected) renderHiCarInline(state)
+                }
+            }
+        }
+    }
+
+    private fun toggleHiCar() {
+        val prefs = WirelessPreferences(requireContext())
+        if (prefs.hicarWired) {
+            openHiCar()
+            return
+        }
+        val app = requireActivity().application as? HiCarApp ?: return
+        if (app.wireless.state.value.active) {
+            app.wireless.stop()
+        } else {
+            startHiCarWireless()
+        }
+    }
+
+    private fun startHiCarWireless() {
+        val ctx = requireContext()
+        val manual = AppSettings(ctx).manualBluetoothAddress
+        val system = DeviceInfo.systemBluetoothAddress(ctx)
+        if (BluetoothAddressPolicy.normalize(manual) == null && BluetoothAddressPolicy.normalize(system) == null) {
+            Toast.makeText(ctx, R.string.hicar_need_bt, Toast.LENGTH_LONG).show()
+            editHicarBluetoothAddress()
+            return
+        }
+        val missing = WirelessPermissions.missing(Build.VERSION.SDK_INT) { permission ->
+            ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            hicarPermissions.launch(missing.toTypedArray())
+            return
+        }
+        beginHiCarWireless()
+    }
+
+    private fun beginHiCarWireless() {
+        val ctx = requireContext()
+        val app = requireActivity().application as? HiCarApp ?: return
+        ContextCompat.startForegroundService(ctx, Intent(ctx, WirelessService::class.java))
+        app.wireless.start()
+    }
+
+    private fun renderHiCarInline(state: WirelessUiState) {
+        val v = view ?: return
+        val qr = v.findViewById<ImageView>(R.id.hicar_qr)
+        val pin = v.findViewById<TextView>(R.id.hicar_pin)
+        val status = v.findViewById<TextView>(R.id.hicar_status)
+        val button = v.findViewById<Button>(R.id.hicar_open_button)
+
+        val projecting = state.phase == WirelessPhase.PROJECTING
+        val showQr = state.qrCode != null && !projecting && state.phase != WirelessPhase.STOPPING
+        if (showQr) {
+            val code = state.qrCode!!
+            if (qr.tag != code) {
+                qr.tag = code
+                qr.setImageBitmap(qrBitmap(code))
+            }
+            qr.visibility = View.VISIBLE
+        } else {
+            qr.visibility = View.GONE
+            qr.tag = null
+        }
+        if (state.pinCode != null && !projecting) {
+            pin.text = state.pinCode
+            pin.visibility = View.VISIBLE
+        } else {
+            pin.visibility = View.GONE
+        }
+        val text = when {
+            state.notice != null -> hicarNoticeText(state.notice!!)
+            projecting -> "投屏中"
+            state.phase == WirelessPhase.WAITING_FOR_SCAN -> "用手机的 HiCar 扫描二维码"
+            state.phase == WirelessPhase.CONNECTING && state.step != null -> "正在连接：${hicarStepText(state.step!!)}"
+            state.phase == WirelessPhase.PREPARING -> "正在准备蓝牙广播…"
+            state.phase == WirelessPhase.STOPPING -> "正在停止…"
+            else -> ""
+        }
+        status.text = text
+        status.isVisible = text.isNotEmpty()
+        button.text = if (state.active) "停止" else "开始连接"
+
+        if (projecting && !hicarProjectionOpened) {
+            hicarProjectionOpened = true
+            startActivity(
+                Intent(requireContext(), HiCarActivity::class.java)
+                    .putExtra(HiCarActivity.EXTRA_WIRED, false)
+                    .putExtra(HiCarActivity.EXTRA_PROJECT_ONLY, true),
+            )
+        }
+        if (!state.active) hicarProjectionOpened = false
+    }
+
+    private fun qrBitmap(content: String): Bitmap {
+        val size = 512
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
+        val pixels = IntArray(size * size)
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                pixels[y * size + x] = if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            }
+        }
+        return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun hicarStepText(step: com.qplay.hicar.wireless.WirelessStep): String = when (step) {
+        com.qplay.hicar.wireless.WirelessStep.BLUETOOTH_HANDSHAKE -> "蓝牙握手"
+        com.qplay.hicar.wireless.WirelessStep.WAITING_AUTH -> "等待手机认证"
+        com.qplay.hicar.wireless.WirelessStep.CONFIRM_ON_PHONE -> "请在手机上确认"
+        com.qplay.hicar.wireless.WirelessStep.AUTH_PAIRING -> "输入连接码"
+        com.qplay.hicar.wireless.WirelessStep.AUTH_TRUSTED -> "免码回连"
+        com.qplay.hicar.wireless.WirelessStep.NEGOTIATING_WIFI -> "协商 WiFi"
+        com.qplay.hicar.wireless.WirelessStep.SENDING_NETWORK -> "发送网络信息"
+        com.qplay.hicar.wireless.WirelessStep.WAITING_PHONE_JOIN -> "等待手机加入热点"
+        com.qplay.hicar.wireless.WirelessStep.WIFI_HANDSHAKE -> "WiFi 握手"
+        com.qplay.hicar.wireless.WirelessStep.DEVICE_SESSION -> "建立设备会话"
+        com.qplay.hicar.wireless.WirelessStep.WAITING_PROJECTION -> "等待投屏"
+        com.qplay.hicar.wireless.WirelessStep.NEGOTIATING_PROJECTION -> "协商投屏"
+    }
+
+    private fun hicarNoticeText(notice: WirelessNotice): String = when (notice) {
+        WirelessNotice.IdentityMissing -> "缺少 OpenHC 身份文件，无线连接不可用"
+        WirelessNotice.BluetoothAddressMissing -> "缺少车机蓝牙地址，请先填写"
+        WirelessNotice.BluetoothUnsupported -> "这台车机不支持蓝牙"
+        WirelessNotice.BluetoothOff -> "请打开车机蓝牙"
+        WirelessNotice.HotspotUnsupported -> "这台车机是安卓 8.0 以下，用不了无线连接"
+        WirelessNotice.WiredActive -> "有线连接正在进行，先停止有线再用无线"
+        WirelessNotice.WiredOnly -> "设置里开着「只用数据线连接」，无线已关闭"
+        is WirelessNotice.PermissionsDenied -> "缺少权限：${notice.missing.joinToString("、")}"
+        is WirelessNotice.StartFailed -> "启动失败：${notice.reason}"
+        is WirelessNotice.Ended -> "上次连接结束：${notice.cause}"
+        is WirelessNotice.IdentityInvalid -> "身份文件无效：${notice.reason}"
+        is WirelessNotice.TrustStoreCorrupt -> "配对记录损坏：${notice.reason}"
+        is WirelessNotice.TrustStoreUnavailable -> "配对记录不可用：${notice.reason}"
+    }
+
     private fun openHiCar() {
         val ctx = requireContext()
         val prefs = WirelessPreferences(ctx)
@@ -435,10 +610,15 @@ class HomeFragment : Fragment() {
     private fun switchMode(mode: ProjectionMode) {
         val leavingHiCar = hicarSelected
         if (leavingHiCar) {
-            // 从 HiCar 面板切回 CarLink/CarPlay：收起面板、恢复按钮高亮即可，不重启正在跑的链路。
+            // 从 HiCar 面板切回 CarLink/CarPlay：停掉 HiCar 会话（两种连接不能同时占音频/解码器），收起面板。
             hicarSelected = false
+            (requireActivity().application as? HiCarApp)?.wireless?.takeIf { it.state.value.active }?.stop()
+            hicarProjectionOpened = false
             highlightHiCarButton(false)
             view?.findViewById<View>(R.id.block_hicar)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_qr)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_pin)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_status)?.visibility = View.GONE
             if (mode == currentMode) {
                 highlightModeButton(mode)
                 updateModeHint(mode)
