@@ -99,6 +99,8 @@ class HomeFragment : Fragment() {
         super.onResume()
         // WiFi 站点 IP 可能在设置页/系统设置里变化，回到首页刷新一次（iCAR03，2026-11-28）。
         updateIpAddress()
+        // 回到首页时恢复上次停留的 Tab（用户 2026-12-05：之前默认跳回 CarPlay）。
+        hicarSelected = WirelessPreferences(requireContext()).homeHiCarTab
         setupModeSelection()
         logAoaResidueIfAny()
     }
@@ -322,6 +324,7 @@ class HomeFragment : Fragment() {
 
     private fun selectHiCar() {
         hicarSelected = true
+        WirelessPreferences(requireContext()).homeHiCarTab = true
         highlightHiCarButton(true)
         applyHiCarVisibility()
         refreshHicarOptions()
@@ -614,6 +617,7 @@ class HomeFragment : Fragment() {
         if (leavingHiCar) {
             // 从 HiCar 面板切回 CarLink/CarPlay：停掉 HiCar 会话（两种连接不能同时占音频/解码器），收起面板。
             hicarSelected = false
+            WirelessPreferences(requireContext()).homeHiCarTab = false
             (requireActivity().application as? HiCarApp)?.wireless?.takeIf { it.state.value.active }?.stop()
             hicarProjectionOpened = false
             highlightHiCarButton(false)
@@ -742,6 +746,8 @@ class HomeFragment : Fragment() {
      *  · CarPlay：本机无 MFi 硬件，全部隐藏。
      */
     private fun applyModeVisibility(mode: ProjectionMode) {
+        // HiCar Tab 选中时首页只显示 HiCar 面板，绝不能被模式刷新重新点亮 CarLink/CarPlay 档位。
+        if (hicarSelected) return
         val v = view ?: return
         val carlink = mode == ProjectionMode.CARLINK
         val carlife = mode == ProjectionMode.CARLIFE
@@ -1166,7 +1172,8 @@ class HomeFragment : Fragment() {
             val row = v.findViewById<View>(R.id.link_action_row)
             val cb = v.findViewById<View>(R.id.connect_button)
             val db = v.findViewById<View>(R.id.disconnect_button)
-            row?.visibility = if (cb?.visibility == View.VISIBLE || db?.visibility == View.VISIBLE)
+            row?.visibility = if (hicarSelected) View.GONE
+            else if (cb?.visibility == View.VISIBLE || db?.visibility == View.VISIBLE)
                 View.VISIBLE else View.GONE
         }
     }

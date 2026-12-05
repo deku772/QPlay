@@ -44,6 +44,11 @@ class WirelessPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_HICAR_WIRED, false)
         set(value) = prefs.edit { putBoolean(KEY_HICAR_WIRED, value) }
 
+    /** 首页第三个 Tab（HiCar）是否选中；从投屏页返回时按它恢复上次位置。 */
+    var homeHiCarTab: Boolean
+        get() = prefs.getBoolean(KEY_HOME_HICAR_TAB, false)
+        set(value) = prefs.edit { putBoolean(KEY_HOME_HICAR_TAB, value) }
+
     /**
      * 无线方式选「车机自带热点」（试验，默认关）：车主先在车机设置里打开车机自带的热点，OpenHC 不开本地热点，
      * 用车主填的热点名、密码和频段（[carHotspotSettings]）。和 [wifiDirect] 二选一，设置页保证只开一个。
@@ -134,6 +139,7 @@ class WirelessPreferences(context: Context) {
         private const val FILE = "openhc-wireless"
         private const val KEY_WIRED_ONLY = "wired_only"
         private const val KEY_HICAR_WIRED = "hicar_wired"
+        private const val KEY_HOME_HICAR_TAB = "home_hicar_tab"
         private const val KEY_WIFI_DIRECT = "wifi_direct"
         private const val KEY_CAR_HOTSPOT = "car_hotspot"
         private const val KEY_CAR_HOTSPOT_NAME = "car_hotspot_name"

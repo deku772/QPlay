@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.os.Build
 import android.hardware.usb.UsbManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -67,6 +68,12 @@ class HiCarActivity : ComponentActivity() {
 
     /** 上一次的页面横竖状态；变化时重建会话来重新协商画布。 */
     private var lastLandscape: Boolean? = null
+
+    /** 页面创建时刻：刚打开时不做「转屏重建」，避免一进投屏就把会话停了。 */
+    private var createdAt = 0L
+
+    /** 正在为主屏方向变化重建会话；这期间不要把投屏页当成「连接结束」退出。 */
+    private var restarting = false
 
     private lateinit var overlay: LinearLayout
     private lateinit var statusText: TextView
@@ -304,6 +311,7 @@ class HiCarActivity : ComponentActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
         setContentView(root)
+        createdAt = SystemClock.elapsedRealtime()
         lastLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
         onBackPressedDispatcher.addCallback(this) {
@@ -494,7 +502,10 @@ class HiCarActivity : ComponentActivity() {
         val previous = lastLandscape
         lastLandscape = landscape
         if (previous == null || previous == landscape) return
+        // 刚打开投屏页时系统可能还在落定方向，别把这次当成「用户转屏」。
+        if (SystemClock.elapsedRealtime() - createdAt < 2000) return
         if (mode == Mode.WIRELESS && wireless.state.value.active) {
+            restarting = true
             statusText.text = "正在按新的画面方向重新连接…"
             wireless.stop()
             lifecycleScope.launch {
@@ -502,6 +513,7 @@ class HiCarActivity : ComponentActivity() {
                 if (!isFinishing && !isDestroyed) wireless.start()
             }
         } else if (mode == Mode.WIRED && wired.state.value.active) {
+            restarting = true
             statusText.text = "正在按新的画面方向重新连接…"
             wired.stop()
             lifecycleScope.launch {
@@ -512,11 +524,15 @@ class HiCarActivity : ComponentActivity() {
     }
 
     private fun renderWired(state: ConnectionUiState) {
+        if (state.active) restarting = false
         projection.setVideoSize(state.videoWidth, state.videoHeight)
         val projecting = state.phase == Phase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && state.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
-        if (projectOnly && !state.active) finish()
+        // 转屏重建会话时 active 会短暂变 false，不能据此退出投屏页（否则连接中被踢回首页）。
+        if (projectOnly && !state.active && !restarting &&
+            SystemClock.elapsedRealtime() - createdAt > 4000
+        ) finish()
 
         qrImage.visibility = View.GONE
         pinText.visibility = if (state.pinCode != null) View.VISIBLE else View.GONE
@@ -614,12 +630,16 @@ class HiCarActivity : ComponentActivity() {
     }
 
     private fun renderWireless(state: WirelessUiState) {
+        if (state.active) restarting = false
         val proj = state.projection
         projection.setVideoSize(proj.videoWidth, proj.videoHeight)
         val projecting = state.phase == WirelessPhase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && proj.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
-        if (projectOnly && !state.active) finish()
+        // 转屏重建会话时 active 会短暂变 false，不能据此退出投屏页（否则连接中被踢回首页）。
+        if (projectOnly && !state.active && !restarting &&
+            SystemClock.elapsedRealtime() - createdAt > 4000
+        ) finish()
 
         val qr = state.qrCode.takeIf { state.phase == WirelessPhase.WAITING_FOR_SCAN }
         if (qr != lastQr) {
