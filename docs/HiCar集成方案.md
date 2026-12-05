@@ -146,3 +146,33 @@
   写入 `WirelessPreferences.carHotspotFiveGhz`（默认改为 2.4G，老车机多为 2.4G），切换后自动重启无线会话。
 - 提示：手机能否自动加入由 HiCar 协议在 BLE 握手后下发 SSID/密码；非 HiCar 手机无法用这条链路，
   「手机连不上」要先确认 1) 车机热点确实开着 2) 名称密码与该热点实际值一致 3) 手机是支持 HiCar 的机型。
+
+## 实机测试清单（HiCar 手机到手后照做）
+
+前置：车机 K20 Pro 装 `com.qplay.app.debug`；手机为华为/荣耀且系统设置里有「HiCar」入口。
+
+### A. 无线（车机热点 / 本地热点）
+1. 车机先关掉「车载热点」或二选一：车机热点模式要求热点已开且名称/密码与「连接设置 → 车载热点」一致；
+   本地热点模式则要求车机自带热点处于关闭状态（系统不允许同时开两个热点）。
+2. 打开 QPlay → 首页「HiCar」或「设置 → 连接设置 → HiCar」→ 切到「无线（热点）」→ 点「开始连接」。
+3. 车机蓝牙地址若未配置，点「填写车机蓝牙地址」填入（本机可用 `adb shell settings get secure bluetooth_address` 查看）。
+4. 手机打开 HiCar → 扫码（或输入 6 位连接码）→ 手机上确认配对/信任 → 等待热点下发。
+5. 预期日志（`adb logcat -s OpenHC-Wireless`）：
+   - `[1] 广播：广播已开始`、`GATT 服务 FE35/046A 已加上`
+   - `状态 WAITING_FOR_SCAN → CONNECTING`，出现 `PairingReady`、连接码校验
+   - 认证通过后 `热点：系统回话：热点开好了`，随后 `WIFI_HANDSHAKE`、`DEVICE_SESSION`、`WAITING_PROJECTION`
+   - 投屏开始后 `PROJECTING`，画面出现在 `HiCarActivity`
+6. 失败对照：扫码无反应查广播/蓝牙地址；提示密码不正确查「车机热点名称/密码是否与实际一致」；
+   `ERROR_INCOMPATIBLE_MODE` 说明车机热点仍开着（走本地热点时）。
+
+### B. 有线（USB）
+1. 数据线接车机 USB（数据口，非充电口）。
+2. 手机弹「是否允许 QPlay 访问该 USB 设备」→ 允许；HiCar 侧再弹连接确认 → 允许（想免弹窗可在 HiCar 页打开「插线时不再弹窗」，
+   之后每次插入仍需在系统框勾「默认使用」一次）。
+3. 预期：自动进入 HiCar 页，`ConnectionService` 前台通知出现，状态走到 `PROJECTING`。
+4. 失败对照：插线后停在 QPlay 首页说明 USB 过滤器别名没启用/没勾「默认使用」；授权后无画面查 `OpenHC-Connection` 日志里
+   USB 网卡枚举与 `WIFI/DMSDP` 握手。
+
+### C. 验收
+- 有线、无线各投屏一次，触控可用，旋转（手机视频横/竖）页面跟随且画面不拉伸。
+- `adb shell dumpsys package com.qplay.app.debug | grep versionName` = `0.5.5-debug`。
