@@ -1107,7 +1107,7 @@
     <string name="hicar_band_5">車機熱點頻段：5G</string>
     <string name="hicar_bt_address">填寫車機藍牙位址</string>
     <string name="hicar_open">打開 HiCar 投屏</string>
-    <string name="hicar_hint_common">無線：用手機的 HiCar 掃描投屏頁二維碼。有線：插上 USB 傳輸線。</string>
-    <string name="hicar_hint_car_hotspot">車機熱點：請先在車機設定裡打開熱點，名稱/密碼要與「連線設定 → 車機熱點」一致。</string>
+    <string name="hicar_hint_common">無線：手機先與車機藍牙配對，再用 HiCar 掃描投屏頁二維碼。有線：插上 USB 傳輸線。</string>
+    <string name="hicar_hint_car_hotspot">車機熱點：請先在車機設定裡打開熱點，名稱/密碼要與「連線設定 → 車機熱點」一致；手機需先與車機藍牙配對。</string>
     <string name="hicar_need_bt">還沒有設定車機藍牙位址，請先填寫。</string>
 </resources>

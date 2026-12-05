@@ -493,9 +493,9 @@ class HiCarActivity : ComponentActivity() {
 
     private fun wirelessHint(): String = if (WirelessPreferences(this).carHotspot) {
         val name = WirelessPreferences(this).carHotspotName.ifBlank { "（未填名称）" }
-        "车机热点：$name。请先在车机设置里打开它（名称/密码与「连接设置 → 车载热点」一致），再用手机 HiCar 扫码。"
+        "车机热点：$name。请先在车机设置里打开它（名称/密码与「连接设置 → 车载热点」一致）；手机先与车机蓝牙配对，再用 HiCar 扫码。"
     } else {
-        "先在车机系统设置里打开热点；点「开始连接」后，用手机的 HiCar 扫描二维码（或输入连接码）。"
+        "先在车机系统设置里打开热点；把手机与车机蓝牙配对后，点「开始连接」用手机 HiCar 扫码（或输入连接码）。"
     }
 
     /**
