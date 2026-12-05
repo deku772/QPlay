@@ -176,3 +176,13 @@
 ### C. 验收
 - 有线、无线各投屏一次，触控可用，旋转（手机视频横/竖）页面跟随且画面不拉伸。
 - `adb shell dumpsys package com.qplay.app.debug | grep versionName` = `0.5.5-debug`。
+
+## 实测记录
+
+### 2026-12-05 10:01 · 无线首次跑通
+
+- 车机：Redmi K20 Pro（`com.qplay.app.debug` 0.5.5-debug，commit 6502588），车机自带热点，频段 2.4G。
+- 手机：HUAWEI Mate 60 Pro（ALN-AL80），HarmonyOS 4.2.0.223(C00E215R10…)，HiCar 14.2.0.400。
+- 结果：`状态 CONNECTING/NEGOTIATING_PROJECTION → PROJECTING`，`投屏开始：车机自己的 WiFi 没在搜`，画面投出、会话保持。
+- **关键前置：手机必须先在系统蓝牙设置里与车机蓝牙配对。** 之前没有配对时，手机在认证握手应答后 40ms 直接回 `0x8080`（`errorCode=0x80000002`），日志表现为「认证失败（Peer(-2147483646)）」，与连接码无关。配对后同一流程一次通过。
+- 结论：OpenHC 上游把「蓝牙已配对」当作隐式前提；QPlay 的无线引导里应明确提示这一点（待补 UI 文案）。
