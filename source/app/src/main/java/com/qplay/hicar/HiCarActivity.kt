@@ -375,7 +375,32 @@ class HiCarActivity : ComponentActivity() {
      * 非投屏页仍按 QPlay 的旋转设置锁定。
      */
     private fun applyHiCarOrientation() {
-        ScreenOrientationLock.apply(this, projectionScope = projectOnly)
+        if (projectOnly) {
+            // 投屏画布的方向由「设置 → 屏幕方向」(screenOrientation) 决定，页面必须跟着画布，
+            // 否则竖屏画布会落进横屏页面（用户 2026-12-05 反馈）。不能再用 projectionOrientation，
+            // 那是页面偏好，二者曾经分叉。
+            when (com.andrerinas.openheadunit.utils.Settings(this).screenOrientation.value) {
+                com.andrerinas.openheadunit.utils.Settings.ScreenOrientation.LANDSCAPE.value,
+                com.andrerinas.openheadunit.utils.Settings.ScreenOrientation.LANDSCAPE_REVERSE.value ->
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+
+                com.andrerinas.openheadunit.utils.Settings.ScreenOrientation.PORTRAIT.value,
+                com.andrerinas.openheadunit.utils.Settings.ScreenOrientation.PORTRAIT_REVERSE.value ->
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+
+                else -> ScreenOrientationLock.apply(this, projectionScope = true)
+            }
+        } else {
+            ScreenOrientationLock.apply(this, projectionScope = false)
+        }
+    }
+
+    /** 首帧尺寸到达后，以真实画面方向为准再校一次（画布=手机编码尺寸）。 */
+    private fun applyStreamOrientation(width: Int, height: Int) {
+        if (!projectOnly || width <= 0 || height <= 0 || width == height) return
+        val want = if (width > height) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (requestedOrientation != want) requestedOrientation = want
     }
 
     private fun switchMode(target: Mode) {
@@ -526,6 +551,7 @@ class HiCarActivity : ComponentActivity() {
     private fun renderWired(state: ConnectionUiState) {
         if (state.active) restarting = false
         projection.setVideoSize(state.videoWidth, state.videoHeight)
+        applyStreamOrientation(state.videoWidth, state.videoHeight)
         val projecting = state.phase == Phase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && state.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
@@ -633,6 +659,7 @@ class HiCarActivity : ComponentActivity() {
         if (state.active) restarting = false
         val proj = state.projection
         projection.setVideoSize(proj.videoWidth, proj.videoHeight)
+        applyStreamOrientation(proj.videoWidth, proj.videoHeight)
         val projecting = state.phase == WirelessPhase.PROJECTING
         overlay.visibility = if (projectOnly || (projecting && proj.firstFrame)) View.GONE else View.VISIBLE
         projection.visibility = if (projecting) View.VISIBLE else View.GONE
