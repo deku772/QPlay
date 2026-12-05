@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -59,6 +60,8 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var qrImage: ImageView
     private lateinit var hintText: TextView
     private lateinit var addressButton: Button
+    private lateinit var carHotspotCheck: CheckBox
+    private lateinit var bandButton: Button
     private lateinit var action: Button
     private lateinit var wiredModeButton: Button
     private lateinit var wirelessModeButton: Button
@@ -194,6 +197,30 @@ class HiCarActivity : ComponentActivity() {
             },
         )
 
+        carHotspotCheck = CheckBox(this).apply {
+            setTextColor(Color.parseColor("#BDBDBD"))
+            text = "使用车机自带热点（先在车机设置里打开）"
+            visibility = View.GONE
+            isChecked = WirelessPreferences(this@HiCarActivity).carHotspot
+            setOnCheckedChangeListener { _, checked -> applyCarHotspotChoice(checked) }
+        }
+        overlay.addView(carHotspotCheck)
+
+        bandButton = Button(this).apply {
+            visibility = View.GONE
+            setOnClickListener {
+                val prefs = WirelessPreferences(this@HiCarActivity)
+                prefs.carHotspotFiveGhz = !prefs.carHotspotFiveGhz
+                refreshBandButton()
+                if (wireless.state.value.active) {
+                    wireless.stop()
+                    startWireless()
+                }
+            }
+        }
+        overlay.addView(bandButton)
+        refreshBandButton()
+
         root.addView(
             overlay,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
@@ -258,7 +285,7 @@ class HiCarActivity : ComponentActivity() {
             hintText.text = "用 USB 数据线把手机接到车机。首次连接手机上会弹出授权/连接码。"
             renderWired(wired.state.value)
         } else {
-            hintText.text = "先在车机系统设置里打开热点；点「开始连接」后，用手机的 HiCar 扫描二维码（或输入连接码）。"
+            hintText.text = wirelessHint()
             renderWireless(wireless.state.value)
         }
         updateAddressButton()
@@ -300,6 +327,18 @@ class HiCarActivity : ComponentActivity() {
     // ---------------------------------------------------------------- 无线
 
     private fun startWireless() {
+        // 车机自带热点模式：先确认车机热点真的开着（有热点网口的地址），否则手机永远连不上，
+        // 与其等手机认证完再失败，不如现在就把原因说清楚。
+        if (WirelessPreferences(this).carHotspot) {
+            val hotspotAddr = runCatching {
+                com.qplay.app.ApServiceInjector.resolveHotspotAddress(this)
+            }.getOrNull()
+            if (hotspotAddr == null) {
+                hintText.text = "没找到车机热点：请先在车机设置里打开热点，名称/密码要与「连接设置 → 车载热点」一致"
+                Toast.makeText(this, "没找到车机热点，请先在车机设置里打开", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
         val missing = WirelessPermissions.missing(Build.VERSION.SDK_INT) { granted(it) }
         if (missing.isEmpty()) {
             beginWireless()
@@ -382,8 +421,51 @@ class HiCarActivity : ComponentActivity() {
     }
 
     private fun updateAddressButton() {
+        val wireless = mode == Mode.WIRELESS
         val known = BluetoothAddressPolicy.normalize(AppSettings(this).manualBluetoothAddress) != null
-        addressButton.visibility = if (mode == Mode.WIRELESS && !known) View.VISIBLE else View.GONE
+        addressButton.visibility = if (wireless && !known) View.VISIBLE else View.GONE
+        carHotspotCheck.visibility = if (wireless) View.VISIBLE else View.GONE
+        refreshBandButton()
+    }
+
+    private fun refreshBandButton() {
+        val show = mode == Mode.WIRELESS && WirelessPreferences(this).carHotspot
+        bandButton.visibility = if (show) View.VISIBLE else View.GONE
+        val band = if (WirelessPreferences(this).carHotspotFiveGhz) "5G" else "2.4G"
+        bandButton.text = "车机热点频段：$band（点此切换）"
+    }
+
+    private fun wirelessHint(): String = if (WirelessPreferences(this).carHotspot) {
+        val name = WirelessPreferences(this).carHotspotName.ifBlank { "（未填名称）" }
+        "车机热点：$name。请先在车机设置里打开它（名称/密码与「连接设置 → 车载热点」一致），再用手机 HiCar 扫码。"
+    } else {
+        "先在车机系统设置里打开热点；点「开始连接」后，用手机的 HiCar 扫描二维码（或输入连接码）。"
+    }
+
+    /**
+     * 无线 HiCar 的网络有两条路：本机开本地热点（手机加入），或让手机加入车机自带热点。
+     * 选「车机自带热点」时把连接设置里已保存的热点名称/密码同步过去，手机扫码后按它加入。
+     */
+    private fun applyCarHotspotChoice(checked: Boolean) {
+        val prefs = WirelessPreferences(this)
+        if (checked) {
+            val settings = com.andrerinas.openheadunit.utils.Settings(this)
+            if (prefs.carHotspotName.isBlank() || prefs.carHotspotPassword.isBlank()) {
+                if (settings.hotspotSsid.isNotBlank() && settings.hotspotPassword.isNotBlank()) {
+                    prefs.carHotspotName = settings.hotspotSsid
+                    prefs.carHotspotPassword = settings.hotspotPassword
+                } else {
+                    Toast.makeText(this, "先在「连接设置 → 车载热点」里填好热点名称和密码", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        prefs.carHotspot = checked
+        if (::hintText.isInitialized && mode == Mode.WIRELESS) hintText.text = wirelessHint()
+        refreshBandButton()
+        if (wireless.state.value.active) {
+            wireless.stop()
+            startWireless()
+        }
     }
 
     /** 无线要车机本机蓝牙地址；系统里读不到时让车主手填（手机扫码后按这个地址回连）。 */

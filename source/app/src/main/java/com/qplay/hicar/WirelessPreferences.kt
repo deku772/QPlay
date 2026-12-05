@@ -59,7 +59,7 @@ class WirelessPreferences(context: Context) {
 
     /** 车机自带热点开在 5 GHz（默认）还是 2.4 GHz：报给手机的频率按它推测。 */
     var carHotspotFiveGhz: Boolean
-        get() = prefs.getBoolean(KEY_CAR_HOTSPOT_5G, true)
+        get() = prefs.getBoolean(KEY_CAR_HOTSPOT_5G, false)
         set(value) = prefs.edit { putBoolean(KEY_CAR_HOTSPOT_5G, value) }
 
     /** 下一次无线连接用的车机自带热点；没选这种方式、或名称密码没填时为 null。 */
