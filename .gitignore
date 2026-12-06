@@ -38,6 +38,9 @@ references/jadx.zip
 .idea/
 source/.idea/
 *.iml
+
+# ---------- 6. WorkBuddy 项目数据（本地工作记录，不入库）----------
+.workbuddy/
 .cxx/
 .externalNativeBuild/
 

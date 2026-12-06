@@ -1,6 +1,7 @@
 package com.qplay.hicar
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -446,7 +447,18 @@ class HiCarActivity : ComponentActivity() {
     private fun startWired() {
         when (val consent = VpnConsent.check(this)) {
             VpnConsent.Status.Granted -> beginWired()
-            is VpnConsent.Status.NeedsUserConsent -> startActivityForResult(consent.intent, VPN_REQUEST)
+            is VpnConsent.Status.NeedsUserConsent -> {
+                // 部分车机 ROM（如 MX6Q / Android 7.1）精简了 com.android.vpndialogs：
+                // VpnService.prepare() 照样返回 intent，但系统里没有 ConfirmDialog，
+                // 直接 startActivityForResult 会把主线程打崩。兜住并给出可操作的出路。
+                try {
+                    startActivityForResult(consent.intent, VPN_REQUEST)
+                } catch (e: ActivityNotFoundException) {
+                    statusText.text = "这台车机缺少 VPN 授权页，有线连接用不了；请切到「无线（热点）」连接"
+                } catch (e: SecurityException) {
+                    statusText.text = "车机系统拒绝 VPN 授权：${e.message ?: "无权限"}"
+                }
+            }
             is VpnConsent.Status.Unavailable -> statusText.text = "这台车机不能用有线连接：${consent.reason}"
         }
     }
@@ -454,7 +466,9 @@ class HiCarActivity : ComponentActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == VPN_REQUEST && resultCode == RESULT_OK) beginWired()
+        if (requestCode != VPN_REQUEST) return
+        if (resultCode == RESULT_OK) beginWired()
+        else statusText.text = "未获得 VPN 授权，无法进行有线连接"
     }
 
     private fun beginWired() {
