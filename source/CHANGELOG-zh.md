@@ -1,3 +1,13 @@
+# QPlay 0.5.9（iCAR03 fork）— 2026-12-07
+
+## 修复
+
+- **HiCar 有线连接**：部分车机 ROM（如 MX6Q / Android 7.1）精简了 `com.android.vpndialogs`，`VpnService.prepare()` 仍返回 intent，但系统无 `ConfirmDialog`。原先直接 `startActivityForResult()` 会在主线程抛 `ActivityNotFoundException` 导致进入 HiCar 页即崩溃。现在兜住该异常并提示改用「无线（热点）」连接；用户拒绝授权时也给出明确提示，不再静默失败。
+
+## 发版说明
+
+- 本次仅修复崩溃路径，未改变连接协议与通道选择。受影响车机的有线连接仍依赖系统 VPN 授权页，需走无线（热点）模式。
+
 # QPlay 0.5.8（iCAR03 fork）— 2026-12-05
 
 - **CarPlay 复用「车机热点」**：在「连接设置 → 车载热点」选了车载热点时，CarPlay 不再尝试自建
