@@ -74,9 +74,9 @@ if [ "$DRY_RUN" = 0 ]; then
 fi
 
 say "1/8 改版本号"
-run sed -i -E "s/versionCode = [0-9]+/versionCode = $CODE/; s/versionName = \"[0-9.]+\"/versionName = \"$VERSION\"/" "$BUILD_FILE"
-run sed -i -E "s/- 当前版本：\\*\\*[0-9.]+\\*\\*（versionCode [0-9]+）/- 当前版本：**$VERSION**（versionCode $CODE）/" "$REPO_ROOT/README.md"
-run sed -i -E "s/- Current version: \\*\\*[0-9.]+\\*\\* \\(versionCode [0-9]+\\)/- Current version: **$VERSION** (versionCode $CODE)/" "$REPO_ROOT/README.en.md"
+run "sed -i -E 's/versionCode = [0-9]+/versionCode = $CODE/; s/versionName = \"[0-9.]+\"/versionName = \"$VERSION\"/' '$BUILD_FILE'"
+run "sed -i -E 's/- 当前版本：\\*\\*[0-9.]+\\*\\*（versionCode [0-9]+）/- 当前版本：**$VERSION**（versionCode $CODE）/' '$REPO_ROOT/README.md'"
+run "sed -i -E 's/- Current version: \\*\\*[0-9.]+\\*\\* \\(versionCode [0-9]+\\)/- Current version: **$VERSION** (versionCode $CODE)/' '$REPO_ROOT/README.en.md'"
 if [ "$DRY_RUN" = 0 ]; then
   grep -q "versionName = \"$VERSION\"" "$BUILD_FILE" || { echo "版本号写入失败" >&2; exit 1; }
 fi
@@ -103,8 +103,8 @@ fi
 
 say "4/8 提交与打 tag"
 run git add -A
-run git commit -q -m "release: QPlay $VERSION ($CODE)" || true
-run git tag -a "v$VERSION" -m "QPlay $VERSION" || true
+run "git commit -q -m 'release: QPlay $VERSION ($CODE)'" || true
+run "git tag -a 'v$VERSION' -m 'QPlay $VERSION'" || true
 
 if [ "$SKIP_PUSH" = 1 ]; then
   say "5-8/8 已跳过推送（--skip-push）"
