@@ -62,6 +62,9 @@ class MainActivity : BaseActivity() {
 
     private var autoConnectWatchdog: Job? = null
     private var autoConnectKenBurnsAnim: ObjectAnimator? = null
+    // HOME 手势过渡由车机合成器绘制；onPause 暂停这两项持续渲染，onResume 恢复。
+    private var autoConnectAnimPaused = false
+    private var autoConnectVideoSuspended = false
 
     /**
      * 热点闸的界面部分（判定在 `IcocaBridge.canAdvertise`，每次广播前都会跑）。
@@ -588,6 +591,7 @@ class MainActivity : BaseActivity() {
             stopAutoConnectVideo()
             autoConnectKenBurnsAnim?.cancel()
             autoConnectKenBurnsAnim = null
+            autoConnectAnimPaused = false
         } else {
             hideAutoConnectOverlay()
         }
@@ -733,6 +737,7 @@ class MainActivity : BaseActivity() {
                         Glide.with(this).load(file).into(customImage)
                         if (keepRatio) {
                             autoConnectKenBurnsAnim?.cancel()
+                            autoConnectAnimPaused = false
                             val scaleAnim = ObjectAnimator.ofPropertyValuesHolder(
                                 customImage,
                                 PropertyValuesHolder.ofFloat("scaleX", 1.0f, 1.05f),
@@ -826,6 +831,7 @@ class MainActivity : BaseActivity() {
         stopAutoConnectVideo()
         autoConnectKenBurnsAnim?.cancel()
         autoConnectKenBurnsAnim = null
+        autoConnectAnimPaused = false
         findViewById<View>(R.id.auto_connect_loading_custom_video)?.visibility = View.GONE
         findViewById<View>(R.id.auto_connect_loading_custom_image)?.visibility = View.GONE
         findViewById<View>(R.id.auto_connect_loading_custom_text_overlay)?.visibility = View.GONE
@@ -846,6 +852,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun stopAutoConnectVideo() {
+        autoConnectVideoSuspended = false
         findViewById<VideoView>(R.id.auto_connect_loading_custom_video)?.let {
             try {
                 if (it.isPlaying) it.stopPlayback()
@@ -888,6 +895,7 @@ class MainActivity : BaseActivity() {
             stopAutoConnectVideo()
             autoConnectKenBurnsAnim?.cancel()
             autoConnectKenBurnsAnim = null
+            autoConnectAnimPaused = false
             findViewById<View>(R.id.auto_connect_loading_overlay)?.visibility = View.GONE
         }
         // Pill has no media resources but should also be hidden so it doesn't
@@ -1036,10 +1044,36 @@ class MainActivity : BaseActivity() {
         // The permission dialog launched by checkSetupFlow() is answered between onPause/onResume,
         // so this is where a deferred link start actually gets to run.
         ensureIcocaStarted()
+
+        // 与 onPause 成对恢复。overlay 已隐藏时不恢复，避免给不可见视图继续渲染。
+        if (findViewById<View>(R.id.auto_connect_loading_overlay)?.visibility == View.VISIBLE) {
+            if (autoConnectAnimPaused) {
+                autoConnectKenBurnsAnim?.resume()
+                autoConnectAnimPaused = false
+            }
+            if (autoConnectVideoSuspended) {
+                findViewById<VideoView>(R.id.auto_connect_loading_custom_video)?.resume()
+                autoConnectVideoSuspended = false
+            }
+        }
     }
 
     override fun onPause() {
         super.onPause()
+        // 过渡动画本身归车机 Launcher/SystemUI，应用侧只能少抢帧：暂停无限缩放与视频解码。
+        // 用 pause/suspend 而不是 cancel，回到首页时画面能接着走，不会变成静态图。
+        autoConnectKenBurnsAnim?.let {
+            if (!autoConnectAnimPaused) {
+                it.pause()
+                autoConnectAnimPaused = true
+            }
+        }
+        findViewById<VideoView>(R.id.auto_connect_loading_custom_video)?.let {
+            if (it.isPlaying && !autoConnectVideoSuspended) {
+                it.suspend()
+                autoConnectVideoSuspended = true
+            }
+        }
     }
 
     fun checkSetupFlow() {

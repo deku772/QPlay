@@ -2,25 +2,48 @@ package com.andrerinas.openheadunit.main
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
-import com.andrerinas.openheadunit.utils.Settings
-import com.google.android.material.appbar.MaterialToolbar
+import com.andrerinas.openheadunit.utils.AppPermissions
+import com.qplay.app.floating.FloatingBallService
 import com.qplay.app.update.UpdateChecker
 import com.qplay.app.update.UpdatePromptController
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.materialswitch.MaterialSwitch
 
 /**
  * 设置根页（2026-12-05 用户要求）：拆成「通用设置」+「模式设置」两段。
  *  - 通用设置：连接设置 / 设备信息 / 自动连接 / 显示与性能 / 权限 / 关于 / 检查更新。
- *  - 模式设置：HiCar / CarLink / CarPlay 三张卡，各模式专属项点卡进 ModeSettingsFragment。
- * HiCar 的四张配置卡（连接方式/车机热点/频段/蓝牙地址）已随拆分移入「HiCar 设置」。
+ *  - 模式设置：仅 HiCar 一张卡。HiCar 的四项配置（有线/无线、车机热点、频段、蓝牙地址）
+ *    在首页没有对应控件，必须留配置入口。CarLink 的连接方式/分辨率/帧率在首页已有档位，
+ *    CarPlay 设置卡内容就是首页 mode_hint_carplay 同一串文案 —— 两者重复，已移除。
  */
 class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
 
     private lateinit var updateController: UpdatePromptController
+
+    // 悬浮球需要「显示在其他应用上层」权限。从系统设置页回来后按实际授权结果落盘。
+    private val overlayLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val ctx = context ?: return@registerForActivityResult
+        val sw = view?.findViewById<MaterialSwitch>(R.id.da_floating_ball_switch) ?: return@registerForActivityResult
+        val granted = AppPermissions.isOverlayGranted(ctx)
+        sw.isChecked = granted
+        App.provide(ctx).settings.floatingBallEnabled = granted
+        if (granted) {
+            FloatingBallService.start(ctx)
+            Toast.makeText(ctx, R.string.floating_ball_enabled, Toast.LENGTH_SHORT).show()
+        } else {
+            FloatingBallService.stop(ctx)
+            Toast.makeText(ctx, R.string.floating_ball_permission_required, Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         view.findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener {
@@ -35,19 +58,11 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
             R.id.da_display to R.id.settingsFragment,
             R.id.da_permissions to R.id.permissionsFragment,
             R.id.da_about to R.id.aboutFragment,
-            // 2026-12-05：模式专属设置（HiCar / CarLink / CarPlay 各归各名下）。
+            // 只保留 HiCar：CarLink / CarPlay 的设置项在首页已有，设置里再放一份是重复入口。
             R.id.mode_settings_hicar to R.id.modeSettingsFragment,
-            R.id.mode_settings_carlink to R.id.modeSettingsFragment,
-            R.id.mode_settings_carplay to R.id.modeSettingsFragment,
         ).forEach { (card, destination) ->
             view.findViewById<View>(card).setOnClickListener {
-                val args = Bundle().apply {
-                    putString("mode", when (card) {
-                        R.id.mode_settings_hicar -> "hicar"
-                        R.id.mode_settings_carplay -> "carplay"
-                        else -> "carlink"
-                    })
-                }
+                val args = Bundle().apply { putString("mode", "hicar") }
                 findNavController().navigate(destination, args)
             }
         }
@@ -62,6 +77,36 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
         })
         view.findViewById<View>(R.id.da_update).setOnClickListener { updateController.start() }
         refreshUpdateBadge(view)
+
+        bindFloatingBallSwitch(view)
+    }
+
+    private fun bindFloatingBallSwitch(view: View) {
+        val sw = view.findViewById<MaterialSwitch>(R.id.da_floating_ball_switch) ?: return
+        val ctx = context ?: return
+        // 用赋值而不是 setOnCheckedChangeListener，避免初始化回调用户没点就改设置。
+        sw.isChecked = App.provide(ctx).settings.floatingBallEnabled
+        sw.setOnCheckedChangeListener { _, checked ->
+            val c = context ?: return@setOnCheckedChangeListener
+            if (checked && !AppPermissions.isOverlayGranted(c)) {
+                sw.isChecked = false
+                val intent = Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                try {
+                    overlayLauncher.launch(intent.apply { data = Uri.parse("package:${c.packageName}") })
+                } catch (_: Exception) {
+                    overlayLauncher.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                }
+                Toast.makeText(c, R.string.floating_ball_permission_required, Toast.LENGTH_LONG).show()
+                return@setOnCheckedChangeListener
+            }
+            App.provide(c).settings.floatingBallEnabled = checked
+            if (checked) FloatingBallService.start(c) else FloatingBallService.stop(c)
+            Toast.makeText(
+                c,
+                if (checked) R.string.floating_ball_enabled else R.string.floating_ball_disabled,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     override fun onResume() {
