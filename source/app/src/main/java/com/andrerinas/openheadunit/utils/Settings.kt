@@ -1800,9 +1800,17 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("use-libusb", false)
         set(value) = prefs.edit().putBoolean("use-libusb", value).apply()
 
-    /** 半透明悬浮球：单击回 QPlay 首页，双击回系统桌面，可拖动。需要「显示在其他应用上层」权限。 */
+    /** 半透明悬浮球：单击回 QPlay 首页，双击回桌面，长按回最近投屏。需要「显示在其他应用上层」权限。 */
     var floatingBallEnabled: Boolean
         get() = prefs.getBoolean("floating-ball-enabled", false)
         set(value) = prefs.edit().putBoolean("floating-ball-enabled", value).apply()
+
+    /**
+     * 投屏页下滑/返回键直达系统桌面，默认开。
+     * 关掉则回到旧行为：先回 QPlay 主页再回桌面。
+     */
+    var projectionSwipeToDesktop: Boolean
+        get() = prefs.getBoolean("projection-swipe-to-desktop", true)
+        set(value) = prefs.edit().putBoolean("projection-swipe-to-desktop", value).apply()
 
 }

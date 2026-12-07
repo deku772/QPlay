@@ -19,11 +19,11 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.materialswitch.MaterialSwitch
 
 /**
- * 设置根页（2026-12-05 用户要求）：拆成「通用设置」+「模式设置」两段。
- *  - 通用设置：连接设置 / 设备信息 / 自动连接 / 显示与性能 / 权限 / 关于 / 检查更新。
- *  - 模式设置：仅 HiCar 一张卡。HiCar 的四项配置（有线/无线、车机热点、频段、蓝牙地址）
- *    在首页没有对应控件，必须留配置入口。CarLink 的连接方式/分辨率/帧率在首页已有档位，
- *    CarPlay 设置卡内容就是首页 mode_hint_carplay 同一串文案 —— 两者重复，已移除。
+ * 设置根页（2026-12-05 用户要求）：通用设置入口。
+ *  - 连接设置 / 设备信息 / 自动连接 / 显示与性能 / 权限 / 关于 / 检查更新 / 悬浮球 / 投屏下滑。
+ *  - HiCar 配置入口已随 2026-12-07 调整收进「连接设置」页（和连接方式放一起）。
+ *  - CarLink 的连接方式/分辨率/帧率首页已有档位；CarPlay 设置卡内容就是首页
+ *    mode_hint_carplay 同一串文案 —— 两者重复，已移除。
  */
 class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
 
@@ -58,12 +58,9 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
             R.id.da_display to R.id.settingsFragment,
             R.id.da_permissions to R.id.permissionsFragment,
             R.id.da_about to R.id.aboutFragment,
-            // 只保留 HiCar：CarLink / CarPlay 的设置项在首页已有，设置里再放一份是重复入口。
-            R.id.mode_settings_hicar to R.id.modeSettingsFragment,
         ).forEach { (card, destination) ->
             view.findViewById<View>(card).setOnClickListener {
-                val args = Bundle().apply { putString("mode", "hicar") }
-                findNavController().navigate(destination, args)
+                findNavController().navigate(destination)
             }
         }
 
@@ -79,6 +76,22 @@ class DriveSettingsFragment : Fragment(R.layout.fragment_drive_settings) {
         refreshUpdateBadge(view)
 
         bindFloatingBallSwitch(view)
+        bindProjectionSwipeSwitch(view)
+    }
+
+    private fun bindProjectionSwipeSwitch(view: View) {
+        val sw = view.findViewById<MaterialSwitch>(R.id.da_projection_swipe_switch) ?: return
+        val ctx = context ?: return
+        sw.isChecked = App.provide(ctx).settings.projectionSwipeToDesktop
+        sw.setOnCheckedChangeListener { _, checked ->
+            val c = context ?: return@setOnCheckedChangeListener
+            App.provide(c).settings.projectionSwipeToDesktop = checked
+            Toast.makeText(
+                c,
+                if (checked) R.string.projection_swipe_to_desktop_on else R.string.projection_swipe_to_desktop_off,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     private fun bindFloatingBallSwitch(view: View) {

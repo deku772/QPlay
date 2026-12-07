@@ -1223,4 +1223,9 @@
     <string name="floating_ball_permission_required">请先授予「显示在其他应用上层」权限</string>
     <string name="floating_ball_enabled">悬浮球已开启</string>
     <string name="floating_ball_disabled">悬浮球已关闭</string>
+    <!-- 投屏下滑直达桌面 -->
+    <string name="projection_swipe_to_desktop">投屏下滑直达桌面</string>
+    <string name="projection_swipe_to_desktop_description">开启：投屏页下滑直接回桌面；关闭：先回 QPlay 再回桌面</string>
+    <string name="projection_swipe_to_desktop_on">投屏下滑将直接回桌面</string>
+    <string name="projection_swipe_to_desktop_off">投屏下滑将先回 QPlay</string>
 </resources>

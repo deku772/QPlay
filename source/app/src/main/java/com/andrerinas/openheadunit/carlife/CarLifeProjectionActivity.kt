@@ -76,6 +76,7 @@ class CarLifeProjectionActivity : AppCompatActivity() {
             // ★ 2026-12-03：即使 state 残留 connected=true，也必须把 7240 扫描器拉起来。
             // 之前这里直接跳过，手机断开或换 IP 后车机啥也不做 → 用户看到「没反应」。
             CarLifeManager.ensureWirelessScanning(wireless)
+        com.qplay.app.floating.ProjectionRegistry.enter(this)
         } else {
             CarLifeManager.startConnect(wireless)
         }
@@ -162,6 +163,7 @@ class CarLifeProjectionActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
+        if (com.qplay.app.floating.ProjectionExit.backToDesktop(this)) return
         exitToHome()
     }
 
@@ -197,6 +199,7 @@ class CarLifeProjectionActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        com.qplay.app.floating.ProjectionRegistry.leave(this)
         // 摘掉视频尺寸回调，避免静态单例持有已销毁的 Activity。
         if (CarLifeManager.onVideoSizeUi === onVideoSize) {
             CarLifeManager.onVideoSizeUi = null

@@ -29,6 +29,7 @@ import com.andrerinas.openheadunit.utils.AppPermissions
  * 交互：
  * - 单击（tap）：返回 QPlay 首页（从投屏页按返回键的等价路径，不销毁投屏实例）。
  * - 双击（double tap）：回系统桌面（HOME）。
+ * - 长按（long press）：回到最近的投屏页（含从桌面回投屏）。
  * - 拖动：改变位置，退出时记住，下次启动沿用。
  *
  * 为什么用前台服务：Android 9+ 后台服务里 addView(TYPE_APPLICATION_OVERLAY) 会被
@@ -49,6 +50,16 @@ class FloatingBallService : Service() {
             goHome()
         }
     }
+    // 长按 600ms：与双击的 350ms 判定窗分开，避免慢双击被当成长按。
+    private val longPressRunnable = Runnable {
+        if (!moved && !singleTapPending) {
+            longPressFired = true
+            ballView?.alpha = 1f
+            reopenProjection()
+        }
+    }
+    private var longPressFired = false
+
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0
@@ -142,6 +153,9 @@ class FloatingBallService : Service() {
                 lastX = lp.x
                 lastY = lp.y
                 moved = false
+                longPressFired = false
+                handler.removeCallbacks(longPressRunnable)
+                handler.postDelayed(longPressRunnable, LONG_PRESS_MS)
                 v.alpha = 1f
                 return true
             }
@@ -150,6 +164,7 @@ class FloatingBallService : Service() {
                 val dy = event.rawY - downY
                 if (!moved && (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop)) {
                     moved = true
+                    handler.removeCallbacks(longPressRunnable)
                 }
                 if (moved) {
                     lp.x = (lastX + dx).toInt()
@@ -163,7 +178,13 @@ class FloatingBallService : Service() {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 v.alpha = 0.78f
+                handler.removeCallbacks(longPressRunnable)
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) return true
+                // 长按已经执行过回投屏，抬手不能再触发单击/双击。
+                if (longPressFired) {
+                    longPressFired = false
+                    return true
+                }
                 if (!moved) {
                     // 单击延迟 DOUBLE_TAP_MS 执行；期间若第二次点击到达则取消单击、改走双击。
                     // 这样单击不会在双击前抢先跳走。
@@ -196,6 +217,11 @@ class FloatingBallService : Service() {
         }
     }
 
+    /** 长按：回到最近投屏页（含从系统桌面/主页回投屏）。没有投屏记录时退回 QPlay 首页。 */
+    private fun reopenProjection() {
+        if (!ProjectionRegistry.reopen(this)) goHome()
+    }
+
     /** 双击：回系统桌面。 */
     private fun goDesktop() {
         try {
@@ -223,7 +249,7 @@ class FloatingBallService : Service() {
         return NotificationCompat.Builder(this, App.defaultChannel)
             .setSmallIcon(R.drawable.ic_stat_aa)
             .setContentTitle("QPlay 悬浮球")
-            .setContentText("单击回 QPlay，拖动可移动")
+            .setContentText("单击回 QPlay，双击回桌面，长按回投屏")
             .setContentIntent(pi)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -234,7 +260,9 @@ class FloatingBallService : Service() {
 
     override fun onDestroy() {
         singleTapPending = false
+        longPressFired = false
         handler.removeCallbacks(singleTapRunnable)
+        handler.removeCallbacks(longPressRunnable)
         ballView?.let { v ->
             try {
                 windowManager?.removeViewImmediate(v)
@@ -255,6 +283,7 @@ class FloatingBallService : Service() {
         private const val KEY_X = "x"
         private const val KEY_Y = "y"
         const val DOUBLE_TAP_MS = 350L
+        private const val LONG_PRESS_MS = 600L
 
         fun start(context: Context) {
             if (!AppPermissions.isOverlayGranted(context)) {

@@ -112,6 +112,7 @@ class HiCarActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyHiCarOrientation()
+        com.qplay.app.floating.ProjectionRegistry.enter(this)
         super.onCreate(savedInstanceState)
         if (projectOnly) {
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -316,6 +317,7 @@ class HiCarActivity : ComponentActivity() {
         lastLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
         onBackPressedDispatcher.addCallback(this) {
+            if (com.qplay.app.floating.ProjectionExit.backToDesktop(this@HiCarActivity)) return@addCallback
             when {
                 mode == Mode.WIRED && wired.state.value.active -> wired.stop()
                 mode == Mode.WIRELESS && wireless.state.value.active -> wireless.stop()
@@ -360,6 +362,7 @@ class HiCarActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        com.qplay.app.floating.ProjectionRegistry.leave(this)
         runCatching { unregisterReceiver(usbAttachReceiver) }
         super.onDestroy()
     }

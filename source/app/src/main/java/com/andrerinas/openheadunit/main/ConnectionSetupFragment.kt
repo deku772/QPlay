@@ -93,10 +93,16 @@ class ConnectionSetupFragment : Fragment() {
             }
         }
         // 第三种连接方式（2026-12-05）：HiCar 走 USB 有线，入口独立于无线的两档。
+        // 2026-12-07：HiCar 的四项配置（有线/无线、车机热点、频段、蓝牙地址）从设置根页
+        // 收进这里 —— 用户找连接方式时就在本页，配置跟启动入口放一起更顺。
         card(root, getString(R.string.setup_hicar_title)) { box ->
             text(box, getString(R.string.setup_hicar_hint), 16)
             button(box, getString(R.string.setup_hicar_open)) {
                 startActivity(android.content.Intent(requireContext(), com.qplay.hicar.HiCarActivity::class.java))
+            }
+            button(box, getString(R.string.mode_settings_hicar)) {
+                val args = Bundle().apply { putString("mode", "hicar") }
+                findNavController().navigate(R.id.modeSettingsFragment, args)
             }
         }
         if (pendingCarHotspotSetup || (settings.wifiConnectionMode == 3 && settings.nativeApTransport == 1)) {

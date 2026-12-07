@@ -275,6 +275,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
         // 不下发给手机：司机按车机返回键的预期是退出投屏。
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (com.qplay.app.floating.ProjectionExit.backToDesktop(this@IcocaProjectionActivity)) return
                 AppLog.i("ICCOA projection: back pressed — QPlay home (activity kept)")
                 // 本页独占任务（见清单），因此只是被 stop：实例、Surface 与解码器都留着，回来即恢复。
                 OwnScreenStart.start(
@@ -573,6 +574,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         pageResumed = true
+        com.qplay.app.floating.ProjectionRegistry.enter(this)
         // ★ 方控放行位置位只在本页可见期间：页面本身沉浸全屏，状态栏被位隐藏也看不见；
         //   离开时（onPause）立即还原，桌面状态栏不受影响。
         App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(true)
@@ -593,6 +595,7 @@ class IcocaProjectionActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        com.qplay.app.floating.ProjectionRegistry.leave(this)
         AppLog.i("ICCOA projection: onDestroy ${Integer.toHexString(System.identityHashCode(this))}")
         // 兑底：极少数路径可能跳过 onPause（进程被杀前），这里再还原一次放行位（幂等）。
         runCatching { App.provide(this).cheryCanKeyBridge.notifyProjectionPageVisible(false) }

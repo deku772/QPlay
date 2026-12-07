@@ -127,6 +127,7 @@ class CarPlayProjectionActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
+        if (com.qplay.app.floating.ProjectionExit.backToDesktop(this)) return
         // 故意不 stop：CarPlay 会话留在进程里，跟 CarLife/CarLink 一样 ——
         // 用户回首页后 iPhone 不掉线，再点「打开投屏」直接回到镜像画面；
         // 只有首页的「断开 CarPlay」才会真正断开会话（2026-12-03 用户要求）。
@@ -137,7 +138,13 @@ class CarPlayProjectionActivity : AppCompatActivity() {
         finish()
     }
 
+    override fun onResume() {
+        super.onResume()
+        com.qplay.app.floating.ProjectionRegistry.enter(this)
+    }
+
     override fun onDestroy() {
+        com.qplay.app.floating.ProjectionRegistry.leave(this)
         super.onDestroy()
         // 不 stop：Activity 销毁（返回首页 / 系统回收界面）不代表要断开 iPhone 的 CarPlay，
         // 会话由 CarPlayRuntime 持有，只有「断开 CarPlay」或切走模式才停（2026-12-03）。
