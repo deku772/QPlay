@@ -128,7 +128,7 @@ else
   fi
 
   say "7/8 创建 GitHub Release 并上传 APK"
-  run "node -e 'const fs=require(\"fs\");fs.writeFileSync(\".gh-release.json\",JSON.stringify({tag_name:process.argv[1],name:\"QPlay \"+process.argv[2],body:fs.readFileSync(process.argv[3],\"utf8\"),target_commitish:\"master\",draft:false,prerelease:false}))' 'v$VERSION' '$VERSION' '$NOTES'"
+  run "node '$REPO_ROOT/source/tools/release-json.js' github 'v$VERSION' '$VERSION' '$NOTES'"
   run "curl -sS -X POST 'https://api.github.com/repos/$REPO_SLUG/releases' \
     -H 'Authorization: Bearer $GH_TOKEN' -H 'Accept: application/vnd.github+json' \
     -H 'Content-Type: application/json' -d @.gh-release.json > .gh-out.json"
@@ -141,7 +141,7 @@ else
   fi
 
   say "8/8 创建 Gitee Release 并上传 APK"
-  run "node -e 'const fs=require(\"fs\");fs.writeFileSync(\".gitee-release.json\",JSON.stringify({tag_name:process.argv[1],name:\"QPlay \"+process.argv[2],body:fs.readFileSync(process.argv[3],\"utf8\"),target_commitish:\"master\",prerelease:false}))' 'v$VERSION' '$VERSION' '$NOTES'"
+  run "node '$REPO_ROOT/source/tools/release-json.js' gitee 'v$VERSION' '$VERSION' '$NOTES'"
   run "curl -sS -X POST 'https://gitee.com/api/v5/repos/$GITEE_USER/QPlay/releases?access_token=$GITEE_TOKEN' \
     -H 'Content-Type: application/json' -d @.gitee-release.json > .gitee-out.json"
   if [ "$DRY_RUN" = 0 ]; then
