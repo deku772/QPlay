@@ -1217,4 +1217,10 @@
     <string name="hicar_band_value_24">2.4G</string>
     <string name="hicar_band_value_5">5G</string>
     <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
+    <!-- 悬浮球 -->
+    <string name="floating_ball_title">悬浮球</string>
+    <string name="floating_ball_description">半透明小球：单击回 QPlay，双击回桌面，可拖动。需「显示在其他应用上层」权限</string>
+    <string name="floating_ball_permission_required">请先授予「显示在其他应用上层」权限</string>
+    <string name="floating_ball_enabled">悬浮球已开启</string>
+    <string name="floating_ball_disabled">悬浮球已关闭</string>
 </resources>

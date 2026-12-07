@@ -84,7 +84,7 @@ class SettingsFragment : Fragment() {
         "staticBSSID", "appLanguage", "autoStartSettings", "autoConnectSettings", "resolution",
         "dpiPixelDensity", "viewMode", "screenOrientation", "fpsLimit", "musicViaBluetooth", "enableAudioSink", "micSettings", "audioVolumeOffsets",
         "steeringWheelKeys",
-        "keymap", "checkUpdate", "deviceInfo", "about"
+        "keymap", "checkUpdate", "deviceInfo", "floatingBall", "about"
     )
 
     // Local state to hold changes before saving
@@ -121,6 +121,7 @@ class SettingsFragment : Fragment() {
     private var pendingAudioLatencyMultiplier: Int? = null
     private var pendingShowFpsCounter: Boolean? = null
     private var pendingShowToastMessages: Boolean? = null
+    private var pendingFloatingBall: Boolean? = null
     private var pendingScreenOrientation: Settings.ScreenOrientation? = null
     private var pendingAppLanguage: String? = null
     private var pendingFakeSpeed: Boolean? = null
@@ -156,6 +157,18 @@ class SettingsFragment : Fragment() {
     private val RESET_ITEM_ID = 1002
     private var pendingStorageAction: (() -> Unit)? = null
 
+
+    private val overlayPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val wanted = pendingFloatingBall
+        if (wanted == true && AppPermissions.isOverlayGranted(requireContext())) {
+            com.qplay.app.floating.FloatingBallService.start(requireContext())
+            Toast.makeText(requireContext(), R.string.floating_ball_enabled, Toast.LENGTH_SHORT).show()
+        } else if (wanted == true) {
+            pendingFloatingBall = false
+            updateSettingsList()
+            Toast.makeText(requireContext(), R.string.floating_ball_permission_required, Toast.LENGTH_LONG).show()
+        }
+    }
 
     private val storagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         val action = pendingStorageAction
@@ -232,6 +245,8 @@ class SettingsFragment : Fragment() {
         pendingAudioLatencyMultiplier = settings.audioLatencyMultiplier
         pendingShowFpsCounter = settings.showFpsCounter
         pendingShowToastMessages = settings.showToastMessages
+        pendingFloatingBall = settings.floatingBallEnabled
+        pendingFloatingBall = settings.floatingBallEnabled
         pendingScreenOrientation = settings.screenOrientation
         pendingAppLanguage = settings.appLanguage
 
@@ -338,6 +353,7 @@ class SettingsFragment : Fragment() {
         pendingAudioLatencyMultiplier = settings.audioLatencyMultiplier
         pendingShowFpsCounter = settings.showFpsCounter
         pendingShowToastMessages = settings.showToastMessages
+        pendingFloatingBall = settings.floatingBallEnabled
         pendingScreenOrientation = settings.screenOrientation
         pendingAppLanguage = settings.appLanguage
         pendingStretchToFill = settings.stretchToFill
@@ -442,6 +458,14 @@ class SettingsFragment : Fragment() {
         pendingAudioLatencyMultiplier?.let { settings.audioLatencyMultiplier = it }
         pendingShowFpsCounter?.let { settings.showFpsCounter = it }
         pendingShowToastMessages?.let { settings.showToastMessages = it }
+        pendingFloatingBall?.let {
+            settings.floatingBallEnabled = it
+            if (it && AppPermissions.isOverlayGranted(requireContext())) {
+                com.qplay.app.floating.FloatingBallService.start(requireContext())
+            } else {
+                com.qplay.app.floating.FloatingBallService.stop(requireContext())
+            }
+        }
         pendingScreenOrientation?.let { settings.screenOrientation = it }
 
         pendingMediaVolumeOffset?.let { settings.mediaVolumeOffset = it }
@@ -561,6 +585,7 @@ class SettingsFragment : Fragment() {
                         pendingAudioLatencyMultiplier != settings.audioLatencyMultiplier ||
                         pendingShowFpsCounter != settings.showFpsCounter ||
                         pendingShowToastMessages != settings.showToastMessages ||
+                        pendingFloatingBall != settings.floatingBallEnabled ||
                         pendingScreenOrientation != settings.screenOrientation ||
                         pendingAppLanguage != settings.appLanguage ||
                         pendingStretchToFill != settings.stretchToFill ||
@@ -727,6 +752,41 @@ class SettingsFragment : Fragment() {
             isChecked = pendingShowToastMessages ?: true,
             onCheckedChanged = { isChecked ->
                 pendingShowToastMessages = isChecked
+                checkChanges()
+                updateSettingsList()
+            }
+        ))
+
+        // 悬浮球：单击回 QPlay、双击回桌面。权限缺失时跳转系统设置，
+        // 回来后由 overlayPermissionLauncher 决定是否真正打开。
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "floatingBall",
+            nameResId = R.string.floating_ball_title,
+            descriptionResId = R.string.floating_ball_description,
+            isChecked = pendingFloatingBall ?: false,
+            onCheckedChanged = { isChecked ->
+                pendingFloatingBall = isChecked
+                if (isChecked && !AppPermissions.isOverlayGranted(requireContext())) {
+                    pendingFloatingBall = false
+                    try {
+                        val uri = android.net.Uri.parse("package:${requireContext().packageName}")
+                        overlayPermissionLauncher.launch(
+                            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, uri)
+                        )
+                    } catch (_: Exception) {
+                        overlayPermissionLauncher.launch(
+                            Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                        )
+                    }
+                    Toast.makeText(requireContext(), R.string.floating_ball_permission_required, Toast.LENGTH_LONG).show()
+                    updateSettingsList()
+                    return@ToggleSettingEntry
+                }
+                if (isChecked) {
+                    com.qplay.app.floating.FloatingBallService.start(requireContext())
+                } else {
+                    com.qplay.app.floating.FloatingBallService.stop(requireContext())
+                }
                 checkChanges()
                 updateSettingsList()
             }

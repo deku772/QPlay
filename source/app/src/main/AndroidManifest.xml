@@ -321,6 +321,11 @@
             android:stopWithTask="false" />
         <service android:name=".location.GpsLocationService" />
 
+        <!-- 半透明悬浮球：前台服务保证 TYPE_APPLICATION_OVERLAY 在车载 ROM 上稳定 -->
+        <service
+            android:name="com.qplay.app.floating.FloatingBallService"
+            android:exported="false" />
+
         <!-- Handles proprietary headunit command intents (com.android.music.*,
              com.syu.*, etc). MEDIA_BUTTON intents go to CarKeyReceiver below. -->
         <receiver

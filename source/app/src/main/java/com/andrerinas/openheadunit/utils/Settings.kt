@@ -1800,4 +1800,9 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("use-libusb", false)
         set(value) = prefs.edit().putBoolean("use-libusb", value).apply()
 
+    /** 半透明悬浮球：单击回 QPlay 首页，双击回系统桌面，可拖动。需要「显示在其他应用上层」权限。 */
+    var floatingBallEnabled: Boolean
+        get() = prefs.getBoolean("floating-ball-enabled", false)
+        set(value) = prefs.edit().putBoolean("floating-ball-enabled", value).apply()
+
 }

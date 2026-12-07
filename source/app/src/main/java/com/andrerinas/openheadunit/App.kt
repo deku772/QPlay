@@ -102,6 +102,20 @@ class App : com.qplay.hicar.HiCarApp() {
             component.notificationManager.createNotificationChannel(bootChannel)
         }
 
+        // 悬浮球：跟随设置开关，冷启动拉起。延迟一小段避开启动关键路径，
+        // 且不进安全模式（首启崩溃时先保证 App 能打开）。
+        if (!safeMode && isUserUnlocked()) {
+            Handler(Looper.getMainLooper()).postDelayed({
+                try {
+                    if (Settings(this).floatingBallEnabled) {
+                        com.qplay.app.floating.FloatingBallService.start(this)
+                    }
+                } catch (e: Exception) {
+                    AppLog.w("悬浮球启动异常（忽略）: ${e.message}")
+                }
+            }, 1_500L)
+        }
+
         // Register the main broadcast receiver safely for Android 14+ using ContextCompat
         try {
             ContextCompat.registerReceiver(this, AapBroadcastReceiver(), AapBroadcastReceiver.filter, ContextCompat.RECEIVER_NOT_EXPORTED)
