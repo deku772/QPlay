@@ -28,6 +28,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          # third_party/openhc 是 submodule，构建依赖它的 :platform 等模块，必须递归拉取。
+          submodules: recursive
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
