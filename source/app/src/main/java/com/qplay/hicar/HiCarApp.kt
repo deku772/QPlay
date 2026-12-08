@@ -1,6 +1,7 @@
 package com.qplay.hicar
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import com.qplay.hicar.startup.BootStart
 import com.qplay.hicar.startup.ProjectionSurfacer
@@ -66,6 +67,21 @@ abstract class HiCarApp : Application() {
             Log.i("QPlayHiCar", "crash 进程：跳过 HiCar 初始化")
             return
         }
+        // 车机重启后 Launcher 会在用户解锁前拉起本进程（directBootAware 的接收器也会）。
+        // 此时凭据加密存储上的 prefs 一读就抛 IllegalStateException，connection 的
+        // AppSettings 构造就会把启动搞崩（实机 2026-12-08 连续两次 FATAL）。
+        // 这些初始化都不是锁屏阶段必需的，统一等 USER_UNLOCKED 再做。
+        if (!isUserUnlockedCompat()) {
+            Log.i("QPlayHiCar", "Direct Boot：跳过 HiCar 初始化，等用户解锁")
+            waitForUnlock()
+            return
+        }
+        initHiCar()
+    }
+
+    private fun initHiCar() {
+        if (hiCarInitialized) return
+        hiCarInitialized = true
         registerActivityLifecycleCallbacks(uiVisibility)
         // 有线开始时无线让出等回连，有线结束后无线再回到等待。
         connection.addHostListener {
@@ -73,12 +89,56 @@ abstract class HiCarApp : Application() {
             surfacer.onStateChanged()
         }
         // 「补全手机蓝牙配对」上次没改回去的车机蓝牙名称：现在改回去，蓝牙关着就等它打开。
-        LePairingNames.restoreIfNeeded(this, "应用启动")
+        safeInit("蓝牙名恢复") { LePairingNames.restoreIfNeeded(this, "应用启动") }
         // 上次暂停了车机 WiFi 扫描、没来得及恢复（进程中途没了）：现在恢复。
-        scanPause.recover("应用启动")
+        safeInit("WiFi 扫描恢复") { scanPause.recover("应用启动") }
         // 上次自动打开的车机热点没来得及关：现在关掉。
-        carHotspotAuto.recover("应用启动")
+        safeInit("热点恢复") { carHotspotAuto.recover("应用启动") }
     }
+
+    private fun safeInit(label: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (t: Throwable) {
+            Log.w("QPlayHiCar", "启动初始化[$label]异常（忽略）: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    private fun isUserUnlockedCompat(): Boolean = try {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            (getSystemService(Context.USER_SERVICE) as? android.os.UserManager)?.isUserUnlocked != false
+        } else true
+    } catch (_: Throwable) {
+        true // 老 ROM 上读不到就按已解锁走，和 App.isUserUnlocked() 的策略一致
+    }
+
+    private fun waitForUnlock() {
+        try {
+            val filter = android.content.IntentFilter(android.content.Intent.ACTION_USER_UNLOCKED)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(unlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(unlockReceiver, filter)
+            }
+        } catch (t: Throwable) {
+            Log.w("QPlayHiCar", "注册解锁监听失败（按已解锁处理）: $t")
+            initHiCar()
+        }
+    }
+
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: android.content.Intent) {
+            try {
+                if (context.applicationContext != null) unregisterReceiver(this)
+            } catch (_: Throwable) {
+            }
+            Log.i("QPlayHiCar", "用户已解锁：补做 HiCar 初始化")
+            initHiCar()
+        }
+    }
+
+    private var hiCarInitialized = false
 
     private fun isCrashReportProcess(): Boolean = try {
         com.qplay.app.CrashCollector.isCrashReportProcess(this)

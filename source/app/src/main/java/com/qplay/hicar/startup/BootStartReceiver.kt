@@ -24,9 +24,23 @@ class BootStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!BootStartPolicy.isBootBroadcast(intent.action)) return
         val app = context.applicationContext
-        // 熄火不一定结束进程：点火时也补一次「暂停车机 WiFi 扫描」的恢复、自动打开的车机热点的关闭。
-        (app as? HiCarApp)?.scanPause?.recover("开机或点火")
-        (app as? HiCarApp)?.carHotspotAuto?.recover("开机或点火")
+        // 车机重启后这个广播可能在用户解锁前送到（receiver 声明了 directBootAware）。
+        // scanPause / carHotspotAuto 都读凭据加密存储上的 prefs，锁屏阶段一碰就崩。
+        // App 已注册 USER_UNLOCKED 时会在解锁后补做初始化；这里只处理已解锁的情况。
+        val unlocked = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+                (context.getSystemService(Context.USER_SERVICE) as? android.os.UserManager)?.isUserUnlocked != false
+            else true
+        } catch (_: Throwable) {
+            true
+        }
+        if (unlocked) {
+            // 熄火不一定结束进程：点火时也补一次「暂停车机 WiFi 扫描」的恢复、自动打开的车机热点的关闭。
+            (app as? HiCarApp)?.scanPause?.recover("开机或点火")
+            (app as? HiCarApp)?.carHotspotAuto?.recover("开机或点火")
+        } else {
+            Log.i("BootStart", "Direct Boot 收到开机广播：跳过热点/扫描恢复，等用户解锁")
+        }
         if (app is HiCarApp && BootStart.isSilent(app)) {
             SilentBootWatch(app, goAsync()).start()
         } else {

@@ -835,21 +835,39 @@ class WirelessController(
      * 有线在进行另外处理。
      */
     private fun reconnectConditions(forDial: Boolean = false): ReconnectPolicy.Conditions {
-        val adapter = BluetoothStatus.adapter(app)
-        val sdk = Build.VERSION.SDK_INT
-        val address = BluetoothAddressPolicy.chooseForWireless(DeviceInfo.systemBluetoothAddress(app), settings.manualBluetoothAddress).address
-        return ReconnectPolicy.Conditions(
-            enabled = forDial || wirelessPrefs.connectOnBluetooth,
-            wiredOnly = wirelessPrefs.wiredOnly,
-            wiredActive = !forDial && wiredActive(),
-            hotspotSupported = WirelessNetworkPlan.hotspotSupported(sdk),
-            identityLoaded = IdentityLoader.load(app) is IdentityLoader.Result.Loaded,
-            bluetoothAddressKnown = address != null,
-            bluetoothOn = BluetoothStatus.state(adapter) == BluetoothStatus.State.ON,
-            permissionsGranted = WirelessPermissions.missing(sdk) { granted(it) }.isEmpty(),
-            knownPhones = if (forDial) 1 else wirelessPrefs.knownPhones.size,
-            overlayGranted = forDial || overlayGranted(),
-        )
+        // 系统死亡时下面每一行 binder 调用都可能抛 DeadSystemException，统一兜住，
+        // 让调用方按「条件不满足」走正常收尾，而不是把线程打崩。
+        try {
+            val adapter = BluetoothStatus.adapter(app)
+            val sdk = Build.VERSION.SDK_INT
+            val address = BluetoothAddressPolicy.chooseForWireless(DeviceInfo.systemBluetoothAddress(app), settings.manualBluetoothAddress).address
+            return ReconnectPolicy.Conditions(
+                enabled = forDial || wirelessPrefs.connectOnBluetooth,
+                wiredOnly = wirelessPrefs.wiredOnly,
+                wiredActive = !forDial && wiredActive(),
+                hotspotSupported = WirelessNetworkPlan.hotspotSupported(sdk),
+                identityLoaded = IdentityLoader.load(app) is IdentityLoader.Result.Loaded,
+                bluetoothAddressKnown = address != null,
+                bluetoothOn = BluetoothStatus.state(adapter) == BluetoothStatus.State.ON,
+                permissionsGranted = WirelessPermissions.missing(sdk) { granted(it) }.isEmpty(),
+                knownPhones = if (forDial) 1 else wirelessPrefs.knownPhones.size,
+                overlayGranted = forDial || overlayGranted(),
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "读无线重连条件失败（按不满足处理）：${t.javaClass.simpleName}: ${t.message}")
+            return ReconnectPolicy.Conditions(
+                enabled = false,
+                wiredOnly = wirelessPrefs.wiredOnly,
+                wiredActive = false,
+                hotspotSupported = false,
+                identityLoaded = false,
+                bluetoothAddressKnown = false,
+                bluetoothOn = false,
+                permissionsGranted = false,
+                knownPhones = 0,
+                overlayGranted = false,
+            )
+        }
     }
 
     private fun cancelAutoRetry() {
@@ -1298,9 +1316,49 @@ class WirelessController(
 
     private fun post(block: () -> Unit) {
         handler.post {
-            block()
-            syncHotspotStandby()
+            // 车机 ROM 的 tethering 状态机在 wlan1 反复启停时会把 system_server 搞崩
+            // （实机 2026-12-08：network route add local wlan1 ... No such device → FATAL）。
+            // 系统一死，BluetoothAdapter / checkSelfPermission / stopAdvertising 全部抛
+            // DeadSystemException；这些异常在这里兜住，别再让 QPlay 自己也 FATAL、
+            // 更别在重启后触发连续崩溃→安全模式。系统死了这一轮连接本来也就没意义了。
+            try {
+                if (!systemAlive()) {
+                    Log.w(TAG, "system_server 已死：跳过本轮无线收尾（等车机重启）")
+                    return@post
+                }
+                block()
+            } catch (t: Throwable) {
+                if (isSystemDeath(t)) {
+                    Log.w(TAG, "system_server 死亡，忽略无线任务的连锁异常：${t.javaClass.simpleName}")
+                } else {
+                    Log.e(TAG, "无线任务异常", t)
+                }
+            }
+            try {
+                syncHotspotStandby()
+            } catch (t: Throwable) {
+                Log.w(TAG, "系统收尾异常（忽略）：${t.javaClass.simpleName}: ${t.message}")
+            }
         }
+    }
+
+    /** system_server 挂了以后 binder 调用全部抛这个；发生时机比异常类可见性更早，靠类型名匹配。 */
+    private fun isSystemDeath(t: Throwable): Boolean {
+        var e: Throwable? = t
+        while (e != null) {
+            val name = e.javaClass.name
+            if (name == "android.os.DeadSystemException" || e is android.os.DeadObjectException) return true
+            e = e.cause ?: break
+        }
+        return false
+    }
+
+    private fun systemAlive(): Boolean = try {
+        // 轻量 binder ping：系统还活着才继续摆弄蓝牙/热点。
+        val mgr = app.getSystemService(Context.ACTIVITY_SERVICE)
+        mgr != null
+    } catch (_: Throwable) {
+        false
     }
 
     /**

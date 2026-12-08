@@ -1,5 +1,6 @@
 package com.qplay.app.floating
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.PendingIntent
@@ -44,15 +45,19 @@ class FloatingBallService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var singleTapPending = false
+    private var lastTapMs = 0L
     private val singleTapRunnable = Runnable {
         if (singleTapPending) {
             singleTapPending = false
+            lastTapMs = 0L
             goHome()
         }
     }
-    // 长按 600ms：与双击的 350ms 判定窗分开，避免慢双击被当成长按。
+    // 长按 480ms：单击 150ms 就执行，长按到点时把那次单击取消，避免「先回首页又回投屏」闪一下。
     private val longPressRunnable = Runnable {
-        if (!moved && !singleTapPending) {
+        if (!moved) {
+            handler.removeCallbacks(singleTapRunnable)
+            singleTapPending = false
             longPressFired = true
             ballView?.alpha = 1f
             reopenProjection()
@@ -65,7 +70,8 @@ class FloatingBallService : Service() {
     private var lastX = 0
     private var lastY = 0
     private var moved = false
-    private val touchSlop = 12f
+    // 12f 太敏感，手指微抖就判成拖动、单击不触发；18f 更跟手，按住不动仍能可靠单击。
+    private val touchSlop = 18f
 
     override fun onCreate() {
         super.onCreate()
@@ -186,18 +192,23 @@ class FloatingBallService : Service() {
                     return true
                 }
                 if (!moved) {
-                    // 单击延迟 DOUBLE_TAP_MS 执行；期间若第二次点击到达则取消单击、改走双击。
-                    // 这样单击不会在双击前抢先跳走。
-                    if (singleTapPending) {
+                    val now = System.currentTimeMillis()
+                    // 单击只在 SINGLE_TAP_DELAY_MS 后执行（灵敏）；双击窗口独立放到
+                    // DOUBLE_TAP_MS，第二次点击在窗口内到达就取消单击、改走双击。
+                    // 两个窗口拆开：单击不等双击窗，双击又不会因为单击太快而漏判。
+                    if (singleTapPending && now - lastTapMs <= DOUBLE_TAP_MS) {
                         handler.removeCallbacks(singleTapRunnable)
                         singleTapPending = false
+                        lastTapMs = 0L
                         goDesktop()
                     } else {
+                        lastTapMs = now
                         singleTapPending = true
-                        handler.postDelayed(singleTapRunnable, DOUBLE_TAP_MS)
+                        handler.removeCallbacks(singleTapRunnable)
+                        handler.postDelayed(singleTapRunnable, SINGLE_TAP_DELAY_MS)
                     }
                 } else {
-                    savePosition(lp.x, lp.y)
+                    snapToEdge(v, lp)
                 }
                 return true
             }
@@ -231,6 +242,50 @@ class FloatingBallService : Service() {
         } catch (e: Exception) {
             AppLog.e(TAG + ": goDesktop failed", e)
         }
+    }
+
+    /** 拖动松手：按球心离哪边近吸附到左/右边缘，留 8dp 边距，带 180ms 缓动。 */
+    private fun snapToEdge(v: View, lp: WindowManager.LayoutParams) {
+        val display = try {
+            windowManager?.defaultDisplay
+        } catch (_: Throwable) {
+            null
+        } ?: run {
+            savePosition(lp.x, lp.y)
+            return
+        }
+        val screenW: Int
+        val screenH: Int
+        try {
+            @Suppress("DEPRECATION")
+            screenW = display.width
+            @Suppress("DEPRECATION")
+            screenH = display.height
+        } catch (_: Throwable) {
+            savePosition(lp.x, lp.y)
+            return
+        }
+        val ball = dp(52)
+        val edge = dp(8)
+        val centerX = lp.x + ball / 2
+        val targetX = if (centerX < screenW / 2) edge else (screenW - ball - edge).coerceAtLeast(edge)
+        val maxY = (screenH - ball - dp(24)).coerceAtLeast(0)
+        val targetY = lp.y.coerceIn(0, maxY)
+
+        ValueAnimator.ofInt(lp.x, targetX).apply {
+            duration = 180L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { anim ->
+                lp.x = anim.animatedValue as Int
+                lp.y = targetY
+                try {
+                    windowManager?.updateViewLayout(v, lp)
+                } catch (_: Throwable) {
+                }
+            }
+            start()
+        }
+        savePosition(targetX, targetY)
     }
 
     private fun savePosition(x: Int, y: Int) {
@@ -282,8 +337,11 @@ class FloatingBallService : Service() {
         private const val PREFS = "qplay_floating_ball"
         private const val KEY_X = "x"
         private const val KEY_Y = "y"
-        const val DOUBLE_TAP_MS = 350L
-        private const val LONG_PRESS_MS = 600L
+        /** 单击执行延迟：150ms 足够区分双击，又比原来的 350ms 跟手。 */
+        const val SINGLE_TAP_DELAY_MS = 150L
+        /** 双击判定窗口：两次点击间隔在这个范围内算双击。 */
+        const val DOUBLE_TAP_MS = 320L
+        private const val LONG_PRESS_MS = 480L
 
         fun start(context: Context) {
             if (!AppPermissions.isOverlayGranted(context)) {
