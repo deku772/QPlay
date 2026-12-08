@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-sdk tools:overrideLibrary="
-        rikka.shizuku.provider, rikka.shizuku.api, rikka.shizuku.shared, rikka.shizuku.aidl, com.topjohnwu.superuser, io.github.gcbond.openhc.platform" />
+    <!-- low 构建（老车机）额外覆写 contract 库的 minSdk；普通构建保持原列表。 -->
+    <uses-sdk tools:overrideLibrary="${overrideLibraries}" />
 
     <queries>
         <intent>

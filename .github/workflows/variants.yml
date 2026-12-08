@@ -1,0 +1,109 @@
+name: Release variants (low-end + floating)
+
+# 每次发版打 tag（v*）时，在 GitHub Actions 上编译两个变体并挂到该 tag 的 Release：
+#   - QPlay-<version>-low.apk        老车机版：minSdk 15，额外覆写 contract 库
+#   - QPlay-<version>_floating.apk   悬浮窗版：resizeableActivity=true
+# 两个变体都从 master（tag 指向的 commit）编译，因此必定带上该版全部最新特性，
+# 不再依赖落后的 low-version 分支。主版本 APK 由 release.sh 在本地编译上传。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已有 Release 的 tag，例如 v0.6.1'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-variants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Build low-end variant
+        working-directory: source
+        run: ./gradlew :app:assembleGithubRelease -Plow=true --no-daemon --stacktrace
+
+      - name: Build floating variant
+        working-directory: source
+        run: ./gradlew :app:assembleGithubRelease -Pfloating=true --no-daemon --stacktrace
+
+      - name: Generate sha256 files
+        run: |
+          cd source/app/build/outputs/apk/github/release
+          for f in QPlay-*-low.apk QPlay-*_floating.apk; do
+            [ -f "$f" ] || continue
+            sha256sum "$f" | awk '{print $1}' > "$f.sha256"
+          done
+          ls -lh *.apk *.sha256
+
+      - name: Verify signing
+        run: |
+          cd source/app/build/outputs/apk/github/release
+          for f in QPlay-*-low.apk QPlay-*_floating.apk; do
+            [ -f "$f" ] || continue
+            echo "== $f =="
+            SIGNER=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+            "$SIGNER" verify --print-certs "$f" 2>&1 | head -3
+          done
+
+      - name: Resolve tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Tag: $TAG"
+
+      - name: Upload to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          cd source/app/build/outputs/apk/github/release
+          shopt -s nullglob
+          for f in QPlay-*-low.apk QPlay-*-low.apk.sha256 QPlay-*_floating.apk QPlay-*_floating.apk.sha256; do
+            echo "Uploading $f to $TAG"
+            gh release upload "$TAG" "$f" --clobber --repo "${GITHUB_REPOSITORY}"
+          done
+
+      - name: Summary
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          echo "### 变体已挂到 $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- QPlay-<version>-low.apk（minSdk 15 老车机版）" >> "$GITHUB_STEP_SUMMARY"
+          echo "- QPlay-<version>_floating.apk（悬浮窗版）" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "两个变体都从 tag 指向的 commit 编译，含该版全部最新特性。" >> "$GITHUB_STEP_SUMMARY"

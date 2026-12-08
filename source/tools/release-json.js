@@ -6,27 +6,28 @@ if (!["github", "gitee"].includes(kind) || !tag || !version || !notesFile) {
   console.error("usage: node release-json.js <github|gitee> <tag> <version> <notesFile>");
   process.exit(2);
 }
-// 低安卓车机版（low-version 分支，minSdk 15 / Android 4.0.3+）单独维护，
-// 每次发版都把它的下载入口附在 release notes 末尾，两端 Release 都列，
-// 免得 GitHub 用户看不到 Gitee 上才有 low 包这件事。
-const LOW_END_SECTION = [
+// 变体下载入口：每次发版的 tag 由 GitHub Actions（.github/workflows/variants.yml）
+// 在同一个 commit 上编译 low 与 floating 两个变体并挂到该 tag 的 Release，
+// 因此变体一定带本版全部最新特性，不会像旧 low-version 分支那样落后。
+const tagName = tag;
+const base = "https://github.com/deku772/QPlay/releases/download/" + tagName;
+const VARIANTS_SECTION = [
 
   "---",
 
-  "## 低安卓车机版（Android 4.0.3+ / minSdk 15）",
+  "## 其它构建变体",
   "",
-  "老车机（Android 4.x~7.x / 32 位）请用 low-version 分支的 **QPlay-0.5.8-low.apk**：",
+  "以下变体由 GitHub Actions 在本版 tag 的同一份源码上自动编译，包含本版全部特性：",
   "",
-  "- Gitee 下载：https://gitee.com/deku772/QPlay/releases/download/v0.5.8/QPlay-0.5.8-low.apk",
-  "- 分支源码：https://gitee.com/deku772/QPlay/tree/low-version",
-  "- 校准版 SHA-256 见 https://gitee.com/deku772/QPlay/raw/low-version/releases/QPlay-0.5.8-low.apk.sha256",
-  "",
-  "low 分支只做老系统兼容（放宽 minSdk、补 contract library 覆写），不含本版的新功能。",
+  "- **低安卓车机版**（Android 4.0.3+ / minSdk 15）：`" + base + "/QPlay-" + version + "-low.apk`",
+  "- **悬浮窗版**（resizeableActivity）：`" + base + "/QPlay-" + version + "_floating.apk`",
+  "- 各自的 `.sha256` 校验文件与 APK 同目录同名，一并上传。",
+  "- 编译配置：`-Plow=true` / `-Pfloating=true`，见 `.github/workflows/variants.yml`。",
   "",
 ].join("\n");
 
 const notes = fs.readFileSync(notesFile, "utf8");
-const body = notes.includes("低安卓车机版") ? notes : notes.replace(/\s+$/, "") + "\n\n" + LOW_END_SECTION;
+const body = notes.includes("其它构建变体") ? notes : notes.replace(/\s+$/, "") + "\n\n" + VARIANTS_SECTION;
 
 const payload = {
   tag_name: tag,
