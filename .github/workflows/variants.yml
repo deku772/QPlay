@@ -57,18 +57,26 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x source/gradlew
 
+      # 两次构建共用 outputs 目录：第二次 assemble 会清掉第一次的产物。
+      # 所以每次构建完立刻复制到 staging，后续只从 staging 取。
       - name: Build low-end variant
         working-directory: source
-        run: ./gradlew :app:assembleGithubRelease -Plow=true --no-daemon --stacktrace
+        run: |
+          ./gradlew :app:assembleGithubRelease -Plow=true --no-daemon --stacktrace
+          mkdir -p ../staging
+          cp app/build/outputs/apk/github/release/QPlay-*-low.apk ../staging/
 
       - name: Build floating variant
         working-directory: source
-        run: ./gradlew :app:assembleGithubRelease -Pfloating=true --no-daemon --stacktrace
+        run: |
+          ./gradlew :app:assembleGithubRelease -Pfloating=true --no-daemon --stacktrace
+          mkdir -p ../staging
+          cp app/build/outputs/apk/github/release/QPlay-*_floating.apk ../staging/
 
       - name: Generate sha256 files
         run: |
-          cd source/app/build/outputs/apk/github/release
-          for f in QPlay-*-low.apk QPlay-*_floating.apk; do
+          cd staging
+          for f in QPlay-*.apk; do
             [ -f "$f" ] || continue
             sha256sum "$f" | awk '{print $1}' > "$f.sha256"
           done
@@ -76,8 +84,8 @@ jobs:
 
       - name: Verify signing
         run: |
-          cd source/app/build/outputs/apk/github/release
-          for f in QPlay-*-low.apk QPlay-*_floating.apk; do
+          cd staging
+          for f in QPlay-*.apk; do
             [ -f "$f" ] || continue
             echo "== $f =="
             SIGNER=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
@@ -100,9 +108,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          cd source/app/build/outputs/apk/github/release
+          cd staging
           shopt -s nullglob
-          for f in QPlay-*-low.apk QPlay-*-low.apk.sha256 QPlay-*_floating.apk QPlay-*_floating.apk.sha256; do
+          for f in QPlay-*.apk QPlay-*.apk.sha256; do
             echo "Uploading $f to $TAG"
             gh release upload "$TAG" "$f" --clobber --repo "${GITHUB_REPOSITORY}"
           done
