@@ -52,6 +52,9 @@ jobs:
         with:
           gradle-home-cache-cleanup: true
 
+      - name: Make gradlew executable
+        run: chmod +x source/gradlew
+
       - name: Build low-end variant
         working-directory: source
         run: ./gradlew :app:assembleGithubRelease -Plow=true --no-daemon --stacktrace
