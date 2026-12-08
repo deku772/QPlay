@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.hardware.usb.UsbManager
 import android.os.Bundle
@@ -87,6 +88,9 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var action: Button
     private lateinit var wiredModeButton: Button
     private lateinit var wirelessModeButton: Button
+    /** 有线 VPN 前置检查卡片：QPlay 风格内嵌提示，替代系统弹窗。 */
+    private lateinit var vpnCard: LinearLayout
+    private lateinit var vpnCardMessage: TextView
 
     private var mode = Mode.WIRED
     private var autoStartOffered = false
@@ -293,6 +297,50 @@ class HiCarActivity : ComponentActivity() {
         }
         overlay.addView(carHotspotCheck)
 
+        // 有线 VPN 前置检查：QPlay 风格内嵌卡片，不再弹系统 ConfirmDialog。
+        vpnCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+            setPadding(40, 40, 40, 40)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1AA7D6D0"))
+                cornerRadius = 24f * resources.displayMetrics.density
+                setStroke(1, Color.parseColor("#48B9E5E0"))
+            }
+        }
+        vpnCard.addView(
+            TextView(this).apply {
+                text = "有线连接需要 VPN 授权"
+                textSize = 18f
+                setTextColor(ContextCompat.getColor(context, com.andrerinas.openheadunit.R.color.brand_teal))
+                gravity = Gravity.CENTER
+            },
+        )
+        vpnCardMessage = TextView(this).apply {
+            textSize = 15f
+            setTextColor(Color.parseColor("#37474F"))
+            gravity = Gravity.CENTER
+            setPadding(0, 18, 0, 0)
+        }
+        vpnCard.addView(vpnCardMessage)
+        vpnCard.addView(
+            Button(this).apply {
+                text = "切到无线（热点）"
+                setOnClickListener { switchMode(Mode.WIRELESS) }
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = 32; gravity = Gravity.CENTER_HORIZONTAL },
+        )
+        overlay.addView(
+            vpnCard,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = 24
+            },
+        )
+
         bandButton = Button(this).apply {
             visibility = View.GONE
             setOnClickListener {
@@ -425,9 +473,12 @@ class HiCarActivity : ComponentActivity() {
         updateModeButtons()
         if (mode == Mode.WIRED) {
             hintText.text = "用 USB 数据线把手机接到车机。首次连接手机上会弹出授权/连接码。"
+            // 预检在切到有线时先跑：没有 VPN 授权页就只显示卡片，不让用户去点一个必然失败的连接。
+            prepareWired()
             renderWired(wired.state.value)
         } else {
             hintText.text = wirelessHint()
+            hideVpnCard()
             renderWireless(wireless.state.value)
         }
         updateAddressButton()
@@ -447,31 +498,44 @@ class HiCarActivity : ComponentActivity() {
 
     // ---------------------------------------------------------------- 有线
 
-    private fun startWired() {
-        when (val consent = VpnConsent.check(this)) {
-            VpnConsent.Status.Granted -> beginWired()
-            is VpnConsent.Status.NeedsUserConsent -> {
-                // 部分车机 ROM（如 MX6Q / Android 7.1）精简了 com.android.vpndialogs：
-                // VpnService.prepare() 照样返回 intent，但系统里没有 ConfirmDialog，
-                // 直接 startActivityForResult 会把主线程打崩。兜住并给出可操作的出路。
-                try {
-                    startActivityForResult(consent.intent, VPN_REQUEST)
-                } catch (e: ActivityNotFoundException) {
-                    statusText.text = "这台车机缺少 VPN 授权页，有线连接用不了；请切到「无线（热点）」连接"
-                } catch (e: SecurityException) {
-                    statusText.text = "车机系统拒绝 VPN 授权：${e.message ?: "无权限"}"
-                }
-            }
-            is VpnConsent.Status.Unavailable -> statusText.text = "这台车机不能用有线连接：${consent.reason}"
-        }
+    /**
+     * 有线连接前置检查（2026-12-08 用户要求）。
+     *
+     * 部分车机 ROM 精简了 com.android.vpndialogs：VpnService.prepare() 照样返回 intent，
+     * 但系统里没有 ConfirmDialog，拉起系统授权页要么抛 ActivityNotFoundException，要么弹一个
+     * 与 QPlay 界面毫无关系的系统窗。改为在页面内预检：能授权才让「开始连接」走有线，
+     * 不能授权时显示 QPlay 风格卡片并引导无线，全程不弹系统窗。
+     */
+    private fun wiredVpnUsable(): Boolean = VpnConsent.check(this) is VpnConsent.Status.Granted
+
+    private fun showVpnCard(reason: String) {
+        vpnCardMessage.text = reason
+        vpnCard.visibility = View.VISIBLE
+        action.visibility = View.GONE
+        statusText.visibility = View.GONE
+        pinText.visibility = View.GONE
+        qrImage.visibility = View.GONE
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != VPN_REQUEST) return
-        if (resultCode == RESULT_OK) beginWired()
-        else statusText.text = "未获得 VPN 授权，无法进行有线连接"
+    private fun hideVpnCard() {
+        vpnCard.visibility = View.GONE
+        action.visibility = View.VISIBLE
+        statusText.visibility = View.VISIBLE
+    }
+
+    /** 进入有线模式/插线自动开始时调用；返回 true 表示可以继续建连。 */
+    private fun prepareWired(): Boolean {
+        // VPN 授权是持久的：拿到一次之后 check 一直返回 Granted，不会反复打扰。
+        if (wiredVpnUsable()) {
+            hideVpnCard()
+            return true
+        }
+        showVpnCard("这台车机没有可用的 VPN 授权页，USB 数据线连接用不了。请改用「无线（热点）」——手机扫码连接，不需 VPN 授权。")
+        return false
+    }
+
+    private fun startWired() {
+        if (prepareWired()) beginWired()
     }
 
     private fun beginWired() {
@@ -566,6 +630,8 @@ class HiCarActivity : ComponentActivity() {
     }
 
     private fun renderWired(state: ConnectionUiState) {
+        // 有线不可用（VPN 授权页缺失）时状态由卡片接管，别让状态机文字盖回去。
+        if (vpnCard.visibility == View.VISIBLE) return
         if (state.active) restarting = false
         projection.setVideoSize(state.videoWidth, state.videoHeight)
         applyStreamOrientation(state.videoWidth, state.videoHeight)

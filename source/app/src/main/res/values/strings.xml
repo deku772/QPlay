@@ -1195,7 +1195,7 @@
 
     <!-- HiCar panel on the home screen (2026-12-05) -->
     <string name="hicar_panel_label">HiCar connection</string>
-    <string name="hicar_wireless">Wireless (hotspot)</string>
+    <string name="hicar_wireless">无线</string>
     <string name="hicar_wired">Wired (USB)</string>
     <string name="hicar_car_hotspot">Use the car\'s own hotspot (turn it on in the car settings first)</string>
     <string name="hicar_band_24">Hotspot band: 2.4G</string>
@@ -1228,4 +1228,8 @@
     <string name="projection_swipe_to_desktop_description">开启：投屏页下滑直接回桌面；关闭：先回 QPlay 再回桌面</string>
     <string name="projection_swipe_to_desktop_on">投屏下滑将直接回桌面</string>
     <string name="projection_swipe_to_desktop_off">投屏下滑将先回 QPlay</string>
+    <string name="hicar_wifi_direct">WLAN 直连</string>
+    <string name="hicar_wifi_hotspot">车机热点</string>
+    <string name="hicar_vpn_title">有线连接需要 VPN 授权</string>
+    <string name="hicar_vpn_message">这台车机缺少 VPN 授权页，有线连接用不了；请切到无线连接</string>
 </resources>

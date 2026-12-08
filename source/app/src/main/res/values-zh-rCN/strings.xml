@@ -1139,7 +1139,7 @@
 
     <!-- 首页 HiCar 面板（2026-12-05） -->
     <string name="hicar_panel_label">HiCar 连接方式</string>
-    <string name="hicar_wireless">无线（热点）</string>
+    <string name="hicar_wireless">无线</string>
     <string name="hicar_wired">有线（USB）</string>
     <string name="hicar_car_hotspot">使用车机自带热点（先在车机设置里打开）</string>
     <string name="hicar_band_24">车机热点频段：2.4G</string>

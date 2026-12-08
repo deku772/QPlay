@@ -12,6 +12,19 @@ import io.github.gcbond.openhc.platform.wifi.WifiBand
 class WirelessPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    init {
+        // 2026-12-08：老版本默认「车机自带热点」，但车主多半没填名称/密码——
+        // 落到系统本地热点，iCAR03 上的 03 工具箱会反复关掉 wlan1，组网失败。
+        // v2 迁移只处理「两个键都没有」的人；老车机已有 car_hotspot=false 但没有 wifi_direct，
+        // 仍会落回本地热点。v3 补齐：凡是没显式选过「车机自带热点 + 凭证」的，一律写直连。
+        if (!prefs.contains(KEY_WIFI_MODE_MIGRATED)) {
+            if (carHotspotSettings() == null) {
+                prefs.edit { putBoolean(KEY_WIFI_DIRECT, true).putBoolean(KEY_CAR_HOTSPOT, false) }
+            }
+            prefs.edit { putBoolean(KEY_WIFI_MODE_MIGRATED, true) }
+        }
+    }
+
     /**
      * 只用数据线连接（默认关）：开着时完全不做无线——不发 BLE 广播、不等手机回连、不理会手机蓝牙连上，
      * 「开始无线连接」也开始不了。只影响无线，有线照常。
@@ -33,11 +46,15 @@ class WirelessPreferences(context: Context) {
      * 优先 5 GHz。下一次无线连接生效（见 [usesWifiDirect]）。
      */
     var wifiDirect: Boolean
-        get() = prefs.getBoolean(KEY_WIFI_DIRECT, false)
+        get() = prefs.getBoolean(KEY_WIFI_DIRECT, !prefs.contains(KEY_CAR_HOTSPOT) || !prefs.getBoolean(KEY_CAR_HOTSPOT, false))
         set(value) = prefs.edit { putBoolean(KEY_WIFI_DIRECT, value) }
 
-    /** 下一次无线连接真的走 WiFi 直连：选了直连（没选车机自带热点），而且系统支持（[wifiDirectSupported]）。 */
-    val usesWifiDirect: Boolean get() = wifiDirect && !carHotspot && wifiDirectSupported
+    /**
+     * 下一次无线连接真的走 WiFi 直连。
+     * 2026-12-08 iCAR03：只要没配好「车机自带热点」的名称密码，就一律走 P2P——
+     * 绝不落回系统本地热点（LocalHotspot），那是 03 工具箱关 wlan1 导致建网失败的根源。
+     */
+    val usesWifiDirect: Boolean get() = wifiDirectSupported && carHotspotSettings() == null
 
     /** HiCar 首页面板选的是有线还是无线（默认无线）：进入 HiCar 页时按它初始化。 */
     var hicarWired: Boolean
@@ -142,6 +159,7 @@ class WirelessPreferences(context: Context) {
         private const val KEY_HOME_HICAR_TAB = "home_hicar_tab"
         private const val KEY_WIFI_DIRECT = "wifi_direct"
         private const val KEY_CAR_HOTSPOT = "car_hotspot"
+        private const val KEY_WIFI_MODE_MIGRATED = "wifi_mode_migrated_v3"
         private const val KEY_CAR_HOTSPOT_NAME = "car_hotspot_name"
         private const val KEY_CAR_HOTSPOT_PASSWORD = "car_hotspot_password"
         private const val KEY_CAR_HOTSPOT_5G = "car_hotspot_5g"
