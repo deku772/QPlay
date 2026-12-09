@@ -1,3 +1,19 @@
+# QPlay 0.6.3（iCAR03 fork）— 2026-12-09
+
+## 修复
+
+- **HiCar 播放音乐 1 秒暂停**：桌面蓝牙音频、HiCar 页、手机端三个入口点播放都在 1 秒后暂停。根因是音频焦点乒乓——系统抢走焦点后 OpenHC 通知手机停下，手机再按播放又发 REQUEST，QPlay 替它重申请 GAIN 顶掉原车蓝牙（`com.tencent.wecarflow`），对方再抢回。现在对齐 CarLink 的「让位不反击」：丢焦点不再通知手机暂停、焦点被压成 0 时保持出声、4 秒冷却期内忽略手机重发的 REQUEST；来电静音照常生效。
+- **Android 6.0 车机 `libusbio.so` 崩溃**：精简 ROM（如 21 款凯美瑞 A 导航）启动 ICCOA 服务时报 `cannot locate symbol __aeabi_memcpy`。根因是新 NDK 编译的 so 把 7 个符号标成 `@LIBC_N` 版本需求，而 Android 6.0 的 libc 只提供 `@LIBC`。已将 armeabi-v7a 的版本索引降级到 `LIBC`，arm64 不受影响。
+
+## HiCar 前置检查
+
+- **检测并提示停用原车 HiCar**：部分车机 ROM 自带原厂 HiCar（如 `com.mengbo.huaweihicar`、`com.huawei.hicar` 等，系统级应用），它会抢占蓝牙配对与连接码通道，导致 QPlay 的 HiCar 连不上或手机显示「连接码错误」。首页 HiCar Tab 自动扫描已启用的原厂 HiCar，命中即显示醒目警告卡片，给出可直接执行的停用命令；停用后卡片自动消失。
+
+## 构建
+
+- 版本：`0.6.3`（versionCode 85）。
+- 低安卓车机版（minSdk 15）和悬浮窗版由 GitHub Actions 在本 tag 的同一份源码上自动编译，包含本版全部特性（见下方变体入口）。
+
 # QPlay 0.6.2（iCAR03 fork）— 2026-12-08
 
 ## HiCar 连接与投屏（iCAR03 重点修复）
