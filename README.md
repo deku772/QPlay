@@ -97,6 +97,8 @@ CarLife 档已从首页移除。这条路做不到和 CarLink 一样的体验：
 
 ### HiCar（实验性，无线已真机跑通）
 
+> **⚠️ 先停用原车自带的 HiCar**：部分车机 ROM 预装了原厂 HiCar（如 `com.mengbo.huaweihicar`、`com.huawei.hicar` 等），它会抢占蓝牙配对和连接码通道，导致 QPlay 的 HiCar 连不上。进入 HiCar 页时会自动检测，命中会显示醒目提示；按提示在车机设置里停用原厂 HiCar，或执行 `adb shell pm disable-user --user 0 <包名>`，停用后提示自动消失，再按下面步骤连接。（0.6.3 起）
+
 1. 手机先在系统蓝牙里与车机配对（这一步不做，HiCar 会在握手后直接拒绝）。
 2. 车机打开 QPlay → 首页切 **HiCar**；无线先选「车机自带热点」或本机热点（默认车机热点）。
 3. 点「开始连接」，用手机的 HiCar 扫描面板里的二维码，或在手机上输入 6 位连接码。

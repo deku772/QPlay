@@ -329,6 +329,8 @@ class HomeFragment : Fragment() {
         highlightHiCarButton(true)
         applyHiCarVisibility()
         refreshHicarOptions()
+        // 每次进入 HiCar Tab 重新检测原车 HiCar（用户可能刚停用/恢复）。
+        refreshNativeHiCarWarning()
         (requireActivity().application as? HiCarApp)?.let { renderHiCarInline(it.wireless.state.value) }
         AppLog.i("HomeFragment: HiCar tab selected")
     }
@@ -411,6 +413,52 @@ class HomeFragment : Fragment() {
         v.findViewById<Button>(R.id.hicar_open_button)?.setOnClickListener { toggleHiCar() }
         startHiCarInlineWatch()
         refreshHicarOptions()
+        refreshNativeHiCarWarning()
+    }
+
+    /**
+     * 原车 HiCar 冲突提示（2026-12-09 用户要求）。
+     * 部分车机 ROM 自带原厂 HiCar（如 com.mengbo.huaweihicar、com.huawei.hicar 等），
+     * 它会抢占蓝牙配对与连接码通道，导致 QPlay 的 HiCar 一直连不上。
+     * 这里扫描已安装的系统应用，命中即给出醒目提示 + 可直接执行的 adb 停用命令；
+     * 用户停用（packageManager 不再 enabled）后卡片自动消失。
+     */
+    private fun refreshNativeHiCarWarning() {
+        val v = view ?: return
+        val ctx = requireContext()
+        val card = v.findViewById<View>(R.id.hicar_native_card) ?: return
+        val message = v.findViewById<TextView>(R.id.hicar_native_message) ?: return
+
+        val selfPkg = ctx.packageName
+        // 只关心仍启用的系统级 HiCar；QPlay 自己的包名与 openhc 一律排除。
+        val installed = try {
+            ctx.packageManager.getInstalledPackages(0)
+        } catch (t: Throwable) {
+            AppLog.w("HomeFragment: scan native HiCar failed: ${t.message}")
+            emptyList()
+        }
+        val nativePkg = installed.firstOrNull { info ->
+            val p = info.packageName
+            val appInfo = info.applicationInfo
+            val isSystem = appInfo != null &&
+                (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            // 已停用（enabled=0）的原车 HiCar 不会抢占通道，不提示。
+            val stillEnabled = appInfo?.enabled == true
+            p != selfPkg &&
+                !p.startsWith("com.qplay") &&
+                isSystem &&
+                stillEnabled &&
+                (p.contains("hicar", ignoreCase = true) || p.contains("huaweihicar", ignoreCase = true))
+        }?.packageName
+
+        if (nativePkg.isNullOrEmpty()) {
+            card.visibility = View.GONE
+            AppLog.i("HomeFragment: no native HiCar detected")
+            return
+        }
+        card.visibility = View.VISIBLE
+        message.text = getString(R.string.hicar_native_detected, nativePkg)
+        AppLog.w("HomeFragment: native HiCar detected=$nativePkg (disable it before QPlay HiCar)")
     }
 
     /** 按有线/无线、直连/热点刷新面板提示；VPN 卡片只在线有线模式显示。 */
@@ -578,7 +626,7 @@ class HomeFragment : Fragment() {
         }
         val text = when {
             state.notice != null -> hicarNoticeText(state.notice!!)
-            projecting -> "投屏中"
+            projecting -> "打开投屏 ›"
             state.phase == WirelessPhase.WAITING_FOR_SCAN -> "用手机的 HiCar 扫描二维码"
             state.phase == WirelessPhase.CONNECTING && state.step != null -> "正在连接：${hicarStepText(state.step!!)}"
             state.phase == WirelessPhase.PREPARING -> "正在准备蓝牙广播…"
@@ -587,17 +635,26 @@ class HomeFragment : Fragment() {
         }
         status.text = text
         status.isVisible = text.isNotEmpty()
+        // 2026-12-09 用户要求：投屏中把「投屏中」换成可点的「打开投屏」，
+        // 退回桌面后点它就能回到刚才那块画面（会话/解码器一直在后台）。
+        status.isClickable = projecting
+        status.setOnClickListener(if (projecting) { _ -> openHiCarProjection() } else null)
         button.text = if (state.active) "停止" else "开始连接"
 
         if (projecting && !hicarProjectionOpened) {
             hicarProjectionOpened = true
-            startActivity(
-                Intent(requireContext(), HiCarActivity::class.java)
-                    .putExtra(HiCarActivity.EXTRA_WIRED, false)
-                    .putExtra(HiCarActivity.EXTRA_PROJECT_ONLY, true),
-            )
+            openHiCarProjection()
         }
         if (!state.active) hicarProjectionOpened = false
+    }
+
+    /** 重新拉起（或首次打开）HiCar 全屏投影页；会话在后台，复用同一块画面。 */
+    private fun openHiCarProjection() {
+        startActivity(
+            Intent(requireContext(), HiCarActivity::class.java)
+                .putExtra(HiCarActivity.EXTRA_WIRED, false)
+                .putExtra(HiCarActivity.EXTRA_PROJECT_ONLY, true),
+        )
     }
 
     private fun qrBitmap(content: String): Bitmap {
