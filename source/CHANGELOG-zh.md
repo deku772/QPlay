@@ -1,3 +1,14 @@
+# QPlay 0.6.4（iCAR03 fork）— 2026-12-10
+
+## 修复
+
+- **HiCar Tab 误唤醒 CarLink**：在 K20 Pro 上点 HiCar Tab / 从 HiCar 投屏返回时，CarLink（ICCOA）链路也被拉起，手机端跟着弹 CarWith 配对，出现「点 HiCar 却唤醒 CarLink」。根因是 HiCar Tab 不属于 `ProjectionMode`，选中后模式仍是 CARLINK，而链路在 `onCreate`/`onResume` 无条件起——只判模式判不出来。现在新增 HiCar Tab 门禁：进入 HiCar Tab 先停掉 ICCOA 链路，且起链入口统一检查「当前选中的是 HiCar Tab 则不起 CarLink」；从 HiCar 切回 CarLink 时补起链，避免被停后连不上。两个 Tab 严格各唤醒各自。
+
+## 构建
+
+- 版本：`0.6.4`（versionCode 86）。
+- 低安卓车机版（minSdk 15）和悬浮窗版由 GitHub Actions 在本 tag 的同一份源码上自动编译，包含本版全部特性（见下方变体入口）。
+
 # QPlay 0.6.3（iCAR03 fork）— 2026-12-09
 
 ## 修复

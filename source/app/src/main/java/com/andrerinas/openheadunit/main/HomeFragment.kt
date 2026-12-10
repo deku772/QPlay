@@ -326,6 +326,12 @@ class HomeFragment : Fragment() {
     private fun selectHiCar() {
         hicarSelected = true
         WirelessPreferences(requireContext()).homeHiCarTab = true
+        // 严格互斥：进 HiCar tab 先停 CarLink（ICCOA）链路，否则手机端继续弹 CarWith 配对、
+        // 占着蓝牙/Wi-Fi，用户看到的就是「点 HiCar 却唤醒了 CarLink」（2026-12-10 用户反馈）。
+        if (app.icocaBridge.isStarted) {
+            app.icocaBridge.disconnectSession()
+            AppLog.i("HomeFragment: 进入 HiCar Tab —— 已停掉 CarLink(ICCOA) 链路")
+        }
         highlightHiCarButton(true)
         applyHiCarVisibility()
         refreshHicarOptions()
@@ -740,6 +746,11 @@ class HomeFragment : Fragment() {
                 highlightModeButton(mode)
                 updateModeHint(mode)
                 applyModeVisibility(mode)
+                // 从 HiCar 切回 CarLink：进 HiCar 时已 disconnectSession() 停掉 ICCOA，
+                // 这里必须重新起链，否则模式按钮亮着却永远连不上（2026-12-10）。
+                if (mode == ProjectionMode.CARLINK && !app.icocaBridge.isStarted) {
+                    MainActivityBridge.startLink(requireActivity() as MainActivity)
+                }
                 // 从 HiCar 面板切回同一个 Tab 时，link_action_row 是被 applyHiCarVisibility() 收起的；
                 // 这里不多画一次，「打开投屏 / 断开连接」就会一直不出现（用户 2026-12-05 反馈）。
                 render(app.icocaBridge.state.value)
