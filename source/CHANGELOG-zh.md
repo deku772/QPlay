@@ -1,3 +1,9 @@
+# QPlay 0.6.9（iCAR03 fork）— 2026-12-11
+
+## 修复
+
+- **Android 7.1.1（API 25）车机崩溃**：`LocalOnlyHotspotManager` 直接引用 `WifiManager.LocalOnlyHotspotCallback`（API 26+ 类），在 API 25 上类加载即 `NoClassDefFoundError` 崩溃（Meizu 15 等设备）。已在 `start()` 开头加 API 守卫，API < 26 时抛明确 IOException 而非闪退。
+
 # QPlay 0.6.8（iCAR03 fork）— 2026-12-11
 
 ## 新增
