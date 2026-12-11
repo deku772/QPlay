@@ -1236,4 +1236,9 @@
     <string name="hicar_wifi_hotspot">车机热点</string>
     <string name="hicar_vpn_title">有线连接需要 VPN 授权</string>
     <string name="hicar_vpn_message">这台车机缺少 VPN 授权页，有线连接用不了；请切到无线连接</string>
+    <string name="device_info_ble_self_test">BLE self-test</string>
+    <string name="device_info_ble_self_test_started">Self-test started; report refreshes in ~3 s and ~11 s</string>
+    <string name="hotspot_config_label">Hotspot name &amp; password (must match system hotspot)</string>
+    <string name="hotspot_name_hint">SSID</string>
+    <string name="hotspot_password_hint">Password</string>
 </resources>

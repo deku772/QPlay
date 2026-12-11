@@ -1165,4 +1165,9 @@
     <string name="hicar_band_value_24">2.4G</string>
     <string name="hicar_band_value_5">5G</string>
     <string name="hicar_hotspot_need_config">���ڡ��������� �� �����ȵ㡹������ȵ����ƺ�����</string>
+    <string name="device_info_ble_self_test">BLE 自检</string>
+    <string name="device_info_ble_self_test_started">自检已启动：约 3 秒与 11 秒后自动刷新结果</string>
+    <string name="hotspot_config_label">热点名称和密码（需与系统热点一致）</string>
+    <string name="hotspot_name_hint">热点名称</string>
+    <string name="hotspot_password_hint">密码</string>
 </resources>
