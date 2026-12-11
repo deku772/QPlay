@@ -1046,6 +1046,9 @@ class HomeFragment : Fragment() {
         // 建网 Tab 只在 CarLink 无线档显示（USB 档、CarLife/CarPlay 下无意义）。
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
             if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
+        // 热点配置区跟随建网 Tab：有线档不显示。
+        v.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
+            if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_resolution)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.block_fps)?.visibility = if (carlink) View.VISIBLE else View.GONE
         v.findViewById<View>(R.id.hotspot_notice)?.visibility = if (carlink) View.VISIBLE else View.GONE
@@ -1171,6 +1174,9 @@ class HomeFragment : Fragment() {
                 AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线" else "无线"}（严格互斥：断开当前连接并切换通道）")
                 // 建网 Tab 只在无线档有意义，切 USB 时收起。
                 view?.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
+                    if (wantUsb) View.GONE else View.VISIBLE
+                // 热点配置区跟随建网 Tab：有线档不显示。
+                view?.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
                     if (wantUsb) View.GONE else View.VISIBLE
                 app.icocaBridge.switchLinkChannel(wantUsb)
                 // CarLife 之前完全没接这个 Tab：切了链路 CarLife 会话照旧跑在旧链路上，
