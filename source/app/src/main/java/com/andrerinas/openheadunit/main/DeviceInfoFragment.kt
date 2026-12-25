@@ -23,9 +23,10 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.qplay.app.DiagShareServer
 import com.qplay.app.DeviceInfoReport
+import com.qplay.app.QrLogCodec
 
 /**
- * 设置 → 信息 → 「查看设备信息」。
+ * 设置 → 「设备信息和日志」。
  *
  * <p>0.3.10：车机用户遇到「装得上但打开就崩溃」时，不需要 adb、不需要文件管理器、
  * 更不需要进得去 app 之外的任何东西 —— 这一页把设备画像、原生库实况、兼容性结论和
@@ -37,6 +38,9 @@ import com.qplay.app.DeviceInfoReport
  * <p>2026-12-24 再加「扫码」：车机上复制出来没地方粘（车主只能拍照），改为车机起只读 HTTP 小服务，
  * 二维码放地址；手机和车机在同一网络时扫码打开页面，复制全文 / 下载完整日志都在手机上完成。
  * 二维码只在弹窗打开期间有效，关掉即停服务。
+ *
+ * <p>2026-12-25 离线码升级：raw deflate(9) + Base32 + 自动分片（[QrLogCodec]），扫码打开
+ * GitHub Pages 上的纯前端解码页，手机本地直接还原日志全文并一键复制发群；无网也能用。
  */
 class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
 
@@ -130,8 +134,9 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
     }
 
     /**
-     * 扫码弹窗：服务按请求实时生成当前页报告（[DeviceInfoReport.build]），所以手机拿到的永远是
-     * 打开页面那一刻的内容；日志下载给 DiagnosticJournal 的尾部。
+     * 扫码弹窗：在线模式服务按请求实时生成当前页报告（[DeviceInfoReport.build]），所以手机拿到的
+     * 永远是打开页面那一刻的内容；日志下载给 DiagnosticJournal 的尾部。
+     * 离线模式用 [QrLogCodec] 把当前报告压进 1~N 张二维码，扫码后手机本地解出全文。
      */
     private fun showScanDialog() {
         // 上一个弹窗还开着就复用：二维码内容一样，不重复起服务。
@@ -163,18 +168,36 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         val image = dialogView.findViewById<ImageView>(R.id.diag_qr_image)
         val urlText = dialogView.findViewById<TextView>(R.id.diag_qr_url)
         val hint = dialogView.findViewById<TextView>(R.id.diag_qr_hint)
+        val pageText = dialogView.findViewById<TextView>(R.id.diag_qr_page)
+        val navBar = dialogView.findViewById<View>(R.id.diag_qr_nav)
+        val prevBtn = dialogView.findViewById<View>(R.id.diag_qr_prev)
+        val nextBtn = dialogView.findViewById<View>(R.id.diag_qr_next)
+        val copyBtn = dialogView.findViewById<com.google.android.material.button.MaterialButton>(R.id.diag_qr_copy)
         val modeTabs = dialogView.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.diag_qr_mode)
 
-        // 离线码内容在切过去时才生成（gzip + base64），不预生成。
-        var offlineCode: String? = null
+        // 离线码（deflate + Base32 + 分片）切过去时才生成，不预生成。
+        var offlineCodes: List<String> = emptyList()
+        var offlineIndex = 0
         var onlineMode = true
 
-        // 二维码尺寸：取屏幕宽度 80%（夹 420~1080px）——离线码模块密（~150 列），
-        // 512px 时单像素模块只有 2~3px，手机拍清楚吃力；屏幕大时尽量给大。
+        // 二维码尺寸：取屏幕宽度 80%（夹 420~1080px）——离线码模块密（最高 ~179 列），
+        // 512px 时单模块只有 2~3px，手机拍清楚吃力；屏幕大时尽量给大。
         val dm = ctx.resources.displayMetrics
         val qrSide = (dm.widthPixels * 0.8f).toInt().coerceIn(420, 1080)
 
+        fun showNav(visible: Boolean, index: Int = 0, total: Int = 0) {
+            navBar.visibility = if (visible) View.VISIBLE else View.GONE
+            pageText.visibility = if (visible) View.VISIBLE else View.GONE
+            if (visible) {
+                pageText.text = getString(R.string.device_info_qr_page, index + 1, total)
+                prevBtn.isEnabled = index > 0
+                nextBtn.isEnabled = index < total - 1
+            }
+        }
+
         fun renderOnline() {
+            showNav(false)
+            copyBtn.setText(R.string.device_info_qr_copy_url)
             val url = session.urls.firstOrNull()
             if (url == null) {
                 image.visibility = View.GONE
@@ -200,18 +223,21 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         }
 
         fun renderOffline() {
-            if (offlineCode == null) {
-                offlineCode = runCatching { DiagShareServer.offlineCode(reportText) }.getOrNull()
+            copyBtn.setText(R.string.device_info_qr_copy_codes)
+            if (offlineCodes.isEmpty()) {
+                offlineCodes = runCatching { DiagShareServer.offlineCodes(reportText) }.getOrDefault(emptyList())
             }
-            val code = offlineCode
-            if (code == null) {
+            val codes = offlineCodes
+            if (codes.isEmpty()) {
                 image.visibility = View.GONE
+                showNav(false)
                 hint.text = getString(R.string.device_info_qr_offline_too_big)
                 urlText.text = ""
                 return
             }
-            // 密集内容用 L 级纠错拿最大容量（内容 1.4KB 只有 L 级装得下）。
-            val qr = runCatching { qrBitmap(code, qrSide, "L") }.getOrNull()
+            if (offlineIndex !in codes.indices) offlineIndex = 0
+            // 密集内容用 L 级纠错拿最大容量。
+            val qr = runCatching { qrBitmap(codes[offlineIndex], qrSide, "L") }.getOrNull()
             if (qr != null) {
                 image.visibility = View.VISIBLE
                 image.setImageBitmap(qr)
@@ -219,10 +245,23 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
                 image.visibility = View.GONE
             }
             val bytes = reportText.toByteArray(Charsets.UTF_8).size
-            hint.text = getString(R.string.device_info_qr_offline_hint, bytes)
+            hint.text = getString(R.string.device_info_qr_offline_hint, bytes, codes.size)
             urlText.text = ""
+            showNav(codes.size > 1, offlineIndex, codes.size)
         }
 
+        prevBtn.setOnClickListener {
+            if (offlineIndex > 0) {
+                offlineIndex--
+                renderOffline()
+            }
+        }
+        nextBtn.setOnClickListener {
+            if (offlineIndex < offlineCodes.size - 1) {
+                offlineIndex++
+                renderOffline()
+            }
+        }
         modeTabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
             onlineMode = checkedId == R.id.diag_qr_mode_online
@@ -246,8 +285,9 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         }
         dialogView.findViewById<View>(R.id.diag_qr_close).setOnClickListener { dialog.dismiss() }
         dialogView.findViewById<View>(R.id.diag_qr_copy).setOnClickListener {
-            val text = if (onlineMode) session.urls.firstOrNull() else offlineCode
-            ?: return@setOnClickListener
+            val text = (if (onlineMode) session.urls.firstOrNull()
+            else offlineCodes.joinToString("\n").ifEmpty { null })
+                ?: return@setOnClickListener
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             if (cm != null) {
                 cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.device_info), text))
@@ -259,7 +299,7 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
 
     private fun qrBitmap(content: String, size: Int, ecc: String = "M"): Bitmap {
         val hints = mapOf<EncodeHintType, Any>(
-            EncodeHintType.MARGIN to 1,
+            EncodeHintType.MARGIN to 2,
             EncodeHintType.CHARACTER_SET to "UTF-8",
             EncodeHintType.ERROR_CORRECTION to ecc,
         )
