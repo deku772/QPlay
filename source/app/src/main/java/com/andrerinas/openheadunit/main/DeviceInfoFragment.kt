@@ -169,6 +169,11 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         var offlineCode: String? = null
         var onlineMode = true
 
+        // 二维码尺寸：取屏幕宽度 80%（夹 420~1080px）——离线码模块密（~150 列），
+        // 512px 时单像素模块只有 2~3px，手机拍清楚吃力；屏幕大时尽量给大。
+        val dm = ctx.resources.displayMetrics
+        val qrSide = (dm.widthPixels * 0.8f).toInt().coerceIn(420, 1080)
+
         fun renderOnline() {
             val url = session.urls.firstOrNull()
             if (url == null) {
@@ -177,8 +182,10 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
                 urlText.text = ""
                 return
             }
-            val qr = runCatching { qrBitmap(url, 512) }.getOrNull()
+            // 短内容用 M 级冗余：手机对屏幕拍、易反光/斜拍，多一层纠错更好扫。
+            val qr = runCatching { qrBitmap(url, qrSide, "M") }.getOrNull()
             if (qr != null) {
+                image.visibility = View.VISIBLE
                 image.setImageBitmap(qr)
             } else {
                 image.visibility = View.GONE
@@ -203,13 +210,16 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
                 urlText.text = ""
                 return
             }
-            val qr = runCatching { qrBitmap(code, 512) }.getOrNull()
+            // 密集内容用 L 级纠错拿最大容量（内容 1.4KB 只有 L 级装得下）。
+            val qr = runCatching { qrBitmap(code, qrSide, "L") }.getOrNull()
             if (qr != null) {
+                image.visibility = View.VISIBLE
                 image.setImageBitmap(qr)
             } else {
                 image.visibility = View.GONE
             }
-            hint.text = getString(R.string.device_info_qr_offline_hint)
+            val bytes = reportText.toByteArray(Charsets.UTF_8).size
+            hint.text = getString(R.string.device_info_qr_offline_hint, bytes)
             urlText.text = ""
         }
 
@@ -218,7 +228,14 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
             onlineMode = checkedId == R.id.diag_qr_mode_online
             if (onlineMode) renderOnline() else renderOffline()
         }
-        renderOnline()
+        // 车机没有可用网卡地址：在线模式不可用，直接切到离线码（手机不在车机网络时也能扫）。
+        if (session.urls.isEmpty()) {
+            modeTabs.check(R.id.diag_qr_mode_offline)
+            onlineMode = false
+            renderOffline()
+        } else {
+            renderOnline()
+        }
 
         val dialog = AlertDialog.Builder(ctx)
             .setView(dialogView)
@@ -240,8 +257,12 @@ class DeviceInfoFragment : Fragment(R.layout.fragment_device_info) {
         dialog.show()
     }
 
-    private fun qrBitmap(content: String, size: Int): Bitmap {
-        val hints = mapOf<EncodeHintType, Any>(EncodeHintType.MARGIN to 1, EncodeHintType.CHARACTER_SET to "UTF-8")
+    private fun qrBitmap(content: String, size: Int, ecc: String = "M"): Bitmap {
+        val hints = mapOf<EncodeHintType, Any>(
+            EncodeHintType.MARGIN to 1,
+            EncodeHintType.CHARACTER_SET to "UTF-8",
+            EncodeHintType.ERROR_CORRECTION to ecc,
+        )
         val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size, hints)
         val w = matrix.width
         val h = matrix.height

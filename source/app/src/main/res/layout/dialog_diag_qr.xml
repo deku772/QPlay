@@ -53,13 +53,15 @@
 
     <ImageView
         android:id="@+id/diag_qr_image"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="16dp"
+        android:adjustViewBounds="true"
         android:background="@android:color/white"
         android:contentDescription="@string/device_info_qr_title"
-        android:padding="8dp" />
+        android:padding="8dp"
+        android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/diag_qr_url"

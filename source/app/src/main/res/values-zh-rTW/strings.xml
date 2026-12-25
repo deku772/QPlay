@@ -1138,7 +1138,7 @@
     <string name="device_info_qr_prev">上一張</string>
     <string name="device_info_qr_next">下一張</string>
     <string name="device_info_qr_multi_ip">車機的其它位址（掃哪個都行）：</string>
-    <string name="device_info_qr_offline_hint">離線碼：整份壓縮後的報告就在一個碼裡。手機相機掃開後長按複製整段發給開發者即可，不需要網路。</string>
+    <string name="device_info_qr_offline_hint">離線碼（報告原文字節 %1$d）：整份壓縮報告裝在一個碼裡。手機相機掃開後長按複製整段發給開發者即可，不需要網路。</string>
     <string name="device_info_qr_offline_too_big">報告太大，一個離線碼裝不下 —— 請用「複製 / 分享」</string>
     <string name="hotspot_config_label">熱點名稱和密碼（需與系統熱點一致）</string>
     <string name="hotspot_name_hint">熱點名稱</string>
