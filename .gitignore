@@ -99,3 +99,4 @@ source/app/stubs/*.jar.before-*
 /*.apk
 __pycache__/
 *.pyc
+*.miora
