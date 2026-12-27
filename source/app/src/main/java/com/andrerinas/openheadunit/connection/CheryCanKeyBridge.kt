@@ -10,7 +10,6 @@ import android.os.Parcel
 import android.os.SystemClock
 import android.view.KeyEvent
 import com.andrerinas.openheadunit.carlife.CarLifeManager
-import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +47,21 @@ import kotlinx.coroutines.launch
  * 与 [CheryCanKeyBridge] 并存的 [SteeringWheelKeyForwarder] 不冲突：那条 MediaSession
  * 通道在 WeCar ROM 上收不到按键，只是为其它 ROM 保留。
  */
+/**
+ * 本类专属的 iCAR03 方控日志：只写系统 logcat（tag `CheryCan`），不进 AppLog →
+ * DiagnosticJournal → 设备信息报告 / 离线二维码。
+ *
+ * <p>2026-12-27 用户要求：方控桥是私人车型适配，其它车机根本不会绑定 CAN 服务，
+ * 它的日志不该占通用诊断日志的额度（本机实测曾单条刷 6463 行）；开发者在自己车上
+ * 用 `adb logcat -s CheryCan` 仍能看到完整的嗅探与按键记录。
+ */
+private object CanLog {
+    private const val TAG = "CheryCan"
+    fun i(msg: String) { android.util.Log.i(TAG, msg) }
+    fun w(msg: String) { android.util.Log.w(TAG, msg) }
+    fun v(msg: String) { android.util.Log.v(TAG, msg) }
+}
+
 class CheryCanKeyBridge(
     context: Context,
     private val bridge: IcocaBridge,
@@ -87,24 +101,24 @@ class CheryCanKeyBridge(
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             if (binder == null) return
-            AppLog.i("CheryCan: 已连上 CAN 服务 ${name?.className}")
+            CanLog.i("CheryCan: 已连上 CAN 服务 ${name?.className}")
             register(binder)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            AppLog.w("CheryCan: CAN 服务断开")
+            CanLog.w("CheryCan: CAN 服务断开")
             listener = null
         }
 
         override fun onBindingDied(name: ComponentName?) {
-            AppLog.w("CheryCan: CAN 服务 binder 死亡，重新绑定")
+            CanLog.w("CheryCan: CAN 服务 binder 死亡，重新绑定")
             listener = null
             bound = false
             if (bridge.isSessionUp && settings.steeringWheelMediaKeys) start()
         }
 
         override fun onNullBinding(name: ComponentName?) {
-            AppLog.w("CheryCan: CAN 服务返回 null binder")
+            CanLog.w("CheryCan: CAN 服务返回 null binder")
         }
     }
 
@@ -114,7 +128,7 @@ class CheryCanKeyBridge(
         // 这里归零一次（没权限则忽略）；投屏页回到前台时会按需重新置位。
         runCatching {
             android.provider.Settings.Global.putInt(appContext.contentResolver, TENCT_IOT_BYPASS, 0)
-        }.onFailure { AppLog.v("CheryCan: 清理残留放行位失败（缺 WRITE_SECURE_SETTINGS）") }
+        }.onFailure { CanLog.v("CheryCan: 清理残留放行位失败（缺 WRITE_SECURE_SETTINGS）") }
         scope.launch { bridge.state.collect { refresh() } }
         // ★ 2026-12-18：CarLife+ 会话同样驱动本桥。这台车（Chery wecarflow）的方控键根本
         //   不进 Android 输入/媒体键体系（HardKeyServiceImpl 直接消费 CAN 信号），
@@ -140,9 +154,9 @@ class CheryCanKeyBridge(
         if (want != lastWant) {
             lastWant = want
             if (!want) {
-                AppLog.i("CheryCan: 无会话，保持绑定（避免重复投递），转发由下游门把关")
+                CanLog.i("CheryCan: 无会话，保持绑定（避免重复投递），转发由下游门把关")
             } else {
-                AppLog.i("CheryCan: 会话在线，方控转发已就绪")
+                CanLog.i("CheryCan: 会话在线，方控转发已就绪")
             }
         }
         updateBypassFlag()
@@ -159,7 +173,7 @@ class CheryCanKeyBridge(
     fun notifyProjectionPageVisible(visible: Boolean) {
         if (projectionPageVisible == visible) return
         projectionPageVisible = visible
-        AppLog.i("CheryCan: 投屏页${if (visible) "回到前台 → 置放行位" else "离开前台 → 还原放行位"}")
+        CanLog.i("CheryCan: 投屏页${if (visible) "回到前台 → 置放行位" else "离开前台 → 还原放行位"}")
         updateBypassFlag()
     }
 
@@ -178,7 +192,7 @@ class CheryCanKeyBridge(
         val ok = runCatching {
             appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
         }.getOrElse { t ->
-            AppLog.w("CheryCan: 绑定失败 $t")
+            CanLog.w("CheryCan: 绑定失败 $t")
             false
         }
         bound = ok
@@ -186,13 +200,13 @@ class CheryCanKeyBridge(
         if (ok) {
             lastBindFailureAt = 0L
             bindFailureLogged = false
-            AppLog.i("CheryCan: 绑定 CAN 服务 => true")
+            CanLog.i("CheryCan: 绑定 CAN 服务 => true")
         } else {
             lastBindFailureAt = now
             if (!bindFailureLogged || now - lastFailureLogAt >= FAILURE_LOG_INTERVAL_MS) {
                 bindFailureLogged = true
                 lastFailureLogAt = now
-                AppLog.i("CheryCan: 绑定 CAN 服务 => false（本机无此服务，后续静默重试）")
+                CanLog.i("CheryCan: 绑定 CAN 服务 => false（本机无此服务，后续静默重试）")
             }
         }
     }
@@ -200,11 +214,11 @@ class CheryCanKeyBridge(
     private fun stop() {
         if (bound) {
             runCatching { appContext.unbindService(connection) }
-                .onFailure { AppLog.w("CheryCan: 解绑异常 $it") }
+                .onFailure { CanLog.w("CheryCan: 解绑异常 $it") }
             bound = false
         }
         listener = null
-        AppLog.i("CheryCan: 已解绑")
+        CanLog.i("CheryCan: 已解绑")
     }
 
     /**
@@ -226,9 +240,9 @@ class CheryCanKeyBridge(
             data.writeStrongBinder(callback)
             val ok = binder.transact(TRANSACTION_REGISTER_LIST, data, reply, 0)
             reply.readException()
-            AppLog.i("CheryCan: 注册嗅探监听 $SNIFF_SIGNAL_IDS => $ok")
+            CanLog.i("CheryCan: 注册嗅探监听 $SNIFF_SIGNAL_IDS => $ok")
         } catch (t: Throwable) {
-            AppLog.w("CheryCan: 注册嗅探监听失败 $t")
+            CanLog.w("CheryCan: 注册嗅探监听失败 $t")
             listener = null
         } finally {
             reply.recycle()
@@ -316,16 +330,16 @@ class CheryCanKeyBridge(
         /** 嗅探包装：解析抛异常只记一行，绝不外抛（外抛会打死本进程的 Binder 线程）。 */
         private inline fun sniff(kind: String, parse: () -> String) {
             try {
-                AppLog.i("CheryCan-Sniff[$kind]: ${parse()}")
+                CanLog.i("CheryCan-Sniff[$kind]: ${parse()}")
             } catch (t: Throwable) {
-                AppLog.i("CheryCan-Sniff[$kind]: 解析失败 $t")
+                CanLog.i("CheryCan-Sniff[$kind]: 解析失败 $t")
             }
         }
     }
 
     private fun onCanValues(signalId: Int, area: Int, values: List<*>?) {
         // 嗅探（2026-11-17）：数组信号全量留痕（不止 551），定位「修改音源」键。
-        AppLog.i("CheryCan-Sniff[ARRAY]: signalId=$signalId area=$area values=$values")
+        CanLog.i("CheryCan-Sniff[ARRAY]: signalId=$signalId area=$area values=$values")
         if (signalId != CAN_FUNC_HW_KEY_INPUT || values == null || values.size < 2) return
         val canKey = (values[0] as? Int) ?: return
         val keyState = (values[1] as? Int) ?: return
@@ -339,7 +353,7 @@ class CheryCanKeyBridge(
             val now = SystemClock.uptimeMillis()
             val last = lastCanKeyDownAt[canKey] ?: 0L
             if (now - last < CAN_KEY_DEBOUNCE_MS) {
-                AppLog.i("CheryCan: canKey=$canKey 在 ${now - last}ms 内重复 down，视为抖动丢弃")
+                CanLog.i("CheryCan: canKey=$canKey 在 ${now - last}ms 内重复 down，视为抖动丢弃")
                 return
             }
             lastCanKeyDownAt[canKey] = now
@@ -357,15 +371,15 @@ class CheryCanKeyBridge(
         if (keyCode == 0) {
             when (canKey) {
                 // 实车确认（2026-11-16）：33 是空调开关，属车身控制，刻意不转发给手机。
-                CAN_KEY_AC_TOGGLE -> AppLog.v("CheryCan: 空调开关键（canKey=33），不转发")
-                else -> AppLog.i("CheryCan: 未映射的方控键 canKey=$canKey state=$keyState area=$area")
+                CAN_KEY_AC_TOGGLE -> CanLog.v("CheryCan: 空调开关键（canKey=33），不转发")
+                else -> CanLog.i("CheryCan: 未映射的方控键 canKey=$canKey state=$keyState area=$area")
             }
             return
         }
-        AppLog.i("CheryCan: 方控 canKey=$canKey -> keyCode=$keyCode state=$keyState")
+        CanLog.i("CheryCan: 方控 canKey=$canKey -> keyCode=$keyCode state=$keyState")
         // ★ 2026-12-18：不再随会话解绑（防重复投递），设置开关改在这里把关。
         if (!settings.steeringWheelMediaKeys) {
-            AppLog.v("CheryCan: 方控转发已关闭，不转发")
+            CanLog.v("CheryCan: 方控转发已关闭，不转发")
             return
         }
         commManager.sendKey(keyCode, isDown, downTime, "can-551")
@@ -399,15 +413,15 @@ class CheryCanKeyBridge(
                         .getInt(cr, TENCT_IOT_BYPASS, 0)
                 }
                 android.provider.Settings.Global.putInt(cr, TENCT_IOT_BYPASS, 1)
-                AppLog.i("CheryCan: 放行位 = 1（原值 ${savedTencentIotFlag}）")
+                CanLog.i("CheryCan: 放行位 = 1（原值 ${savedTencentIotFlag}）")
             } else {
                 val previous = savedTencentIotFlag ?: return
                 android.provider.Settings.Global.putInt(cr, TENCT_IOT_BYPASS, previous)
                 savedTencentIotFlag = null
-                AppLog.i("CheryCan: 放行位还原 = $previous")
+                CanLog.i("CheryCan: 放行位还原 = $previous")
             }
         } catch (t: Throwable) {
-            AppLog.w("CheryCan: 写放行位失败（缺 WRITE_SECURE_SETTINGS）：$t")
+            CanLog.w("CheryCan: 写放行位失败（缺 WRITE_SECURE_SETTINGS）：$t")
         }
     }
 

@@ -5,7 +5,7 @@
   - 解码页按固定格式渲染日志：`key: value` 字段行 + 缩进续行（崩溃堆栈 / 日志）分块展示，`OK/SUCCESS` 绿色、`FAIL/MISSING/MISMATCH` 红色；旧版 `QRPLAY:` 码仍按原文展示。
 - **离线码改用精简报告（`CompactReport`）**：只保留有效字段（state / app / sys / hw / abi / ble / wifi / compat / usb / crash / log / sdk），丢掉 bleHint / wifiHint / hint / next / logDir / note / 结论速记等教程文案；崩溃只留异常行 + 3 帧堆栈，日志按「同一句」去重标 `xN` 只留最近 5 条。K20 Pro 真实报告 7785 字节 → 2053 字节 → deflate 后 **2 张二维码**（每张约 1000 字符，ECC M V26）；CarPlay / HiCar 分页退化为 `session:` / `log:` 两段。
 - **日志降噪（去掉真正不该有的重复）**：
-  - `CheryCanKeyBridge` 删掉重复的 `CarLifeManager.state` 订阅（每次状态变更调两遍 `refresh`、同一毫秒写两行日志）；`bindService` 失败后 30s 内不再重试，失败日志只打首次 + 每 10 分钟一次。实测旧版「CheryCan: 绑定 CAN 服务 => false」一条刷了 6463 行，占 1.75MB 诊断日志的 34.6%。
+  - `CheryCanKeyBridge`（iCAR03 私人车型方控适配）的所有日志改走专属 logcat tag `CheryCan`，**不再进 AppLog / 诊断日志 / 设备信息报告 / 离线二维码**；同时删掉重复的 `CarLifeManager.state` 订阅（每次状态变更调两遍 `refresh`、同一毫秒写两行日志），`bindService` 失败后 30s 内不再重试。实测旧版「CheryCan: 绑定 CAN 服务 => false」一条刷了 6463 行，占 1.75MB 诊断日志的 34.6%。自己车上仍可用 `adb logcat -s CheryCan` 看方控嗅探记录。
   - debug 包不再开局常驻 `*:V` 全量 logcat 采集（每次重启生成一份互相重叠的 HUR_Log，约 70% 是 InsetsController / ImeTracker / WindowManager / libc 等安卓框架噪声），保留首页「导出全量日志（debug）」按需抓取。
 
 # QPlay 0.9.9（iCAR03 fork）— 2026-12-27
