@@ -1190,6 +1190,11 @@
     <string name="mode_carplay">CarPlay</string>
     <string name="mode_hicar">HiCar</string>
     <string name="mode_carplay_desc">苹果 CarPlay（iPhone）</string>
+    <!-- 模式卡副标题（0.9.11） -->
+    <string name="mode_carlink_sub">ICCOA · 小米 / OPPO / vivo</string>
+    <string name="mode_carlife_sub">百度 CarLife+ · Android</string>
+    <string name="mode_hicar_sub">华为 / 荣耀</string>
+    <string name="mode_carplay_sub">Apple CarPlay · iPhone</string>
     <string name="carlife_connecting">正在连接百度 CarLife+…</string>
     <string name="carlife_no_device">等待手机 USB 连接…</string>
     <string name="setup_hicar_title">HiCar（USB 有线，实验）</string>

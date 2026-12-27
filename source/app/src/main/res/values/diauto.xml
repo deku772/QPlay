@@ -32,6 +32,23 @@
     <color name="update_badge">#D92D20</color>
     <!-- 状态色：热点冲突警告（iCAR03，2026-11-17）——热点与 Wi-Fi Direct 抢射频，开着必连不上。 -->
     <color name="da_warn">#D92D20</color>
+
+    <!-- 派生表面令牌（0.9.11 视觉体系统一）：与 values-night/diauto.xml 一一对应，
+         组件样式与状态选择器只允许引用 da_*，避免出现「某个子页不跟深浅色切换」的死角。 -->
+    <color name="da_card_soft">#F7F9FC</color>
+    <color name="da_accent_soft">#EAF1FF</color>
+    <color name="da_seg_bg">#EEF1F5</color>
+    <color name="da_seg_btn_on">#FFFFFF</color>
+    <color name="da_pin_bg">#F3F6FC</color>
+    <color name="da_pin_border">#DCE5F5</color>
+    <color name="da_chip_bg">#F1F4F9</color>
+    <color name="da_val_bg">#F4F6FA</color>
+    <color name="da_divider">#EEF1F5</color>
+    <color name="da_hero_end">#F5F8FF</color>
+    <color name="da_input_bg">#F8FAFC</color>
+    <color name="da_radio_border">#CBD5E1</color>
+    <bool name="da_light_status_bar">true</bool>
+
     <string name="da_brand">QPlay</string>
     <string name="da_tagline">QPlayCAR · HEAD UNIT</string>
     <string name="da_headline">Your phone, on your car screen.</string>

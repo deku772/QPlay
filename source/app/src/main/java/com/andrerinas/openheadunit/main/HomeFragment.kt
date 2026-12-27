@@ -429,13 +429,14 @@ class HomeFragment : Fragment() {
         // 状态和按钮却是 CarLink 的」，看起来就是「选中的模式没保存」。
         render(app.icocaBridge.state.value)
 
-        view?.findViewById<Button>(R.id.mode_carlink)?.setOnClickListener {
+        bindModeCards()
+        view?.findViewById<View>(R.id.mode_carlink)?.setOnClickListener {
             switchMode(ProjectionMode.CARLINK)
         }
-        view?.findViewById<Button>(R.id.mode_carlife)?.setOnClickListener {
+        view?.findViewById<View>(R.id.mode_carlife)?.setOnClickListener {
             switchMode(ProjectionMode.CARLIFE)
         }
-        view?.findViewById<Button>(R.id.mode_carplay)?.setOnClickListener {
+        view?.findViewById<View>(R.id.mode_carplay)?.setOnClickListener {
             switchMode(ProjectionMode.CARPLAY)
         }
         // CarLife 无线 / 有线小 Tab（2026-12-18）：与 CarLink 的 link_mode_tabs 同款式，
@@ -452,7 +453,7 @@ class HomeFragment : Fragment() {
         // HiCar 是第三种连接方式的 Tab（2026-12-05）：
         // 选它不跳页，而是把连接设置（有线/无线、车机热点、频段、蓝牙地址）直接展开在首页，
         // 只有真正投屏时才进全屏页 —— 与 CarLink/CarPlay「首页配置 + 独立投屏页」保持一致。
-        view?.findViewById<Button>(R.id.mode_hicar)?.setOnClickListener {
+        view?.findViewById<View>(R.id.mode_hicar)?.setOnClickListener {
             selectHiCar()
         }
         setupHicarPanel()
@@ -537,22 +538,31 @@ class HomeFragment : Fragment() {
         updateGuideCard()
     }
 
-    private fun highlightHiCarButton(on: Boolean) {
-        val ctx = requireContext()
-        val accent = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_accent))
-        val surface = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_surface))
-        val selected = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_background))
-        val normal = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_text))
-        view?.findViewById<Button>(R.id.mode_hicar)?.let { button ->
-            ViewCompat.setBackgroundTintList(button, if (on) accent else surface)
-            button.setTextColor(if (on) selected else normal)
+    /** 模式卡内容绑定：一份 item_mode_card.xml 渲染四种投屏模式。 */
+    private fun bindModeCards() {
+        val v = view ?: return
+        val specs = listOf(
+            Quad(R.id.mode_carlink, R.drawable.qp_ic_mode_cast, R.string.mode_carlink, R.string.mode_carlink_sub),
+            Quad(R.id.mode_carlife, R.drawable.qp_ic_mode_phone, R.string.mode_carlife, R.string.mode_carlife_sub),
+            Quad(R.id.mode_hicar, R.drawable.qp_ic_mode_car, R.string.mode_hicar, R.string.mode_hicar_sub),
+            Quad(R.id.mode_carplay, R.drawable.qp_ic_mode_play, R.string.mode_carplay, R.string.mode_carplay_sub),
+        )
+        specs.forEach { (id, icon, title, sub) ->
+            v.findViewById<View>(id)?.let { card ->
+                card.findViewById<ImageView>(R.id.modeIcon)?.setImageResource(icon)
+                card.findViewById<TextView>(R.id.modeTitle)?.setText(title)
+                card.findViewById<TextView>(R.id.modeSub)?.setText(sub)
+            }
         }
+    }
+
+    private data class Quad(val id: Int, val icon: Int, val title: Int, val sub: Int)
+
+    private fun highlightHiCarButton(on: Boolean) {
+        view?.findViewById<View>(R.id.mode_hicar)?.isSelected = on
         if (on) {
             listOf(R.id.mode_carlink, R.id.mode_carlife, R.id.mode_carplay).forEach { id ->
-                view?.findViewById<Button>(id)?.let {
-                    ViewCompat.setBackgroundTintList(it, surface)
-                    it.setTextColor(normal)
-                }
+                view?.findViewById<View>(id)?.isSelected = false
             }
         }
     }
@@ -1619,21 +1629,12 @@ class HomeFragment : Fragment() {
     private fun highlightModeButton(mode: ProjectionMode) {
         // HiCar Tab 选中时不点亮 CarLink/CarPlay —— 切换 Tab 由 highlightHiCarButton 统一收口。
         if (hicarSelected) return
-        val ctx = requireContext()
-        val accent = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_accent))
-        val surface = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_surface))
-        val selected = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_background))
-        val normal = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.da_text))
         listOf(
             R.id.mode_carlink to ProjectionMode.CARLINK,
             R.id.mode_carlife to ProjectionMode.CARLIFE,
             R.id.mode_carplay to ProjectionMode.CARPLAY,
         ).forEach { (id, m) ->
-            view?.findViewById<Button>(id)?.let { button ->
-                val on = m == mode
-                ViewCompat.setBackgroundTintList(button, if (on) accent else surface)
-                button.setTextColor(if (on) selected else normal)
-            }
+            view?.findViewById<View>(id)?.isSelected = (m == mode)
         }
     }
 

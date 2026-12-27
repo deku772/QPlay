@@ -1,3 +1,10 @@
+# QPlay 0.9.11（iCAR03 fork）— 2026-12-27
+
+- **视觉体系统一（借鉴 DPcar Bento 设计语言，保持 QPlay 品牌与功能不变）**：
+  - P0 派生色令牌：`values/diauto.xml` 与 `values-night/diauto.xml` 成对补齐 `da_card_soft` / `da_accent_soft` / `da_seg_bg` / `da_seg_btn_on` / `da_pin_bg` / `da_pin_border` / `da_chip_bg` / `da_val_bg` / `da_divider` / `da_hero_end` / `da_input_bg` / `da_radio_border` 与 `da_light_status_bar`；`AppTheme` / `SplashTheme` 的窗口背景、主色、状态栏全部改绑 `da_*`，消除深浅色切换死角。
+  - P1 组件样式：新增 `QpSegButton` / `QpToolbarTitle` / `QpPrimaryBtn` / `QpGhostBtn` 与对应 color 状态选择器、drawable 组件；首页 4 种模式改为 2×2 `item_mode_card`，整行通过 `duplicateParentState` + `isSelected` 联动图标底、标题、副标题与单选圈，保留原有 `mode_*` ID 与交互逻辑。
+  - 首页分段开关统一为「浅灰槽 + 选中白底蓝字」样式，主操作按钮区分主/次层级，配对码增加胶囊底色。
+
 # QPlay 0.9.10（iCAR03 fork）— 2026-12-27
 
 - **离线日志二维码：扫第一张即进解码页，页内直接扫码 / 传图续扫**：
