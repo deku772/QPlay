@@ -7,6 +7,7 @@
 - **日志降噪（去掉真正不该有的重复）**：
   - `CheryCanKeyBridge`（iCAR03 私人车型方控适配）的所有日志改走专属 logcat tag `CheryCan`，**不再进 AppLog / 诊断日志 / 设备信息报告 / 离线二维码**；同时删掉重复的 `CarLifeManager.state` 订阅（每次状态变更调两遍 `refresh`、同一毫秒写两行日志），`bindService` 失败后 30s 内不再重试。实测旧版「CheryCan: 绑定 CAN 服务 => false」一条刷了 6463 行，占 1.75MB 诊断日志的 34.6%。自己车上仍可用 `adb logcat -s CheryCan` 看方控嗅探记录。
   - debug 包不再开局常驻 `*:V` 全量 logcat 采集（每次重启生成一份互相重叠的 HUR_Log，约 70% 是 InsetsController / ImeTracker / WindowManager / libc 等安卓框架噪声），保留首页「导出全量日志（debug）」按需抓取。
+  - 「Last crash」只统计**当前版本**的崩溃并附堆栈，历史版本文件（如 0.7.18 的旧堆栈）单列一行，不再让人误以为当前版本还在崩；精简报告里未开 HUR_Log 文件捕获时明确标 `log: journal ...`，不再出现「log: none」下面却跟着日志行的自相矛盾。
 
 # QPlay 0.9.9（iCAR03 fork）— 2026-12-27
 

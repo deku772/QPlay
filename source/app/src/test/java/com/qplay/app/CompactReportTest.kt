@@ -216,6 +216,29 @@ hint            : 完整日志（含后台线程栈）看 logcat 标签 CarPlayR
     }
 
     @Test
+    fun no_file_capture_and_no_current_crash_are_not_misleading() {
+        val report = """
+QPlay device info [CarLink]  |  generated 2026-12-27 20:37:33
+================================================
+QUICK           : 0.9.10-debug (149) | Android 17 API 37 | 64-bit | abi=arm64-v8a | libs=OK
+
+[Last crash]
+crashReports    : 0
+newest          : none (当前版本无崩溃)
+oldCrashFiles   : 4 份历史版本崩溃，最新 crash-20261216-234954.txt (0.7.18-debug (110))，非当前版本
+
+[Last connection session]
+logFile         : none (未开启日志文件捕获)
+source          : journal (无条件记录)
+12-27 20:36:19 [I] [58] SdkLogCapture.runCapture | SDK 日志采集：已启动（第 1 次）
+""".trimIndent() + "\n"
+        val out = CompactReport.compact(report)
+        assertTrue(out.contains("crash: 0 | none"))
+        assertFalse(out.contains("oldCrashFiles"))
+        assertTrue("log header should not say none while lines follow", out.contains("log: journal (无条件记录) | src=journal (无条件记录)"))
+    }
+
+    @Test
     fun unknown_text_is_returned_unchanged() {
         val raw = "hello\nnot a device report\n"
         assertEquals(raw, CompactReport.compact(raw))

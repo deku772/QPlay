@@ -286,11 +286,26 @@ object DeviceInfoReport {
             crashDir?.listFiles { f -> f.name.startsWith("crash-") && f.name.endsWith(".txt") }
                 ?.sortedByDescending { it.lastModified() } ?: emptyList()
         } catch (t: Throwable) { emptyList() }
-        line("crashReports", crashes.size)
-        if (crashes.isEmpty()) {
-            line("note", "no crash report recorded")
+        // 2026-12-27：CrashCollector 最多保留 5 份，旧版本崩溃会一直占着「Last crash」，
+        // 看起来像当前版本还在崩（实测 0.9.10 报告里挂着 0.7.18 的 11 天前堆栈）。
+        // 只把**当前版本**的崩溃计入 crashReports 并附堆栈；历史文件单独列一行供排查。
+        val currentVersionLabel = "$versionName ($versionCode)"
+        fun crashVersion(file: File): String? = try {
+            file.useLines { seq ->
+                seq.firstOrNull { it.startsWith("version") && it.contains(':') }
+                    ?.substringAfter(':')?.trim()
+            }
+        } catch (_: Throwable) { null }
+        val currentCrashes = crashes.filter { crashVersion(it) == currentVersionLabel }
+        line("crashReports", currentCrashes.size)
+        if (currentCrashes.isEmpty()) {
+            line("newest", "none (当前版本无崩溃)")
+            val historic = crashes.firstOrNull()
+            if (historic != null) {
+                line("oldCrashFiles", "${crashes.size} 份历史版本崩溃，最新 ${historic.name} (${crashVersion(historic) ?: "?"})，非当前版本")
+            }
         } else {
-            val newest = crashes.first()
+            val newest = currentCrashes.first()
             line("newest", newest.name)
             sb.append('\n')
             val content = try { newest.readText(Charsets.UTF_8) } catch (t: Throwable) { "(unreadable)" }

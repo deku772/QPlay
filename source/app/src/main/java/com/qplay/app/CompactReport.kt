@@ -241,7 +241,7 @@ object CompactReport {
 
         section("Last crash")?.let { sec ->
             val count = sec.kv["crashReports"] ?: "?"
-            val newest = sec.kv["newest"]
+            val newest = sec.kv["newest"]?.takeUnless { it.startsWith("none") }
             if (newest == null) {
                 out.append("crash: ").append(count).append(" | none\n")
             } else {
@@ -253,8 +253,11 @@ object CompactReport {
         section("Last connection session")?.let { sec ->
             val logFile = sec.kv["logFile"]?.let { if (it.startsWith("none")) "none" else it } ?: "none"
             val src = sec.kv["source"] ?: "-"
-            out.append("log: ").append(logFile).append(" | src=").append(src).append('\n')
-            for (l in compactLogLines(sec.raw, LOG_LINES)) out.append(l).append('\n')
+            val lines = compactLogLines(sec.raw, LOG_LINES)
+            // 没开 HUR_Log 文件捕获时，下方仍有 journal（无条件记录）的行：标清来源，别写「log: none」自相矛盾。
+            val label = if (logFile == "none" && lines.isNotEmpty()) src else logFile
+            out.append("log: ").append(label).append(" | src=").append(src).append('\n')
+            for (l in lines) out.append(l).append('\n')
         }
 
         section("SDK journal lines (init 现场)")?.let { sec ->
