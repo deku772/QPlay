@@ -1678,16 +1678,21 @@ class HomeFragment : Fragment() {
     }
 
     /**
-     * 首页常驻显示车机在已连接 WiFi 上的 IP + adb 端口 5555，省掉另开工具查地址。
-     * 用 station IP（不是热点/AP 地址）—— adb connect <ip>:5555 走的就是这个网段。
+     * 首页常驻显示车机在已连接 WiFi 上的 station IP；仅当系统属性里能读到真实 adb 端口时
+     * 才附 `:port`。Android 11+ 无线调试端口是动态随机的，普通应用读不到，绝不显示假的 5555。
      */
     private fun updateIpAddress() {
         val root = view ?: return
         val ip = com.andrerinas.openheadunit.utils.NetworkAddresses.stationIpv4(requireContext())
-        val port = com.qplay.app.AdbPort.resolve()
-        root.findViewById<TextView>(R.id.home_ip_address)?.text =
-            if (ip.isNullOrBlank()) getString(R.string.home_ip_unavailable)
-            else getString(R.string.home_ip_address, ip, port)
+        val port = com.qplay.app.AdbPort.resolveOrNull()
+        root.findViewById<TextView>(R.id.home_ip_label)?.setText(
+            if (port == null) R.string.home_ip_label_plain else R.string.home_ip_label
+        )
+        root.findViewById<TextView>(R.id.home_ip_address)?.text = when {
+            ip.isNullOrBlank() -> getString(R.string.home_ip_unavailable)
+            port == null -> ip
+            else -> getString(R.string.home_ip_address, ip, port)
+        }
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {

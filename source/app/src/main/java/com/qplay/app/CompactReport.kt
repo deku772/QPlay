@@ -151,7 +151,8 @@ object CompactReport {
             sec.kv["package"]?.let { parts.add("pkg=$it") }
             sec.kv["buildType"]?.let { parts.add("build=$it") }
             sec.kv["profile"]?.let { parts.add("profile=$it") }
-            sec.kv["adbPort"]?.let { parts.add("adb=" + it.substringBefore('（').trim()) }
+            sec.kv["adbPort"]?.takeUnless { it.startsWith("unavailable") }
+                ?.let { parts.add("adb=" + it.substringBefore('（').trim()) }
             if (parts.isNotEmpty()) out.append("app: ").append(parts.joinToString(" | ")).append('\n')
         }
 

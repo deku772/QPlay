@@ -139,8 +139,8 @@ object DeviceInfoReport {
         line("profile", DeviceProfiles.currentLabel(app))
         line(
             "adbPort",
-            AdbPort.resolve().toString() +
-                if (AdbPort.isWirelessDebugging()) "（无线调试动态端口，读不到，仅默认 5555）" else ""
+            AdbPort.resolveOrNull()?.toString()
+                ?: "unavailable（无线调试动态端口普通应用读不到，请到开发者选项→无线调试查看）"
         )
 
         section("System")
