@@ -5,6 +5,7 @@
   - P1 组件样式：新增 `QpSegButton` / `QpToolbarTitle` / `QpPrimaryBtn` / `QpGhostBtn` 与对应 color 状态选择器、drawable 组件；首页 4 种模式改为 2×2 `item_mode_card`，整行通过 `duplicateParentState` + `isSelected` 联动图标底、标题、副标题与单选圈，保留原有 `mode_*` ID 与交互逻辑。
   - 首页分段开关统一为「浅灰槽 + 选中白底蓝字」样式，主操作按钮区分主/次层级，配对码增加胶囊底色。
   - **ADB 端口不再编造 5555**：`AdbPort.resolveOrNull()` 只认 `service.adb.tcp.port` / `persist.adb.tcp.port` 里真实读到的端口；Android 11+ 无线调试动态端口普通应用读不到时，首页仅显示车机 IP（标题也收成「车机 IP」），设备信息报告与精简报告同步不再出现假的 `adb=5555`。
+  - **恢复「按键映射 / 方控」设置入口**：0.9.2 清理孤立旧 `SettingsFragment` 时连带丢了该入口（`KeymapFragment` 与 `CheryCanKeyBridge` 代码一直在），现于设置根页恢复卡片并补导航 action。
 
 # QPlay 0.9.10（iCAR03 fork）— 2026-12-27
 
