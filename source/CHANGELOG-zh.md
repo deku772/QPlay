@@ -1,3 +1,9 @@
+# QPlay 0.9.8（iCAR03 fork）— 2026-12-27
+
+- **修 4.4 / 5.1 车机打开即崩（运行库回归）**：
+  - `armeabi-v7a/libusbio.so` 的 SysV `DT_HASH` 重新生成：0.9.4 手工补的 hash 表把空 bucket / 链尾写成了 `0xFFFFFFFF` 而不是 `0`，且 hash 表尾部没被 PT_LOAD 覆盖；Android 6.0 之前 bionic 只认 SysV hash，dlopen/查符号时按 `chain[0xFFFFFFFF]` 越界读直接 SIGSEGV。现已按 GNU ld 语义重建（空 bucket / 链尾都写 0，不再用 `0xFFFFFFFF`），并补齐 `.bss` 零填充避免映射错位，自带校验脚本 `tools/patch_libusbio_hash.py`。
+  - `arm64-v8a/libqatfork.so` 改用 NDK clang `-Wl,-z,max-page-size=16384` 正规链接（保留 SysV+GNU 双 hash）；0.9.7 手工 16KB 重排把首个 LOAD 内容追加错位、动态表/节头全坏，5.x arm64 车机 shim 加载失败、SDK init 直接跳过。`tools/atfork_shim/build.ps1` 已同步，废弃手工重排脚本。
+
 # QPlay 0.9.7（iCAR03 fork）— 2026-12-25
 
 - **诊断页改名**：「查看设备信息」→「设备信息和日志」，入口、标题与首页报障引导同步更新。
