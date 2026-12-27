@@ -228,24 +228,29 @@ class HomeFragment : Fragment() {
         )
     }
 
+    /**
+     * debug 全量日志按需导出（正式包不执行）。
+     *
+     * <p>2026-12-27：旧版开局就把 `exporterCaptureEnabled=true` + `*:V` 常驻 logcat 采集打开，
+     * 每次重启都新写一个 HUR_Log 文件，且内容 60~80% 是 InsetsController / ImeTracker /
+     * WindowManager / libc 等安卓框架噪声，同一段 logcat 环形缓冲还在多份文件里重复出现。
+     * 应用自有日志已由 DiagnosticJournal（4MB 环形）+ SdkLogCapture（聚合去重）+ ProtocolLog
+     * 完整覆盖，所以改为**不再常驻全量采集**，只在点「导出全量日志」时按需抓一次 `*:V`。
+     */
     private fun setupDebugFullLog(view: View) {
         val ctx = requireContext().applicationContext
         app.settings.logSource = Settings.LogSource.LOGCAT
-        app.settings.exporterLogLevel = LogExporter.LogLevel.VERBOSE
-        app.settings.exporterCaptureEnabled = true
+        app.settings.exporterLogLevel = LogExporter.LogLevel.DEBUG
+        app.settings.exporterCaptureEnabled = false
         LogExporter.unlimitedRestarts = true
-        if (!LogExporter.isCapturing) {
-            LogExporter.startCapture(ctx, LogExporter.LogLevel.VERBOSE)
-        }
+        if (LogExporter.isCapturing) LogExporter.stopCapture()
         val root = view.findViewById<LinearLayout>(R.id.home_root) ?: return
         val btn = Button(requireContext()).apply {
             text = "导出全量日志（debug）"
             isAllCaps = false
             setOnClickListener {
                 val c = requireContext()
-                LogExporter.stopCapture()
                 val f = LogExporter.saveLogToPublicFile(c.applicationContext, LogExporter.LogLevel.VERBOSE)
-                LogExporter.startCapture(c.applicationContext, LogExporter.LogLevel.VERBOSE)
                 if (f != null) {
                     Toast.makeText(c, "日志已导出：${f.absolutePath}", Toast.LENGTH_LONG).show()
                     LogExporter.shareLogFile(c, f)

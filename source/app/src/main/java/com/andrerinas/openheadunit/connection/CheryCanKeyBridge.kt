@@ -72,6 +72,18 @@ class CheryCanKeyBridge(
     /** 本次按下的时间戳，按下/抬起共用，供 KeyDebouncePolicy 识别同一次物理按压。 */
     private var downTime: Long = 0L
 
+    /**
+     * 绑定失败退避与去重（2026-12-27）：非奇瑞车机没有 `VirtualCarService`，`bindService`
+     * 返回 false，而会话状态流每 1~2 秒就会发一次 → 旧版每次都重试并打一行
+     * 「绑定 CAN 服务 => false」（实测 6463 行，占诊断日志 1/3，且 init 里重复订阅了一次
+     * CarLifeManager.state 导致同一毫秒双写）。现在失败后 30s 内不再重试，失败日志只打
+     * 首次 + 每 10 分钟一次心跳，避免在不支持的车机上把环形日志冲干净。
+     */
+    private var lastBindFailureAt = 0L
+    private var lastFailureLogAt = 0L
+    private var bindFailureLogged = false
+    private var lastWant = false
+
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             if (binder == null) return
@@ -109,12 +121,7 @@ class CheryCanKeyBridge(
         //   QPlay 唯一可用通道就是本 CAN 桥；只认 ICCOA 会话时，CarLife+ 投屏期间
         //   方控键无人接收。按键仍走 CommManager.sendKey(src=can-551)，它检测到
         //   CarLife+ 会话活跃时自动转发到手机端 sendHardKey。
-        scope.launch { CarLifeManager.state.collect { refresh() } }
-        // ★ 2026-12-18：CarLife+ 会话同样驱动本桥。这台车（Chery wecarflow）的方控键根本
-        //   不进 Android 输入/媒体键体系（HardKeyServiceImpl 直接消费 CAN 信号），
-        //   QPlay 唯一可用通道就是本 CAN 桥；只认 ICCOA 会话时，CarLife+ 投屏期间
-        //   方控键无人接收。按键仍走 CommManager.sendKey(src=can-551)，它检测到
-        //   CarLife+ 会话活跃时自动转发到手机端 sendHardKey。
+        // 2026-12-27：删掉这里重复的一次订阅（会让每次状态变更调两遍 refresh、同一毫秒写两行日志）。
         scope.launch { CarLifeManager.state.collect { refresh() } }
     }
 
@@ -122,15 +129,21 @@ class CheryCanKeyBridge(
     fun refresh() {
         val carLifeUp = runCatching { CarLifeManager.isSessionActive() }.getOrDefault(false)
         val want = (bridge.isSessionUp || carLifeUp) && settings.steeringWheelMediaKeys
-        if (want && !bound) {
+        if (want && !bound && SystemClock.elapsedRealtime() - lastBindFailureAt >= BIND_RETRY_MS) {
             start()
         }
         // ★ 2026-12-18：不再因会话断开而解绑。实车实锤：CAN 服务侧会保留旧 listener 的
         //   binder 强引用，反复解绑/重绑后同一次按键会被多个 listener 重复投递（双线程
         //   同毫秒双投递），播放/暂停的交替逻辑被翻转偶数次而失效。改为进程生命周期内
         //   只绑定一次；无会话时按键是否转发由 CommManager.sendKey 的会话门把关。
-        if (!want) {
-            AppLog.i("CheryCan: 无会话，保持绑定（避免重复投递），转发由下游门把关")
+        // 2026-12-27：只在 want 变化时打这一行，避免状态流频繁发射时反复刷日志。
+        if (want != lastWant) {
+            lastWant = want
+            if (!want) {
+                AppLog.i("CheryCan: 无会话，保持绑定（避免重复投递），转发由下游门把关")
+            } else {
+                AppLog.i("CheryCan: 会话在线，方控转发已就绪")
+            }
         }
         updateBypassFlag()
     }
@@ -169,7 +182,19 @@ class CheryCanKeyBridge(
             false
         }
         bound = ok
-        AppLog.i("CheryCan: 绑定 CAN 服务 => $ok")
+        val now = SystemClock.elapsedRealtime()
+        if (ok) {
+            lastBindFailureAt = 0L
+            bindFailureLogged = false
+            AppLog.i("CheryCan: 绑定 CAN 服务 => true")
+        } else {
+            lastBindFailureAt = now
+            if (!bindFailureLogged || now - lastFailureLogAt >= FAILURE_LOG_INTERVAL_MS) {
+                bindFailureLogged = true
+                lastFailureLogAt = now
+                AppLog.i("CheryCan: 绑定 CAN 服务 => false（本机无此服务，后续静默重试）")
+            }
+        }
     }
 
     private fun stop() {
@@ -397,6 +422,9 @@ class CheryCanKeyBridge(
     private val lastCanKeyDownAt = java.util.concurrent.ConcurrentHashMap<Int, Long>()
 
     companion object {
+        private const val BIND_RETRY_MS = 30_000L
+        private const val FAILURE_LOG_INTERVAL_MS = 10 * 60_000L
+
         /**
          * 最近一次侦听到的方控 CAN 键值（2026-12-13）。
          * 进程内共享、不持久化：它只是「刚才按到的是哪个键」的线索，重启后从零开始。
