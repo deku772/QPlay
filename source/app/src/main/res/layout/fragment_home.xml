@@ -426,7 +426,7 @@
                     android:background="@drawable/qp_seg_bg"
                     android:padding="4dp"
                     android:layout_marginTop="8dp"
-                    app:checkedButton="@id/cast_resolution_2k"
+                    app:checkedButton="@id/cast_resolution_1080"
                     app:cornerRadius="16dp"
                     app:selectionRequired="true"
                     app:singleSelection="true">
@@ -538,7 +538,7 @@
                     android:background="@drawable/qp_seg_bg"
                     android:padding="4dp"
                     android:layout_marginTop="8dp"
-                    app:checkedButton="@id/cast_codec_h265"
+                    app:checkedButton="@id/cast_codec_h264"
                     app:cornerRadius="16dp"
                     app:selectionRequired="true"
                     app:singleSelection="true">
