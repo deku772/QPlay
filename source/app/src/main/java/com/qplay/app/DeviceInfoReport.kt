@@ -241,7 +241,10 @@ object DeviceInfoReport {
             System.loadLibrary("usbio")
             "OK"
         } catch (t: Throwable) {
-            "FAIL (${t.javaClass.simpleName}) -> 有线档降级为不可用"
+            // 带上 dlopen 的真实原因（如 cannot locate symbol __aeabi_memcpy），
+            // 否则报表只写 UnsatisfiedLinkError，无法区分老 libc 缺符号与 ELF hash 损坏。
+            val detail = t.message?.replace('\n', ' ')?.take(120)?.trim().orEmpty()
+            "FAIL (${t.javaClass.simpleName}${if (detail.isEmpty()) "" else ": $detail"}) -> 有线档降级为不可用"
         })
         line("plugMonitor", UsbPlugMonitor.registeredAt.let { at ->
             if (at > 0L) "registered @" + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(at))

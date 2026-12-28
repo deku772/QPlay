@@ -1,3 +1,13 @@
+# QPlay 0.9.12（iCAR03 fork）— 2026-12-28
+
+- **修 32 位 5.1 / 6.0 / 7.x 车机 `libusbio.so` 加载失败（有线档不可用）与跨版本互斥问题**：
+  - 根因：ICCOA 原生库把 `__aeabi_memcpy` / `__aeabi_memmove` / `__aeabi_memclr` / `__gnu_Unwind_Find_exidx` 等符号钉在 `libc.so` 的 `LIBC_N` 版本节点（Android 7.0+ 才有）；旧版把版本索引改成 `LIBC` 反过来会让 7.0+ 全部 dlopen 失败（0.6.3 曾因此回滚）。
+  - 现改为**去掉版本绑定**（versym = `VER_NDX_GLOBAL`，摘掉 `LIBC_N` verneed 项），等价于 `APP_PLATFORM=android-23` 编译，一份 so 同时兼容 4.4 / 5.1 / 6.0 / 7.0 / 7.1 / 8+，不再互斥。修补 `armeabi-v7a/libusbio.so`（7 个符号）、`armeabi-v7a/libovmsink.so`（9 个）、`arm64-v8a/libovmsink.so`（1 个 `__write_chk`），新增 `tools/patch_libusbio_verneed.py`（ELF32/64 通用 + 校验）。
+  - `tools/check_native_libs.py` 增加符号级 `LIBC_N` 回归校验；`DeviceInfoReport` 的 `usbioLoad` 失败行补上真实异常信息，便于定位缺哪个符号。
+- **修 Android 4.4 启动崩溃**：`item_mode_card.xml` 的 `android:tint` 引用 ColorStateList 在 API<21 被当成 int 颜色解析，报 `NumberFormatException: Invalid int: "res/color/qp_mode_tile_icon.xml"`；改用 `app:tint` 后 4.4 启动正常。
+- **手动档位误配提示**：手动选「老车机（Android 4.x Dalvik）」但系统 API≥20 时，设置页副标题红字警示、选择弹窗与选中后确认框说明「默认走 USB 有线并停止 BLE 广播、未插线将连不上」，完整报告加 `profileWarning`、精简报告加 `warn:` 行（无误配零字节开销）。
+- **SDK 日志采集退避重启**：低端车机 `logcat` 子进程反复被杀时，重启间隔由固定 3s 改为指数退避（3→30s 封顶），避免半分钟烧光 8 次重启额度导致 SDK 建组证据缺失；启动行去掉可变的「第 N 次」以便精简报告合并，中断行带 exit 码，设备信息报告 SDK 现场节纳入采集中断/停止关键字。
+
 # QPlay 0.9.11（iCAR03 fork）— 2026-12-27
 
 - **视觉体系统一（借鉴 DPcar Bento 设计语言，保持 QPlay 品牌与功能不变）**：
