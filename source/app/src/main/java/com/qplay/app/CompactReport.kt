@@ -212,6 +212,8 @@ object CompactReport {
             sec.kv["wifi"]?.let { parts.add(it) }
             sec.kv["p2pFeature"]?.let { parts.add("p2p=$it") }
             sec.kv["p2pGroup"]?.let { parts.add("group=$it") }
+            sec.kv["hotspot"]?.let { parts.add("hotspot=$it") }
+            sec.kv["apCred"]?.let { parts.add("cred=$it") }
             if (parts.isNotEmpty()) out.append("wifi: ").append(parts.joinToString(" | ")).append('\n')
         }
 

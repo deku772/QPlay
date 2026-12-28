@@ -61,6 +61,8 @@ bleHint         : 发现靠 BLE 广播(0xFCFB)，与 WiFi 无关；leAdvertiser=
 wifi            : ON (wifiState=3)
 p2pFeature      : supported
 p2pGroup        : 未采样
+hotspot         : on
+apCred          : missing
 wifiHint        : P2P 要求 Wi-Fi 已开 + 车机热点关闭 + 不同时连别的 Wi-Fi；开启对应车型 profile 后无线失败会自动清残留组
 
 [Compatibility verdict]
@@ -142,7 +144,7 @@ source          : journal current.log
         assertTrue(out.contains("app: pkg=com.qplay.app.debug | build=debug | profile=自动检测（当前通用） | adb=5555"))
         assertTrue(out.contains("abi: proc64=true | match=OK | libs=libovmsink:64 libqatfork:64 libusb1.0:64 libusbio:64"))
         assertTrue(out.contains("ble: on=true | multi=true | leAdv=available | offload=true | ext=true"))
-        assertTrue(out.contains("wifi: ON (wifiState=3) | p2p=supported | group=未采样"))
+        assertTrue(out.contains("wifi: ON (wifiState=3) | p2p=supported | group=未采样 | hotspot=on | cred=missing"))
         assertTrue(out.contains("compat: sdkInit=ALLOWED | base64=not needed | p2p5g=allowed | libs=OK"))
         assertTrue(out.contains("usb: linkPref=true | ignore=none | host=true | usbio=OK | plug=NOT registered"))
         assertTrue(out.contains("aoa=receiver=null poller=false | clRx=false | clPoll=false | dev=0"))

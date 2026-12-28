@@ -1,3 +1,9 @@
+# 待发布
+
+- **修 Android 5.1 arm64 车机 USB 有线 `libusbio.so` 加载失败**：`arm64-v8a/libusbio.so` 此前只有 GNU hash、缺 SysV `DT_HASH`，5.x bionic 报 `empty/missing DT_HASH` 导致有线档不可用。扩展 `tools/patch_libusbio_hash.py` 支持 ELF64（同时兼容原有 ELF32 路径），给 arm64 版补 SysV 哈希表并过 `check_native_libs.py` 体检。
+- **修 API<23 进程位数误判**：`Process.is64Bit()` 是 API 23 才公开，此前把 4.4/5.0/5.1 一律按 32 位算，导致 5.1 arm64 车机诊断报告把「64 位进程 + arm64 库」误报成 `bitnessMatch: MISMATCH (进程位数与 so 位数不一致)`。新增 `ProcessBitness`（API 21/22 读 `/proc/self/maps` 判断 `/lib64/libc.so` / `libart.so`）并统一替换诊断与崩溃报告的位数字段。
+- **新安装默认 CarLink 有线 + 首次切无线一次性前提提示**：全新安装首次启动显式写 `usb-link-preferred=true`（老用户升级不静默切档）；第一次切到 CarLink / CarLife / HiCar / 车载热点任意无线档时弹一次提示，说明「最低系统版本需大于 5.1、车机须具备 WiFi 直连与蓝牙 / BLE 广播能力，不支持请勿反馈，请改用 USB 有线」，减少老车机无效报障。
+
 # QPlay 0.9.12（iCAR03 fork）— 2026-12-28
 
 - **修 32 位 5.1 / 6.0 / 7.x 车机 `libusbio.so` 加载失败（有线档不可用）与跨版本互斥问题**：

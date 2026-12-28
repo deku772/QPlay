@@ -447,6 +447,7 @@ class HomeFragment : Fragment() {
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wantWired = checkedId == R.id.carlife_link_wired
                 if (app.settings.carlifeWired == wantWired) return@addOnButtonCheckedListener
+                if (!wantWired) WirelessCapabilityNotice.showOnce(requireContext())
                 switchCarLifeLinkChannel(wantWired)
             }
         }
@@ -579,6 +580,7 @@ class HomeFragment : Fragment() {
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wired = checkedId == R.id.hicar_link_wired
                 if (prefs.hicarWired == wired) return@addOnButtonCheckedListener
+                if (!wired) WirelessCapabilityNotice.showOnce(requireContext())
                 // 切通道先停掉两条会话：旧的只停无线，切到无线档时有线会话还在后台占解码器/音频。
                 val app = requireActivity().application as? HiCarApp
                 app?.wireless?.takeIf { it.state.value.active }?.stop()
@@ -1078,6 +1080,7 @@ class HomeFragment : Fragment() {
     private fun switchCarLinkTransport(wantAp: Boolean) {
         val newTransport = if (wantAp) "ap" else "p2p"
         if (ApReusePrefs.transport(requireContext()) == newTransport) return
+        WirelessCapabilityNotice.showOnce(requireContext())
         if (wantAp) {
             ApReusePrefs.setFlag(requireContext(), true)
             if (!ApReusePrefs.isValidSsid(ApReusePrefs.ssid(requireContext())) ||
@@ -1736,6 +1739,7 @@ class HomeFragment : Fragment() {
                 if (!isChecked) return@addOnButtonCheckedListener
                 val wantUsb = checkedId == R.id.link_mode_usb
                 if (app.settings.usbLinkPreferred == wantUsb) return@addOnButtonCheckedListener
+                if (!wantUsb) WirelessCapabilityNotice.showOnce(requireContext())
                 app.settings.usbLinkPreferred = wantUsb
                 AppLog.i("Home: 连接方式 Tab → ${if (wantUsb) "USB 有线" else "无线"}（严格互斥：断开当前连接并切换通道）")
                 // 建网 Tab / 热点配置区的可见性统一交给 applyModeVisibility（与建网 Tab 同一口径）。
