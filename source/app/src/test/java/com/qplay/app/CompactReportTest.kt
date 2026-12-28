@@ -243,4 +243,24 @@ source          : journal (无条件记录)
         val raw = "hello\nnot a device report\n"
         assertEquals(raw, CompactReport.compact(raw))
     }
+
+    @Test
+    fun profile_mismatch_warning_is_kept_only_when_present() {
+        assertFalse(CompactReport.compact(sample).contains("warn:"))
+        val mismatch = sample.replace(
+            "transport       : WLAN 直连 (P2P)\n",
+            "transport       : WLAN 直连 (P2P)\nprofileWarning  : 当前系统 Android 12 (API 29) 不是 4.x Dalvik\n"
+        )
+        val out = CompactReport.compact(mismatch)
+        assertTrue(out.contains("warn: 当前系统 Android 12 (API 29) 不是 4.x Dalvik\n"))
+        assertFalse(out.contains("profileWarning"))
+    }
+
+    @Test
+    fun legacy44_mismatch_warning_only_on_api20_plus() {
+        assertEquals(null, DeviceProfiles.legacy44MismatchWarning(19, "4.4.4"))
+        val warn = DeviceProfiles.legacy44MismatchWarning(29, "12")
+        assertTrue(warn!!.contains("API 29"))
+        assertTrue(warn.contains("自动检测"))
+    }
 }

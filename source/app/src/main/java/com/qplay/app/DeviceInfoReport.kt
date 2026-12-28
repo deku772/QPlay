@@ -130,6 +130,7 @@ object DeviceInfoReport {
         line("sdkAdvertise", statusLine(BleAdvertiseStatus.sdkResult, BleAdvertiseStatus.sdkResultAt))
         line("hotspotGateNow", bridge?.hotspotGateNoteNow() ?: "pass")
         line("transport", if (ApReusePrefs.transport(app) == "ap") "车载热点 (AP)" else "WLAN 直连 (P2P)")
+        DeviceProfiles.mismatchWarning(app)?.let { line("profileWarning", it) }
         line("next", "详情看下方 BLE / Compatibility / USB 各区块；或「复制全部」发群")
 
         section("App")
@@ -390,7 +391,9 @@ object DeviceInfoReport {
                         || l.contains("need wait tether") || l.contains("stopTethering")
                         || l.contains("qatfork") || l.contains("shim") || l.contains("加载失败")
                         || l.contains("配置构造") || l.contains("getInstance") || l.contains("onInit")
-                        || l.contains("SDK init") || l.contains("启动（ICCOA") }
+                        || l.contains("SDK init") || l.contains("启动（ICCOA")
+                        || l.contains("SDK 日志采集中断") || l.contains("SDK 日志采集已停止")
+                        || l.contains("SDK 日志采集启动失败") }
                 .takeLast(24)
         } catch (t: Throwable) { emptyList() }
         if (sdkHits.isNotEmpty()) {
