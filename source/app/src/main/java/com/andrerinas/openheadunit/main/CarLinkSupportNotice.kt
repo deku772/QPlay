@@ -14,14 +14,23 @@ object CarLinkSupportNotice {
 
     private const val PREF = "qplay_support_notices"
     private const val KEY_SHOWN = "carlink_no_feedback_shown"
+    private const val KEY_LOG_TAB_SHOWN = "carlink_log_tab_notice_shown"
 
     @JvmStatic
-    fun showOnce(context: Context): Boolean {
+    fun showOnce(context: Context): Boolean =
+        show(context, KEY_SHOWN, "关于无线 CarLink")
+
+    /** 进入「设备信息和日志 → CarLink」页签时独立弹一次（与首页切档的提示互不顶掉）。 */
+    @JvmStatic
+    fun showOnceOnLogTab(context: Context): Boolean =
+        show(context, KEY_LOG_TAB_SHOWN, "CarLink 日志无需反馈")
+
+    private fun show(context: Context, key: String, title: String): Boolean {
         val prefs = context.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_SHOWN, false)) return false
-        if (!prefs.edit().putBoolean(KEY_SHOWN, true).commit()) return false
+        if (prefs.getBoolean(key, false)) return false
+        if (!prefs.edit().putBoolean(key, true).commit()) return false
         MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
-            .setTitle("关于无线 CarLink")
+            .setTitle(title)
             .setMessage(
                 "目前无线 CarLink 已验证正常，无需反馈，也不再接收 CarLink 的报障日志。\n\n" +
                     "如果无法使用，请升级车机系统或更换手机。\n\n" +

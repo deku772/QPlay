@@ -16,6 +16,10 @@ QPlay 的**逐版完整变更**在 [`source/CHANGELOG-zh.md`](source/CHANGELOG-z
 | 诊断与反馈 | 设备信息和日志页、离线日志二维码与精简报告、崩溃按当前版本统计、日志降噪 |
 | 视觉体系 | 深浅色派生色令牌、首页 2×2 模式卡与统一分段控件；ADB 端口只显示真实读到的值 |
 
+## QPlay 0.9.20（2026-12-29）
+
+- **CarLink 日志页签也弹提示**：点「设备信息和日志 → CarLink」时独立弹一次「无线 CarLink 已验证正常、无需反馈，无法使用请升级车机或更换手机，目前只接收 CarLife / CarPlay / HiCar 日志」。
+
 ## QPlay 0.9.19（2026-12-29）
 
 - **日志页签顺序与首页一致**：`CarLife / CarLink / CarPlay / HiCar`，默认 CarLife。

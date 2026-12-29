@@ -1,3 +1,7 @@
+# QPlay 0.9.20（iCAR03 fork）— 2026-12-29
+
+- **「设备信息和日志 → CarLink」页签也弹提示**：点 CarLink 日志页签时独立弹一次「无线 CarLink 已验证正常、无需反馈，无法使用请升级车机或更换手机，目前只接收 CarLife / CarPlay / HiCar 日志」，与首页切档的提示各记一次、互不顶掉；报告顶部的 `carLinkFeedback` 行同步保留。
+
 # QPlay 0.9.19（iCAR03 fork）— 2026-12-29
 
 - **设备信息页签顺序与首页一致**：`DeviceInfoReport.Page` 改为 `CarLife / CarLink / CarPlay / HiCar`，默认页同步改为 CarLife。
