@@ -7,6 +7,8 @@ import android.content.Context
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import com.andrerinas.openheadunit.carlife.CarLifeBtPresence
+import com.andrerinas.openheadunit.carlife.CarLifeManager
 import com.andrerinas.openheadunit.utils.DiagnosticJournal
 import com.andrerinas.openheadunit.utils.LogFilesHelper
 import com.andrerinas.openheadunit.utils.Settings
@@ -36,6 +38,7 @@ object DeviceInfoReport {
      */
     enum class Page(val label: String) {
         CARLINK("CarLink"),
+        CARLIFE("CarLife"),
         CARPLAY("CarPlay"),
         HICAR("HiCar"),
     }
@@ -53,6 +56,7 @@ object DeviceInfoReport {
 
     fun build(context: Context, page: Page = Page.CARLINK): String = when (page) {
         Page.CARLINK -> buildCarLink(context)
+        Page.CARLIFE -> buildCarLife(context)
         Page.CARPLAY -> buildCarPlay(context)
         Page.HICAR -> buildHiCar(context)
     }
@@ -128,6 +132,7 @@ object DeviceInfoReport {
         line("transport", if (ApReusePrefs.transport(app) == "ap") "车载热点 (AP)" else "WLAN 直连 (P2P)")
         DeviceProfiles.mismatchWarning(app)?.let { line("profileWarning", it) }
         line("next", "详情看下方 BLE / Compatibility / USB 各区块；或「复制全部」发群")
+        line("feedback", "QQ 群 1135896563 · 只接受日志（复制 / 分享 / 扫码），不接受截图")
 
         section("App")
         line("version", "$versionName ($versionCode)")
@@ -435,6 +440,59 @@ object DeviceInfoReport {
         return sb.toString()
     }
 
+    /**
+     * CarLife 页（2026-12-29 用户要求补上）：CarLifeManager 的实时状态 + 蓝牙 HFP 唤醒 +
+     * 本机局域网地址 + 最近 CarLife 日志。
+     */
+    private fun buildCarLife(context: Context): String {
+        val app = context.applicationContext
+        val sb = StringBuilder()
+        fun line(key: String, value: Any?) {
+            sb.append(key.padEnd(16)).append(": ").append(value?.toString() ?: "-").append('\n')
+        }
+        fun section(title: String) {
+            sb.append('\n').append("[").append(title).append("]\n")
+        }
+
+        compactHead(app, Page.CARLIFE, sb)
+
+        val wired = try { Settings(app).carlifeWired } catch (t: Throwable) { false }
+        section("CarLife 会话")
+        line("mode", if (wired) "USB 有线 (AOA)" else "无线 (CarLife+)")
+        val active = try { CarLifeManager.isSessionActive() } catch (t: Throwable) { null }
+        val wireless = try { CarLifeManager.isWirelessMode() } catch (t: Throwable) { null }
+        val st = try { CarLifeManager.state.value } catch (t: Throwable) { null }
+        line("sessionActive", active ?: "unknown")
+        line("wireless", wireless ?: "unknown")
+        line("connected", st?.connected ?: "unknown")
+        line("waitingVideo", st?.waitingVideo ?: "-")
+        line("progress", st?.progress ?: "-")
+        line("failed", st?.failed ?: "-")
+        line("status", st?.message?.ifEmpty { "-" } ?: "-")
+        line("projectionShown", try { CarLifeManager.projectionShown } catch (t: Throwable) { "-" })
+        line("btPresence", try { CarLifeBtPresence.statusText() } catch (t: Throwable) { "unknown" })
+        line("localIp", try {
+            com.andrerinas.openheadunit.utils.NetworkAddresses.stationIpv4(app)
+                ?: "unavailable（未连 Wi-Fi）"
+        } catch (t: Throwable) { "unknown" })
+        line("hint", "无线前提：蓝牙已配对 + 同一局域网 + 手机已装 CarLife+ 组件；首次需在手机 Car+「无线连接 百度CarLife+」手动连一次")
+
+        // 最近日志：CarLife 问题就看这一段（协议握手、扫描、HFP 唤醒、解码/音频统计都在里面）。
+        section("CarLife 最近日志")
+        val entries = ProtocolLog.snapshot(ProtocolLog.Proto.CARLIFE, LOG_TAIL_LINES)
+        if (entries.isEmpty()) {
+            line("note", "本进程还没有 CarLife 日志（没连接过，或这一路日志读不到）")
+        } else {
+            entries.forEach { sb.append(it).append('\n') }
+        }
+        line("source", if (ProtocolLog.logcatReading) "logcat(本进程) + 进程内日志环" else "进程内日志环（logcat 不可用）")
+        line("logDir", try { LogFilesHelper.resolveLogDirectory(app)?.absolutePath ?: "unknown" } catch (t: Throwable) { "unknown" })
+        line("hint", "完整日志（含后台线程栈）看 logcat 标签 CarLifeManager / CarLife+ / CarLifeBt")
+
+        sb.append('\n').append("--- end of device info ---\n")
+        return sb.toString()
+    }
+
     // ------------------------------------------------------------------
     // CarPlay / HiCar 分页（2026-12-24 用户要求：诊断页按协议分页）
     // ------------------------------------------------------------------
@@ -585,7 +643,7 @@ object DeviceInfoReport {
             .append(" (API ").append(Build.VERSION.SDK_INT).append(") | ").append(Build.DISPLAY).append('\n')
         sb.append("Hardware".padEnd(16)).append(": ").append(Build.MODEL)
             .append(" / ").append(Build.PRODUCT).append('\n')
-        sb.append("next".padEnd(16)).append(": 整机画像 / BLE / Wi-Fi / USB 全量数据在 CarLink 页\n")
+        sb.append("next".padEnd(16)).append(": 整机画像 / BLE / Wi-Fi / USB 全量数据在 CarLink 页；反馈只接受日志（复制/分享/扫码），QQ 群 1135896563\n")
     }
 
     /**

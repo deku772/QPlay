@@ -1,3 +1,12 @@
+# QPlay 0.9.14（iCAR03 fork）— 2026-12-29
+
+- **修 0.9.13 回归：arm64 车机 `libusbio.so` 节头损坏导致 USB 有线不可用**（Android 10 报 `dlopen failed: libusbio.so has invalid shdr offset/size: 22`，报告里 `usbio=FAIL` → 有线档降级不可用）：
+  - 根因：`tools/patch_libusbio_hash.py` 给 ELF64 补 SysV `DT_HASH` 后平移节头表时，把 `sh_offset` 按 4 字节写到了错误字段（写进 `sh_addr`、`sh_offset` 未更新），Android 10+ 链接器校验节头直接拒绝加载；5.1 及更早的 bionic 不校验节头所以当时未暴露。
+  - 修复：按 ELF64 8 字节字段与正确偏移（节头 +24）更新 `sh_offset` / `e_shoff`，从 v0.9.12 原始库重新生成 `arm64-v8a/libusbio.so`；`tools/check_native_libs.py` 增加节名表可解、非 NOBITS 节在文件内、非 ALLOC 节 `sh_addr==0` 校验，可拦住同类回归。
+- **设备信息和日志页补齐「CarLife」分页**：显示当前通道（无线 / USB 有线）、会话状态（active / connected / waitingVideo / progress / status）、蓝牙 HFP 唤醒状态与候选手机、本机 Wi-Fi 地址、无线前提提示，以及最近 CarLife 日志（`CarLifeManager / CarLife+ / CarLifeBt`）。
+- **反馈方式明确为只接受日志**：设备信息页说明改为「复制全部 / 分享 / 扫码」发日志、不接受截图；崩溃报告页标题同步说明，并新增「复制日志」按钮（原来只让用户截图）。
+- **设备信息和日志页增加反馈 QQ 群号**：页面顶部醒目显示「反馈 QQ 群：1135896563（只接受日志，不接受截图）」，CarLink 页报告与其它分页页头也带上群号，避免用户不知道往哪里反馈。
+
 # QPlay 0.9.13（iCAR03 fork）— 2026-12-29
 
 - **CarLife+ 无线投屏打通（实车验证：Redmi K20 Pro 车机 + 一加 15 ColorOS 17 / Car+ 17.33.2）**：

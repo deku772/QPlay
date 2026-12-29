@@ -16,6 +16,11 @@ QPlay 的**逐版完整变更**在 [`source/CHANGELOG-zh.md`](source/CHANGELOG-z
 | 诊断与反馈 | 设备信息和日志页、离线日志二维码与精简报告、崩溃按当前版本统计、日志降噪 |
 | 视觉体系 | 深浅色派生色令牌、首页 2×2 模式卡与统一分段控件；ADB 端口只显示真实读到的值 |
 
+## QPlay 0.9.14（2026-12-29）
+
+- **修 0.9.13 回归**：arm64 车机 `libusbio.so` 补 `DT_HASH` 时节头偏移写错导致 Android 10+ `dlopen` 报 `invalid shdr offset/size`、USB 有线降级不可用；已从原始库重新生成并加强 `tools/check_native_libs.py` 节头校验。
+- **设备信息和日志页**：新增「CarLife」分页（通道、会话状态、蓝牙 HFP 唤醒、本机 IP、最近 CarLife 日志）；页面顶部与报告内增加反馈 QQ 群号 1135896563；说明改为只接受日志、不接受截图，崩溃报告页新增「复制日志」按钮。
+
 ## QPlay 0.9.13（2026-12-29）
 
 - **CarLife+ 无线投屏打通并实车验证**：新增蓝牙 HFP 唤醒（`CarLifeBtPresence`）触发手机 Car+ 自动启动 CarLife+；首次在手机「Car+ → 连接车辆 → 无线连接 → 百度 CarLife+」手动连一次后，后续仅靠蓝牙配对 + 同一局域网自动连接并自动进入投屏。修复自动连接画布黑边、letterbox 触控偏移、旋转显示投屏不跟随、首页「连接」按钮误点等问题；CarLife 档不再显示热点设置。

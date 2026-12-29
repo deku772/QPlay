@@ -1126,7 +1126,8 @@
     <!-- 0.3.10：设置 → 设备信息和日志 -->
     <string name="device_info">设备信息和日志</string>
     <string name="device_info_description">显示车机型号、Android 版本、ABI、原生库、连接日志与最近崩溃记录</string>
-    <string name="device_info_instructions">把下面的内容截图、复制、分享或点「扫码」发给开发者；扫码可在手机上直接得到日志全文。排查连接问题时，可把日志文件（存放在下方 logDir 路径）一并发送。</string>
+    <string name="device_info_instructions">反馈只接受日志、不接受截图：点「复制全部」「分享」或「扫码」把下面的日志发给开发者（扫码可在手机上直接得到日志全文）。排查连接问题时，可把日志文件（存放在下方 logDir 路径）一并发送。</string>
+    <string name="device_info_qq_group">反馈 QQ 群：1135896563（只接受日志，不接受截图）</string>
     <string name="device_info_copy">复制全部</string>
     <string name="device_info_share">分享</string>
     <string name="device_info_refresh">刷新</string>

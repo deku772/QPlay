@@ -1169,7 +1169,8 @@
     <!-- 0.3.10: view device info from Settings -> Info -->
     <string name="device_info">Device info &amp; logs</string>
     <string name="device_info_description">Show head unit model, Android version, ABI, native libs, connection logs and last crash report</string>
-    <string name="device_info_instructions">Screenshot, copy, share or scan the QR below to send the log to the developer. Scanning shows the full log text right on your phone. For connection issues, also send the log files stored at the logDir path shown below.</string>
+    <string name="device_info_instructions">Feedback accepts logs only — no screenshots. Tap Copy, Share or QR below to send the log to the developer (QR restores the full log text on your phone). For connection issues, also send the log files at the logDir path below.</string>
+    <string name="device_info_qq_group">Feedback / QQ group: 1135896563 (logs only, no screenshots)</string>
     <string name="device_info_copy">Copy all</string>
     <string name="device_info_share">Share</string>
     <string name="device_info_refresh">Refresh</string>
