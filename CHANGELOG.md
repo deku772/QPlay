@@ -16,6 +16,10 @@ QPlay 的**逐版完整变更**在 [`source/CHANGELOG-zh.md`](source/CHANGELOG-z
 | 诊断与反馈 | 设备信息和日志页、离线日志二维码与精简报告、崩溃按当前版本统计、日志降噪 |
 | 视觉体系 | 深浅色派生色令牌、首页 2×2 模式卡与统一分段控件；ADB 端口只显示真实读到的值 |
 
+## QPlay 0.9.16（2026-12-29）
+
+- **离线二维码按分区保留完整日志**：HiCar / CarLife / CarPlay 分区的「最近日志」从 5 行提到最多 40 行（只去重、不截断），避免排障现场（如 HiCar `PEER_TEARDOWN` 前的握手记录）被裁掉；CarLink 全进程 journal 仍保留 5 行速览。
+
 ## QPlay 0.9.15（2026-12-29）
 
 - **修 Android 5.1 诊断误判**：`ProcessBitness` 增加 `VMRuntime.is64Bit()` 反射与 `nativeLibraryDir` 兜底，消除 64 位进程误报 `bitnessMatch: MISMATCH`；设备信息报告新增 `wirelessVerdict` 一行，直接给出 API<23 / Wi-Fi 关 / 蓝牙关的无线前提结论。

@@ -1,3 +1,7 @@
+# QPlay 0.9.16（iCAR03 fork）— 2026-12-29
+
+- **离线二维码精简报告不再把分区日志裁到 5 行**：诊断页已按 CarLink / CarLife / HiCar / CarPlay 分区，点哪个分区就只收哪一路日志，因此 `CompactReport` 对「最近日志」改为最多保留 40 行（与 `DeviceInfoReport.LOG_TAIL_LINES` 一致，只做相同正文去重标 xN），彻底解决 HiCar `PEER_TEARDOWN` 这类排障现场被裁掉前 35 行的问题；CarLink 全进程 journal 仍保留 5 行速览，二维码容量上限 8 张不变。补单测钉死分区日志行数。
+
 # QPlay 0.9.15（iCAR03 fork）— 2026-12-29
 
 - **修 Android 5.1 / API 21~22 诊断报告进程位数误判**：`ProcessBitness` 原先只靠读 `/proc/self/maps` 判断 `/lib64/libc.so`，在 E01 / Android 5.1 上读不到便回落 32 位，导致 64 位进程 + arm64 库被误报 `process64=false` / `bitnessMatch: MISMATCH`（同一份日志的 `usbioLoad` 却从 `lib/arm64/libusbio.so` 加载，自相矛盾）。现改为优先反射 `dalvik.system.VMRuntime.is64Bit()`，再以 `/proc/self/maps` 与 `applicationInfo.nativeLibraryDir` 兜底，诊断与崩溃报告两处统一传入 `nativeDir`。
