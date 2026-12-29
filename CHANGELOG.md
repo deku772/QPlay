@@ -16,6 +16,10 @@ QPlay 的**逐版完整变更**在 [`source/CHANGELOG-zh.md`](source/CHANGELOG-z
 | 诊断与反馈 | 设备信息和日志页、离线日志二维码与精简报告、崩溃按当前版本统计、日志降噪 |
 | 视觉体系 | 深浅色派生色令牌、首页 2×2 模式卡与统一分段控件；ADB 端口只显示真实读到的值 |
 
+## QPlay 0.9.15（2026-12-29）
+
+- **修 Android 5.1 诊断误判**：`ProcessBitness` 增加 `VMRuntime.is64Bit()` 反射与 `nativeLibraryDir` 兜底，消除 64 位进程误报 `bitnessMatch: MISMATCH`；设备信息报告新增 `wirelessVerdict` 一行，直接给出 API<23 / Wi-Fi 关 / 蓝牙关的无线前提结论。
+
 ## QPlay 0.9.14（2026-12-29）
 
 - **修 0.9.13 回归**：arm64 车机 `libusbio.so` 补 `DT_HASH` 时节头偏移写错导致 Android 10+ `dlopen` 报 `invalid shdr offset/size`、USB 有线降级不可用；已从原始库重新生成并加强 `tools/check_native_libs.py` 节头校验。

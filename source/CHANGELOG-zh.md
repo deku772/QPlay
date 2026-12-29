@@ -1,3 +1,8 @@
+# QPlay 0.9.15（iCAR03 fork）— 2026-12-29
+
+- **修 Android 5.1 / API 21~22 诊断报告进程位数误判**：`ProcessBitness` 原先只靠读 `/proc/self/maps` 判断 `/lib64/libc.so`，在 E01 / Android 5.1 上读不到便回落 32 位，导致 64 位进程 + arm64 库被误报 `process64=false` / `bitnessMatch: MISMATCH`（同一份日志的 `usbioLoad` 却从 `lib/arm64/libusbio.so` 加载，自相矛盾）。现改为优先反射 `dalvik.system.VMRuntime.is64Bit()`，再以 `/proc/self/maps` 与 `applicationInfo.nativeLibraryDir` 兜底，诊断与崩溃报告两处统一传入 `nativeDir`。
+- **设备信息报告新增 `wirelessVerdict` 一行结论**：把「API<23 低于无线最低要求 / Wi-Fi 射频关闭 / 蓝牙关闭」三个硬前提合成一眼可读的判定，便于 QQ 群按日志直接分诊 10003 失败，不再对着反复重试的无线错误码排错。
+
 # QPlay 0.9.14（iCAR03 fork）— 2026-12-29
 
 - **修 0.9.13 回归：arm64 车机 `libusbio.so` 节头损坏导致 USB 有线不可用**（Android 10 报 `dlopen failed: libusbio.so has invalid shdr offset/size: 22`，报告里 `usbio=FAIL` → 有线档降级不可用）：

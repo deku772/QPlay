@@ -71,7 +71,10 @@ object DeviceInfoReport {
             sb.append('\n').append("[").append(title).append("]\n")
         }
 
-        val process64 = ProcessBitness.is64Bit()
+        // 原生库实况：直接读 nativeLibraryDir 里每个 .so 的 ELF 头，判定实际装载的是
+        // 32 位还是 64 位库 —— 这比 Build.SUPPORTED_ABIS 更能反映「这台车到底跑哪套」。
+        val nativeDir = try { app.applicationInfo.nativeLibraryDir } catch (t: Throwable) { null }
+        val process64 = ProcessBitness.is64Bit(nativeDir)
         val abis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             Build.SUPPORTED_ABIS.joinToString(",")
         } else {
@@ -79,9 +82,6 @@ object DeviceInfoReport {
             "${Build.CPU_ABI},${Build.CPU_ABI2}"
         }
 
-        // 原生库实况：直接读 nativeLibraryDir 里每个 .so 的 ELF 头，判定实际装载的是
-        // 32 位还是 64 位库 —— 这比 Build.SUPPORTED_ABIS 更能反映「这台车到底跑哪套」。
-        val nativeDir = try { app.applicationInfo.nativeLibraryDir } catch (t: Throwable) { null }
         val nativeLibs = try {
             nativeDir?.let { File(it).listFiles { f -> f.name.endsWith(".so") }?.toList() }
                 ?.sortedBy { it.name } ?: emptyList()
@@ -213,6 +213,13 @@ object DeviceInfoReport {
                 && ApReusePrefs.isValidPassphrase(ApReusePrefs.password(app))) "ok" else "missing")
         line("wifiHint", "P2P 要求 Wi-Fi 已开 + 车机热点关闭 + 不同时连别的 Wi-Fi；开启对应车型 profile 后无线失败会自动清残留组")
         line("wirelessReq", "无线能力要求：最低系统版本大于 5.1（建议 Android 6.0+），且车机具备 WiFi 直连、蓝牙/BLE 广播；不支持请勿反馈，请改用 USB 有线")
+        // 一眼结论：把「系统版本 / Wi-Fi / 蓝牙」三个硬前提合成一行，避免群里对着 10003 反复排错。
+        line("wirelessVerdict", when {
+            Build.VERSION.SDK_INT < 23 -> "UNSUPPORTED (API<23 低于无线最低要求 → 改用 USB 有线)"
+            !wmEnabled(app) -> "BLOCKED (Wi-Fi 射频关闭 → 先开 Wi-Fi，否则 P2P 必报 10003)"
+            !btEnabled(app) -> "BLOCKED (蓝牙关闭 → 先开蓝牙，否则 BLE 广播发现不到车机)"
+            else -> "READY (系统/Wi-Fi/蓝牙前提齐备)"
+        })
 
         section("Compatibility verdict")
         line("sdkInit", if (Build.VERSION.SDK_INT >= 23) "ALLOWED (API>=23)"
@@ -627,7 +634,9 @@ object DeviceInfoReport {
         val versionCode = if (pkg != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else @Suppress("DEPRECATION") pkg.versionCode.toLong()
         } else -1L
-        val process64 = ProcessBitness.is64Bit()
+        val process64 = ProcessBitness.is64Bit(
+            try { app.applicationInfo.nativeLibraryDir } catch (_: Throwable) { null }
+        )
         val abis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             Build.SUPPORTED_ABIS.joinToString(",")
         } else {
@@ -769,6 +778,20 @@ object DeviceInfoReport {
         if (result == null) return "no record yet"
         val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(at))
         return "$result @$time"
+    }
+
+    private fun wmEnabled(context: Context): Boolean = try {
+        (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager)
+            ?.isWifiEnabled ?: false
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun btEnabled(context: Context): Boolean = try {
+        (context.applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)
+            ?.adapter?.isEnabled ?: false
+    } catch (_: Throwable) {
+        false
     }
 
     /** 只读 ELF 头 5 字节，判断 so 是 32/64 位，避免把整个库读进内存。 */
