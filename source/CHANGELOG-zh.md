@@ -1,3 +1,7 @@
+# QPlay 0.9.18（iCAR03 fork）— 2026-12-29
+
+- **首页模式卡顺序与默认档调整**：2×2 模式卡改为第一行「CarLife+ / CarLink」、第二行「CarPlay / HiCar」，CarLife 放到左上第一个；新装/未选过模式的默认档从 CarLink 改为 CarLife+（已保存过选择的车机不受影响）。CarLife+ 无线与有线都已打通，把用户默认引导到 CarLife，减少 CarLink 的无效报障。
+
 # QPlay 0.9.17（iCAR03 fork）— 2026-12-29
 
 - **HiCar 外置 USB 蓝牙（第一版，默认关）**：`third_party/openhc` submodule 升到 `6ff5a11`（0.4.0-android6），引入上游 `platform/usbbt` 用户态 HCI/L2CAP/SDP/RFCOMM/ATT 协议栈（支持 CSR8510 / Realtek / Broadcom / MTK dongle）。移植 app 层 `UsbBluetooth`、`ExternalBluetoothBootstrap`、`BluetoothChannel`、`UsbBtLinkKeys` 到 `com.qplay.hicar`；`ReconnectBeacon` 支持 dongle 发 BLE 广播，`WirelessController` 的 RFCOMM 监听/主动拨号、车机身份地址、手机连接事件按通道切换；`usb_device_filter.xml` 合并 4 个 dongle VID；HiCar 无线页新增「使用外置 USB 蓝牙」开关与 dongle 状态/地址/配对信息弹窗。外置模式下系统蓝牙开关与手填地址不再生效，切换通道时清掉旧通道的已连手机/手填地址/链路密钥（信任库保留）。此版需插 USB 蓝牙 dongle 实机验证，默认不影响原有内置蓝牙路径。

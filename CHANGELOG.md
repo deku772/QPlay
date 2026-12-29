@@ -16,6 +16,10 @@ QPlay 的**逐版完整变更**在 [`source/CHANGELOG-zh.md`](source/CHANGELOG-z
 | 诊断与反馈 | 设备信息和日志页、离线日志二维码与精简报告、崩溃按当前版本统计、日志降噪 |
 | 视觉体系 | 深浅色派生色令牌、首页 2×2 模式卡与统一分段控件；ADB 端口只显示真实读到的值 |
 
+## QPlay 0.9.18（2026-12-29）
+
+- **首页模式卡顺序**：改为「CarLife+ / CarLink」在第一行、「CarPlay / HiCar」在第二行，CarLife 放左上第一格；新装默认档改为 CarLife+（已保存选择不受影响），引导用户优先使用已打通的 CarLife+，减少 CarLink 报障。
+
 ## QPlay 0.9.17（2026-12-29）
 
 - **HiCar 外置 USB 蓝牙（第一版，默认关）**：OpenHC submodule 升至 0.4.0-android6，引入用户态 HCI/L2CAP/SDP/RFCOMM/ATT 协议栈；车机身份、BLE 广播、RFCOMM 控制通道与手机连接事件可按「本机 / 外置 USB dongle」切换，HiCar 无线页新增开关与 dongle 状态弹窗。默认沿用系统蓝牙，需 CSR8510 等 dongle 实机验证。

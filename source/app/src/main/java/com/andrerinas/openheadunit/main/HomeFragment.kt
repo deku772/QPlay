@@ -89,7 +89,7 @@ class HomeFragment : Fragment() {
     private lateinit var updateController: UpdatePromptController
 
     /** 当前投屏模式；[render] 据此决定哪些控件有意义。 */
-    private var currentMode: ProjectionMode = ProjectionMode.CARLINK
+    private var currentMode: ProjectionMode = ProjectionMode.CARLIFE
 
     /** WLAN 直连连续 10003（P2P 建链失败）计数，达到阈值后建议切换车载热点（见 [onCarLinkConnectFailed]）。 */
     private var p2pBringupFailStreak = 0
@@ -425,7 +425,7 @@ class HomeFragment : Fragment() {
             applyModeVisibility(currentMode)
         }
         // 必须重画一次：onCreateView 之后的第一次 render 发生在 onResume 之前，那时 currentMode
-        // 还是默认值 CARLINK —— 只改高亮不重画的话，重启后会出现「模式按钮选的是 CarLife、
+        // 还是默认值 CARLIFE —— 只改高亮不重画的话，重启后会出现「模式按钮选的是 CarLife、
         // 状态和按钮却是 CarLink 的」，看起来就是「选中的模式没保存」。
         render(app.icocaBridge.state.value)
 
