@@ -1406,8 +1406,11 @@ class HomeFragment : Fragment() {
                 applyModeVisibility(mode)
                 // 从 HiCar 切回 CarLink：进 HiCar 时已 disconnectSession() 停掉 ICCOA，
                 // 这里必须重新起链，否则模式按钮亮着却永远连不上（2026-12-10）。
-                if (mode == ProjectionMode.CARLINK && !app.icocaBridge.isStarted) {
-                    MainActivityBridge.startLink(requireActivity() as MainActivity)
+                if (mode == ProjectionMode.CARLINK) {
+                    CarLinkSupportNotice.showOnce(requireContext())
+                    if (!app.icocaBridge.isStarted) {
+                        MainActivityBridge.startLink(requireActivity() as MainActivity)
+                    }
                 }
                 // 从 HiCar 面板切回同一个 Tab 时，link_action_row 是被 applyHiCarVisibility() 收起的；
                 // 这里不多画一次，「打开投屏 / 断开连接」就会一直不出现（用户 2026-12-05 反馈）。
@@ -1423,6 +1426,7 @@ class HomeFragment : Fragment() {
         }
         val previous = currentMode
         currentMode = mode
+        if (mode == ProjectionMode.CARLINK) CarLinkSupportNotice.showOnce(requireContext())
         ProjectionMode.save(requireContext(), mode)
         AppLog.i("HomeFragment: mode $previous -> $mode")
         // 离开 CarLife（或切到无线）就注销插线自动连接接收器。

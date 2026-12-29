@@ -1,3 +1,8 @@
+# QPlay 0.9.19（iCAR03 fork）— 2026-12-29
+
+- **设备信息页签顺序与首页一致**：`DeviceInfoReport.Page` 改为 `CarLife / CarLink / CarPlay / HiCar`，默认页同步改为 CarLife。
+- **切到 CarLink 时一次性提示不再接收 CarLink 报障**：说明无线 CarLink 已验证正常、无需反馈，无法使用请升级车机或更换手机，目前只接收 CarLife / CarPlay / HiCar 日志；同时 CarLink 报告顶部与页头带上 `carLinkFeedback` 一行结论，便于群内直接按日志分流。
+
 # QPlay 0.9.18（iCAR03 fork）— 2026-12-29
 
 - **首页模式卡顺序与默认档调整**：2×2 模式卡改为第一行「CarLife+ / CarLink」、第二行「CarPlay / HiCar」，CarLife 放到左上第一个；新装/未选过模式的默认档从 CarLink 改为 CarLife+（已保存过选择的车机不受影响）。CarLife+ 无线与有线都已打通，把用户默认引导到 CarLife，减少 CarLink 的无效报障。

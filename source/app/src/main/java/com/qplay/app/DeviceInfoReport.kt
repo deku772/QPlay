@@ -36,9 +36,10 @@ object DeviceInfoReport {
      * <p>CarLink 页是原来的全量报告（整机画像 + ICCOA 日志）；CarPlay / HiCar 页各自
      * 只放该协议的实时状态摘要 —— 报障时先切到对应页，截图一张就够。
      */
+    /** 页签顺序与首页模式卡一致：CarLife / CarLink / CarPlay / HiCar。 */
     enum class Page(val label: String) {
-        CARLINK("CarLink"),
         CARLIFE("CarLife"),
+        CARLINK("CarLink"),
         CARPLAY("CarPlay"),
         HICAR("HiCar"),
     }
@@ -54,7 +55,7 @@ object DeviceInfoReport {
     /** 连接诊断最多带多少行（设备信息整体保持可截图/可复制）。 */
     private const val CONNECTION_PREVIEW_LINES = 30
 
-    fun build(context: Context, page: Page = Page.CARLINK): String = when (page) {
+    fun build(context: Context, page: Page = Page.CARLIFE): String = when (page) {
         Page.CARLINK -> buildCarLink(context)
         Page.CARLIFE -> buildCarLife(context)
         Page.CARPLAY -> buildCarPlay(context)
@@ -133,6 +134,7 @@ object DeviceInfoReport {
         DeviceProfiles.mismatchWarning(app)?.let { line("profileWarning", it) }
         line("next", "详情看下方 BLE / Compatibility / USB 各区块；或「复制全部」发群")
         line("feedback", "QQ 群 1135896563 · 只接受日志（复制 / 分享 / 扫码），不接受截图")
+        line("carLinkFeedback", "无线 CarLink 已验证正常，不再接收 CarLink 报障；无法使用请升级车机或更换手机；目前只接收 CarLife / CarPlay / HiCar 日志")
 
         section("App")
         line("version", "$versionName ($versionCode)")
@@ -653,6 +655,7 @@ object DeviceInfoReport {
         sb.append("Hardware".padEnd(16)).append(": ").append(Build.MODEL)
             .append(" / ").append(Build.PRODUCT).append('\n')
         sb.append("next".padEnd(16)).append(": 整机画像 / BLE / Wi-Fi / USB 全量数据在 CarLink 页；反馈只接受日志（复制/分享/扫码），QQ 群 1135896563\n")
+        sb.append("carLinkFeedback".padEnd(16)).append(": 无线 CarLink 已验证正常，不再接收 CarLink 报障；无法使用请升级车机或更换手机；目前只接收 CarLife / CarPlay / HiCar 日志\n")
     }
 
     /**
