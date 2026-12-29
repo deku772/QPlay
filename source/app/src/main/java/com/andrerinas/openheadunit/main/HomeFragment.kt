@@ -1350,6 +1350,8 @@ class HomeFragment : Fragment() {
         WirelessNotice.BluetoothAddressMissing -> "缺少车机蓝牙地址，请先填写"
         WirelessNotice.BluetoothUnsupported -> "这台车机不支持蓝牙"
         WirelessNotice.BluetoothOff -> "请打开车机蓝牙"
+        WirelessNotice.ExternalBluetoothStarting -> "外置 USB 蓝牙正在初始化，地址会自动出现，无需手填"
+        is WirelessNotice.ExternalBluetoothFailed -> "外置 USB 蓝牙未就绪：${notice.reason}"
         WirelessNotice.HotspotUnsupported -> "这台车机是安卓 5.0 以下，用不了无线连接"
         WirelessNotice.WriteSettingsRequired -> "安卓 6～7 开热点要「修改系统设置」权限：已拉起系统设置页，打开后回来重试"
         WirelessNotice.WiredActive -> "有线连接正在进行，先停止有线再用无线"

@@ -1,3 +1,7 @@
+# QPlay 0.9.17（iCAR03 fork）— 2026-12-29
+
+- **HiCar 外置 USB 蓝牙（第一版，默认关）**：`third_party/openhc` submodule 升到 `6ff5a11`（0.4.0-android6），引入上游 `platform/usbbt` 用户态 HCI/L2CAP/SDP/RFCOMM/ATT 协议栈（支持 CSR8510 / Realtek / Broadcom / MTK dongle）。移植 app 层 `UsbBluetooth`、`ExternalBluetoothBootstrap`、`BluetoothChannel`、`UsbBtLinkKeys` 到 `com.qplay.hicar`；`ReconnectBeacon` 支持 dongle 发 BLE 广播，`WirelessController` 的 RFCOMM 监听/主动拨号、车机身份地址、手机连接事件按通道切换；`usb_device_filter.xml` 合并 4 个 dongle VID；HiCar 无线页新增「使用外置 USB 蓝牙」开关与 dongle 状态/地址/配对信息弹窗。外置模式下系统蓝牙开关与手填地址不再生效，切换通道时清掉旧通道的已连手机/手填地址/链路密钥（信任库保留）。此版需插 USB 蓝牙 dongle 实机验证，默认不影响原有内置蓝牙路径。
+
 # QPlay 0.9.16（iCAR03 fork）— 2026-12-29
 
 - **离线二维码精简报告不再把分区日志裁到 5 行**：诊断页已按 CarLink / CarLife / HiCar / CarPlay 分区，点哪个分区就只收哪一路日志，因此 `CompactReport` 对「最近日志」改为最多保留 40 行（与 `DeviceInfoReport.LOG_TAIL_LINES` 一致，只做相同正文去重标 xN），彻底解决 HiCar `PEER_TEARDOWN` 这类排障现场被裁掉前 35 行的问题；CarLink 全进程 journal 仍保留 5 行速览，二维码容量上限 8 张不变。补单测钉死分区日志行数。
