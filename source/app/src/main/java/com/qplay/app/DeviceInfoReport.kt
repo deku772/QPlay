@@ -48,6 +48,7 @@ object DeviceInfoReport {
 
     /** CarPlay / HiCar 页尾部带多少行最近日志。 */
     private const val LOG_TAIL_LINES = 40
+    private const val HICAR_LOG_TAIL_LINES = 120
 
     /** 「最近连接会话」段落只读日志文件尾部多少字节。 */
     private const val TAIL_BYTES = 256 * 1024
@@ -629,8 +630,9 @@ object DeviceInfoReport {
                         val f = d.getInterface(i)
                         "${f.interfaceClass}/${f.interfaceSubclass}"
                     }
-                    "%04x:%04x class=%d if=[%s] mode=%s".format(
-                        java.util.Locale.ROOT, d.vendorId, d.productId, d.deviceClass, ifs, mode
+                    val prod = try { d.productName ?: "?" } catch (t: Throwable) { "?" }
+                    "%04x:%04x(%s)@%s class=%d if=[%s] mode=%s".format(
+                        java.util.Locale.ROOT, d.vendorId, d.productId, prod, d.deviceName, d.deviceClass, ifs, mode
                     )
                 }
             }
@@ -640,7 +642,7 @@ object DeviceInfoReport {
 
         // 最近日志：卡死/没声音这类问题就看这一段（视频统计、音频包数、USB 读超时都在里面）。
         section("HiCar 最近日志")
-        val entries = ProtocolLog.snapshot(ProtocolLog.Proto.HICAR, LOG_TAIL_LINES)
+        val entries = ProtocolLog.snapshot(ProtocolLog.Proto.HICAR, HICAR_LOG_TAIL_LINES)
         if (entries.isEmpty()) {
             line("note", "本进程还没有 HiCar 日志（没连接过，或这一路日志读不到）")
         } else {

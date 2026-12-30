@@ -215,6 +215,38 @@ class ConnectionController(context: Context) {
         teardown(current)
     }
 
+    /** 用户手动清除配对记录（普通清库，不要求文件损坏）：清库后结束当前尝试并重新开始。 */
+    fun clearPairingAndStart() = post {
+        try {
+            val old = FileTrustStore.setAside(trustDir, System.currentTimeMillis())
+            Log.i(TAG, "用户手动清除配对记录：${if (old != null) "已改名留存为 ${old.name}" else "原本没有保存文件"}")
+        } catch (e: IOException) {
+            block(Notice.TrustStoreUnavailable(e.message ?: e.javaClass.simpleName))
+            return@post
+        }
+        val current = attempt
+        if (current != null) {
+            connectionWanted = false
+            apply(ConnectionSignal.StopRequested)
+            current.causes.onUserStop()
+            teardown(current)
+            // 等旧会话把线程和 USB 资源收尾完再重开，避免新旧尝试抢同一个信任库或会话端口。
+            handler.postDelayed({
+                if (attempt == null) {
+                    gate.disarm()
+                    connectionWanted = true
+                    beginAttempt()
+                } else {
+                    Log.w(TAG, "旧连接仍未完全收尾，配对记录已清除；请稍后手动点「开始」")
+                }
+            }, 3_500L)
+        } else {
+            gate.disarm()
+            connectionWanted = true
+            beginAttempt()
+        }
+    }
+
     /** 界面那边就开始不了（例如用户没同意 VPN 授权）。 */
     fun reportBlocked(notice: Notice) = post {
         if (attempt == null) block(notice)
