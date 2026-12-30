@@ -88,6 +88,7 @@
     <string name="end_wired_phone_did_not_switch">手机没有切换过来（手机上没点「连接」，或者这次插入手机不理车机）</string>
     <string name="end_wired_usb_network_unusable">手机的 USB 网络用不了</string>
     <string name="end_wired_phone_unplugged">手机断开了（拔掉了数据线，或者手机结束了连接）</string>
+    <string name="end_wired_phone_reverted">手机退回了普通模式（网卡端 USB 授权没来得及允许），直接重试即可，不用拔线</string>
     <string name="end_wired_link_lost">USB 连接出错</string>
     <string name="end_wired_vpn_revoked">VPN 授权被撤销（被别的 VPN 应用顶替，或在系统设置里断开了）</string>
     <string name="end_wired_tunnel_closed">虚拟网卡被系统关闭</string>

@@ -66,7 +66,7 @@ class WiredSession(
         fun onUsbLinkReady(network: WiredNetwork, link: NtbPort) {}
     }
 
-    private enum class Phase { IDLE, WAIT_PHONE, PERMISSION_PHONE, WAIT_NCM, PERMISSION_NCM, CONNECTED, ENDED }
+    private enum class Phase { IDLE, WAIT_PHONE, PERMISSION_PHONE, WAIT_NCM, PERMISSION_NCM, WAIT_REVERT, CONNECTED, ENDED }
 
     private val app: Context = context.applicationContext ?: context
     private val permissionAction = app.packageName + ".openhc.WIRED_USB_PERMISSION"
@@ -99,6 +99,7 @@ class WiredSession(
     private var target: String? = null
     private var onGranted: ((UsbDevice) -> Unit)? = null
     private var carInfoSent = false
+    private var ncmWhileWaitingLogged = false
 
     /** 发 carInfo 时已经存在的 USB 网卡设备，不是这次切过来的，不去碰。 */
     private var staleNcm: Set<String> = emptySet()
@@ -174,7 +175,18 @@ class WiredSession(
                     normal != null -> beginPhonePermission(normal)
                     devices.any { UsbDescriber.phoneMode(it) == PhoneUsbMode.USB_DEBUGGING } ->
                         setState(WiredState.UsbDebuggingOn)
-                    else -> setState(WiredState.WaitingForPhone)
+                    else -> {
+                        setState(WiredState.WaitingForPhone)
+                        // 手机停在上一轮的 USB 网卡模式没退回普通模式时，WAIT_PHONE 不会认它，界面会一直
+                        // 显示「请插上手机」—— 记一行日志说明原因，提示拔插一次。
+                        if (!ncmWhileWaitingLogged && devices.any {
+                                it.deviceName !in staleNcm && UsbDescriber.phoneMode(it) == PhoneUsbMode.NCM
+                            }
+                        ) {
+                            ncmWhileWaitingLogged = true
+                            log("发现处于 USB 网卡模式的手机（上一轮没退回普通模式）：请拔掉数据线等 5 秒再插")
+                        }
+                    }
                 }
             }
             Phase.PERMISSION_PHONE ->
@@ -182,7 +194,21 @@ class WiredSession(
             Phase.WAIT_NCM -> devices.firstOrNull {
                 it.deviceName !in staleNcm && UsbDescriber.phoneMode(it) == PhoneUsbMode.NCM
             }?.let { onNcmDevice(it) }
-            Phase.PERMISSION_NCM, Phase.CONNECTED ->
+            Phase.PERMISSION_NCM ->
+                if (devices.none { it.deviceName == target }) {
+                    if (devices.any { UsbDescriber.phoneMode(it) == PhoneUsbMode.NORMAL }) {
+                        end(WiredEndReason.PHONE_REVERTED)
+                    } else {
+                        // 网卡设备在授权前就消失了：等一小会儿确认手机是不是退回普通模式，别直接判拔线。
+                        enterPhase(Phase.WAIT_REVERT)
+                        timeout(REVERT_CONFIRM_MS) { end(WiredEndReason.PHONE_UNPLUGGED) }
+                    }
+                }
+            Phase.WAIT_REVERT ->
+                if (devices.any { UsbDescriber.phoneMode(it) == PhoneUsbMode.NORMAL }) {
+                    end(WiredEndReason.PHONE_REVERTED)
+                }
+            Phase.CONNECTED ->
                 if (devices.none { it.deviceName == target }) end(WiredEndReason.PHONE_UNPLUGGED)
             Phase.IDLE, Phase.ENDED -> Unit
         }
@@ -400,8 +426,17 @@ class WiredSession(
             Phase.PERMISSION_PHONE -> backToWaitPhone("授权前手机被拔掉")
             // 手机切成 USB 网卡时，普通状态的设备会先断开、约 1.5 秒后网卡设备出现（实测），这是预期的。
             Phase.WAIT_NCM -> log("普通状态的手机已断开，等 USB 网卡出现")
-            Phase.PERMISSION_NCM, Phase.CONNECTED -> end(WiredEndReason.PHONE_UNPLUGGED)
-            Phase.IDLE, Phase.WAIT_PHONE, Phase.ENDED -> Unit
+            Phase.PERMISSION_NCM -> {
+                // 网卡端授权还没允许设备就没了：多半是手机等不到主机打开网卡、自己退回普通模式（不是拔线）。
+                // 等一小会儿确认普通状态的手机会不会重新出现：出现按「手机退回」收尾（不用拔线重插），
+                // 否则按拔线处理。
+                log("USB 网卡设备在授权前断开，确认手机是否退回普通模式")
+                enterPhase(Phase.WAIT_REVERT)
+                timeout(REVERT_CONFIRM_MS) { end(WiredEndReason.PHONE_UNPLUGGED) }
+                scanDevices()
+            }
+            Phase.CONNECTED -> end(WiredEndReason.PHONE_UNPLUGGED)
+            Phase.WAIT_REVERT, Phase.IDLE, Phase.WAIT_PHONE, Phase.ENDED -> Unit
         }
     }
 
@@ -449,7 +484,8 @@ class WiredSession(
         vpnTunnel = null
         ACTIVE.compareAndSet(this, null)
         log("会话结束：$reason${detail?.let { "（$it）" } ?: ""}")
-        setState(WiredState.Ended(reason, replugRequired = carInfoSent, detail = detail))
+        // 手机退回普通模式（PHONE_REVERTED）线还插着、carInfo 也不算作废：不用拔线重插，直接再来一次。
+        setState(WiredState.Ended(reason, replugRequired = carInfoSent && reason != WiredEndReason.PHONE_REVERTED, detail = detail))
         thread?.let {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2) {
                 it.quitSafely()
@@ -542,6 +578,9 @@ class WiredSession(
         const val TAG = "OpenHC-Wired"
         const val POLL_INTERVAL_MS = 1000L
         const val GRACE_POLL_MS = 50L
+
+        /** 网卡设备在授权前消失后，等普通状态手机重新出现的确认时长（实测退回约 1.5 秒）。 */
+        const val REVERT_CONFIRM_MS = 2_500L
         const val CAR_INFO_ATTEMPTS = 3
         const val CAR_INFO_RETRY_DELAY_MS = 300L
         const val STATS_INTERVAL_MS = 10_000L

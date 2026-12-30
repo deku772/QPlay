@@ -124,6 +124,7 @@ private fun wiredEndText(reason: WiredEndReason): Int = when (reason) {
     WiredEndReason.PHONE_DID_NOT_SWITCH -> R.string.end_wired_phone_did_not_switch
     WiredEndReason.USB_NETWORK_UNUSABLE -> R.string.end_wired_usb_network_unusable
     WiredEndReason.PHONE_UNPLUGGED -> R.string.end_wired_phone_unplugged
+    WiredEndReason.PHONE_REVERTED -> R.string.end_wired_phone_reverted
     WiredEndReason.LINK_LOST -> R.string.end_wired_link_lost
     WiredEndReason.VPN_REVOKED -> R.string.end_wired_vpn_revoked
     WiredEndReason.TUNNEL_CLOSED -> R.string.end_wired_tunnel_closed
