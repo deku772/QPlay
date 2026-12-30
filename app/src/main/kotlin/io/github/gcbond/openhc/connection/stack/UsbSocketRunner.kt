@@ -622,7 +622,8 @@ class UsbSocketRunner(
             } else {
                 // 发送失败按次记太吵（链路抖动时会连成串），每 50 次记一条。
                 if (failedSends.incrementAndGet() % 50L == 1L) {
-                    options.log("发帧失败（${block.size} 字节），已丢弃；累计失败 ${failedSends.get()} 次")
+                    val why = (link as? io.github.gcbond.openhc.platform.net.NtbPortError)?.lastSendError
+                    options.log("发帧失败（${block.size} 字节），已丢弃；累计失败 ${failedSends.get()} 次${if (why != null) "：$why" else ""}")
                 }
             }
         }

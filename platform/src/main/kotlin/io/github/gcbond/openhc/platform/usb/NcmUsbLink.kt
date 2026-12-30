@@ -9,6 +9,7 @@ import android.os.SystemClock
 import io.github.gcbond.openhc.core.common.MalformedMessageException
 import io.github.gcbond.openhc.platform.net.NtbOutLayout
 import io.github.gcbond.openhc.platform.net.NtbPort
+import io.github.gcbond.openhc.platform.net.NtbPortError
 import java.io.Closeable
 import java.io.IOException
 
@@ -32,25 +33,57 @@ internal class NcmUsbLink private constructor(
     override val zlpPacketSize: Int,
     /** 手机报的 NTB 参数；取不到时为 null（用了默认值）。 */
     val parameters: NtbParameters?,
-) : NtbPort, Closeable {
+) : NtbPort, NtbPortError, Closeable {
 
     private var closed = false
+
+    @Volatile
+    override var lastError: String? = null
+        private set
+
+    @Volatile
+    override var lastSendError: String? = null
+        private set
 
     override fun receive(buffer: ByteArray, timeoutMs: Int): Int {
         val startedAt = SystemClock.elapsedRealtime()
         val n = try {
             connection.bulkTransfer(bulkIn, buffer, minOf(receiveSize, buffer.size), timeoutMs)
         } catch (e: RuntimeException) {
+            lastError = "bulkTransfer 抛 ${e.javaClass.simpleName}(${e.message})，耗时 ${SystemClock.elapsedRealtime() - startedAt}ms"
             return -1
         }
         if (n >= 0) return n
-        // bulkTransfer 超时和出错都返回 -1，只能看耗时区分：设备拔掉、权限没了时会立刻返回。
-        return if (SystemClock.elapsedRealtime() - startedAt >= timeoutMs / 2) 0 else -1
+        // bulkTransfer 超时和出错都返回 -1，只能看耗时区分：设备拔掉、权限没了、管道停掉时会立刻返回。
+        val cost = SystemClock.elapsedRealtime() - startedAt
+        if (cost >= timeoutMs / 2) return 0
+        lastError = "bulkTransfer 立即返回 -1（耗时 ${cost}ms / 超时 ${timeoutMs}ms）"
+        return -1
     }
 
-    override fun send(buffer: ByteArray, length: Int, timeoutMs: Int): Boolean = try {
-        connection.bulkTransfer(bulkOut, buffer, length, timeoutMs) == length
+    override fun send(buffer: ByteArray, length: Int, timeoutMs: Int): Boolean {
+        val startedAt = SystemClock.elapsedRealtime()
+        return try {
+            val n = connection.bulkTransfer(bulkOut, buffer, length, timeoutMs)
+            if (n == length) true else {
+                lastSendError = "bulkTransfer OUT 返回 $n（期望 $length，耗时 ${SystemClock.elapsedRealtime() - startedAt}ms）"
+                false
+            }
+        } catch (e: RuntimeException) {
+            lastSendError = "bulkTransfer OUT 抛 ${e.javaClass.simpleName}(${e.message})，耗时 ${SystemClock.elapsedRealtime() - startedAt}ms"
+            false
+        }
+    }
+
+    override fun reclaim(): Boolean = try {
+        val a = connection.claimInterface(controlInterface, true)
+        val b = connection.claimInterface(dataInterface, true)
+        if (a && b) true else {
+            lastError = "reclaim 接口抢占返回 control=$a data=$b"
+            false
+        }
     } catch (e: RuntimeException) {
+        lastError = "reclaim 抛 ${e.javaClass.simpleName}(${e.message})"
         false
     }
 

@@ -35,6 +35,9 @@ interface NtbPortError {
     /** 上一次读失败的原因；没有失败时为 null。 */
     val lastError: String?
 
+    /** 上一次发送失败的原因；没有失败时为 null（可选实现，供上层诊断日志打印）。 */
+    val lastSendError: String? get() = null
+
     /**
      * 把 USB 接口重新抢回来。链路还在、但接口被别的进程抢走时（车机上装了系统级投屏应用时会这样）调用。
      *

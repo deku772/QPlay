@@ -100,6 +100,10 @@ class WiredSession(
     private var onGranted: ((UsbDevice) -> Unit)? = null
     private var carInfoSent = false
     private var ncmWhileWaitingLogged = false
+    private var unsupportedHuaweiLogged = false
+
+    /** NCM 链路打开的时刻（elapsedRealtime），用于掉线时计算在线了多久。 */
+    private var ncmOpenedAtMs: Long = 0L
 
     /** 发 carInfo 时已经存在的 USB 网卡设备，不是这次切过来的，不去碰。 */
     private var staleNcm: Set<String> = emptySet()
@@ -186,6 +190,13 @@ class WiredSession(
                             ncmWhileWaitingLogged = true
                             log("发现处于 USB 网卡模式的手机（上一轮没退回普通模式）：请拔掉数据线等 5 秒再插")
                         }
+                        if (!unsupportedHuaweiLogged) {
+                            val unsup = devices.firstOrNull { UsbDescriber.phoneMode(it) == PhoneUsbMode.UNSUPPORTED }
+                            if (unsup != null) {
+                                unsupportedHuaweiLogged = true
+                                log("发现华为/荣耀设备但不是 HiCar 普通态（UNSUPPORTED）：${UsbDescriber.summary(unsup)} @${unsup.deviceName}")
+                            }
+                        }
                     }
                 }
             }
@@ -209,13 +220,18 @@ class WiredSession(
                     end(WiredEndReason.PHONE_REVERTED)
                 }
             Phase.CONNECTED ->
-                if (devices.none { it.deviceName == target }) end(WiredEndReason.PHONE_UNPLUGGED)
+                if (devices.none { it.deviceName == target }) {
+                    logUsbGone("轮询发现 target 不在列表")
+                    end(WiredEndReason.PHONE_UNPLUGGED)
+                }
             Phase.IDLE, Phase.ENDED -> Unit
         }
     }
 
     private fun beginPhonePermission(device: UsbDevice) {
         target = device.deviceName
+        ncmWhileWaitingLogged = false
+        unsupportedHuaweiLogged = false
         enterPhase(Phase.PERMISSION_PHONE)
         log("发现手机 ${UsbDescriber.summary(device)} ${device.deviceName}")
         awaitPermission(device, UsbStage.PHONE, config.timeouts.phonePermissionMs) { sendCarInfo(it) }
@@ -223,6 +239,7 @@ class WiredSession(
 
     private fun backToWaitPhone(reason: String) {
         log(reason)
+        logUsbGone(reason)
         target = null
         onGranted = null
         enterPhase(Phase.WAIT_PHONE)
@@ -305,6 +322,7 @@ class WiredSession(
             return end(WiredEndReason.USB_NETWORK_UNUSABLE, e.message)
         }
         usbLink = link
+        ncmOpenedAtMs = SystemClock.elapsedRealtime()
 
         // 用户态协议栈模式：不建 TUN，把链路直接交给上层（UsbSocketRunner 会自己收发帧）。
         if (tunnel == null) {
@@ -409,8 +427,18 @@ class WiredSession(
             if (phase == Phase.ENDED) return
             val device = UsbCompat.deviceExtra(intent) ?: return
             when (intent.action) {
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> scanDevices()
-                UsbManager.ACTION_USB_DEVICE_DETACHED -> onDetached(device)
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                    if (phase != Phase.IDLE && phase != Phase.ENDED) {
+                        log("USB 插入广播：${UsbDescriber.summary(device)} @${device.deviceName}（阶段 $phase，target=$target）")
+                    }
+                    scanDevices()
+                }
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    if (phase != Phase.IDLE && phase != Phase.ENDED) {
+                        log("USB 拔出广播：${UsbDescriber.summary(device)} @${device.deviceName}（阶段 $phase，target=$target）")
+                    }
+                    onDetached(device)
+                }
                 permissionAction ->
                     onPermissionResult(device, intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
             }
@@ -435,7 +463,10 @@ class WiredSession(
                 timeout(REVERT_CONFIRM_MS) { end(WiredEndReason.PHONE_UNPLUGGED) }
                 scanDevices()
             }
-            Phase.CONNECTED -> end(WiredEndReason.PHONE_UNPLUGGED)
+            Phase.CONNECTED -> {
+                logUsbGone("onDetached 收到当前 target 拔出广播")
+                end(WiredEndReason.PHONE_UNPLUGGED)
+            }
             Phase.WAIT_REVERT, Phase.IDLE, Phase.WAIT_PHONE, Phase.ENDED -> Unit
         }
     }
@@ -471,6 +502,7 @@ class WiredSession(
 
     private fun end(reason: WiredEndReason, detail: String? = null) {
         if (phase == Phase.ENDED) return
+        if (reason == WiredEndReason.PHONE_UNPLUGGED) logUsbGone("end(PHONE_UNPLUGGED) 阶段曾为 $phase")
         enterPhase(Phase.ENDED)
         onGranted = null
         handler?.removeCallbacksAndMessages(null)
@@ -497,6 +529,22 @@ class WiredSession(
     }
 
     // ---------------------------------------------------------------- 工具
+
+    /** 把此刻 USB 总线上的全部设备打出来：看手机是换了节点重新枚举，还是彻底从总线消失。 */
+    private fun usbSnapshot(): String {
+        val usb = usbManager ?: return "无 UsbManager"
+        return try {
+            val list = usb.deviceList.values.toList()
+            if (list.isEmpty()) "空" else list.joinToString("; ") { "${UsbDescriber.summary(it)}@${it.deviceName}" }
+        } catch (e: RuntimeException) {
+            "读取异常 $e"
+        }
+    }
+
+    private fun logUsbGone(where: String) {
+        val alive = if (ncmOpenedAtMs > 0L) "${SystemClock.elapsedRealtime() - ncmOpenedAtMs}ms" else "未建链"
+        log("设备消失快照（$where）：target=$target，NCM 在线 $alive，当前 USB 列表=[${usbSnapshot()}]")
+    }
 
     private fun enterPhase(next: Phase) {
         phase = next
