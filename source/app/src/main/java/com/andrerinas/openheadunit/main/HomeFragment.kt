@@ -1118,6 +1118,8 @@ class HomeFragment : Fragment() {
             Toast.makeText(requireContext(), "已切换到${if (wantAp) "车机热点" else "WLAN 直连"}", Toast.LENGTH_SHORT).show()
         }
         AppLog.i("Home: CarLink 建网方式 → $newTransport")
+        // 建网方式前提提示跟着换（WLAN 直连前提 / 车载热点指南）。
+        applyModeVisibility(currentMode)
     }
 
     /**
@@ -1557,6 +1559,18 @@ class HomeFragment : Fragment() {
         // 建网 Tab 只在 CarLink 无线档显示（USB 档、CarLife/CarPlay 下无意义）。
         v.findViewById<View>(R.id.carlink_wifi_tabs)?.visibility =
             if (carlink && !app.settings.usbLinkPreferred) View.VISIBLE else View.GONE
+        // 建网方式前提提示（2026-12-30 用户要求）：WLAN 直连给前提条件；车载热点给热点使用指南
+        // （指南统一放这里，hotspot_notice 只留热点状态句，不再重复）。
+        v.findViewById<TextView>(R.id.carlink_mode_hint)?.let { hint ->
+            val showHint = carlink && !app.settings.usbLinkPreferred
+            hint.visibility = if (showHint) View.VISIBLE else View.GONE
+            if (showHint) {
+                hint.setText(
+                    if (ApReusePrefs.transport(requireContext()) == "ap") R.string.hotspot_ap_guide
+                    else R.string.carlink_p2p_hint
+                )
+            }
+        }
         // 热点配置区只在「车机热点」(ap) 档显示，WLAN 直连 (p2p) 不需要。
         v.findViewById<View>(R.id.carlink_hotspot_config)?.visibility =
             if (carlink && !app.settings.usbLinkPreferred &&
@@ -2144,15 +2158,15 @@ class HomeFragment : Fragment() {
             val hotspotOn = hotspotState == com.qplay.app.HotspotState.ENABLED
             when {
                 carHotspotMode && hotspotOn -> {
-                    notice.text = getString(R.string.hotspot_ap_on_notice) + "\n" + getString(R.string.hotspot_ap_guide)
+                    notice.setText(R.string.hotspot_ap_on_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_ok))
                 }
                 carHotspotMode && hotspotState == com.qplay.app.HotspotState.UNKNOWN -> {
-                    notice.text = getString(R.string.hotspot_ap_unknown_notice) + "\n" + getString(R.string.hotspot_ap_guide)
+                    notice.setText(R.string.hotspot_ap_unknown_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_muted))
                 }
                 carHotspotMode -> {
-                    notice.text = getString(R.string.hotspot_ap_off_notice) + "\n" + getString(R.string.hotspot_ap_guide)
+                    notice.setText(R.string.hotspot_ap_off_notice)
                     notice.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_warn))
                 }
                 !app.settings.usbLinkPreferred && hotspotOn -> {
