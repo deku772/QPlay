@@ -4099,7 +4099,21 @@ public class IccoaManager {
         } catch (Throwable t) {
             log("! 读 cast_resolution2 失败，按 1080p 档处理: " + t);
         }
-        return mode == 0 ? 2560 : (mode == 2 ? 1280 : 1920);   // 0 = 2K；1 = 1080p（默认）；2 = 720p
+        return mode == 0 ? 2560 : (mode == 2 ? 1280 : 1920);   // 0 = 2K；1 = 1080p（默认）；2 = 720p；3 = 自定义（走 applyResolutionCap 专支）
+    }
+
+    /** 自定义投屏分辨率档（3）下用户填的 宽 × 高；非自定义档 / 读失败返回 {0,0}。 */
+    private int[] castCustomCanvas() {
+        try {
+            android.content.SharedPreferences p = appCtx.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE);
+            int mode = p.getInt(PREF_CAST_RESOLUTION, 1);
+            if (mode != 3) return new int[]{0, 0};
+            return ScreenSizePolicy.customCanvas(
+                    p.getInt(PREF_CAST_CUSTOM_W, 1920), p.getInt(PREF_CAST_CUSTOM_H, 720));
+        } catch (Throwable t) {
+            log("! 读自定义分辨率失败: " + t);
+            return new int[]{0, 0};
+        }
     }
 
     /**
@@ -4115,8 +4129,20 @@ public class IccoaManager {
      * <p>public：调用点跨包（MainActivity.startIcocaLink 在 com.andrerinas.openheadunit.main）。
      */
     public void applyResolutionCap() {
-        int target = castResolutionCap();
         if (screenW <= 0 || screenH <= 0) return;
+        // 自定义档（3）：用户填的宽×高直接当协商画布（只报给 SDK，不动应用界面）。
+        // 非法/越界值回退到 1080p 档逻辑，不至于把画布留成 0。
+        int[] custom = castCustomCanvas();
+        if (custom[0] > 0 && custom[1] > 0) {
+            if (screenW == custom[0] && screenH == custom[1]) return;
+            int oldW = screenW, oldH = screenH;
+            setScreenSize(custom[0], custom[1]);
+            log("投屏分辨率档 = 自定义 " + custom[0] + "x" + custom[1]
+                    + "：画布 " + oldW + "x" + oldH + " → " + screenW + "x" + screenH
+                    + "（仅投屏画布，不影响应用界面；改档需重连生效）");
+            return;
+        }
+        int target = castResolutionCap();
         int longSide = Math.max(screenW, screenH);
         if (longSide == target) return;
         if (longSide < target && com.qplay.app.DeviceProfiles.resolve(appCtx).getResolutionNoUpscale()) {
@@ -4190,6 +4216,9 @@ public class IccoaManager {
      * 与 Settings.castResolution 同字面量。
      */
     private static final String PREF_CAST_RESOLUTION = "cast_resolution2";
+    /** 自定义投屏分辨率的宽/高偏好键（与 Settings.castCustomWidth/Height 同键同文件，仅档位 3 生效）。 */
+    private static final String PREF_CAST_CUSTOM_W = "cast_custom_w";
+    private static final String PREF_CAST_CUSTOM_H = "cast_custom_h";
 
     /**
      * 建链方式：{@code p2p}（默认）/ {@code ap}。

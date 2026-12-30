@@ -477,6 +477,16 @@
                         android:text="@string/cast_res_720"
                         android:textAllCaps="false"
                         android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/cast_resolution_custom"
+                        style="@style/QpSegButton"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:text="@string/cast_res_custom"
+                        android:textAllCaps="false"
+                        android:textSize="15sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
             </LinearLayout>
 

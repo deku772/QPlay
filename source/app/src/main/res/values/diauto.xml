@@ -97,6 +97,15 @@
     <string name="cast_res_2k">2K</string>
     <string name="cast_res_1080">1080p</string>
     <string name="cast_res_720">720p</string>
+    <string name="cast_res_custom">Custom</string>
+    <string name="cast_res_custom_title">Custom cast resolution</string>
+    <string name="cast_res_custom_hint">Width × height (320–3840, even). Affects the cast canvas only, not the QPlay UI; takes effect on reconnect.</string>
+    <string name="cast_res_custom_width">Width</string>
+    <string name="cast_res_custom_height">Height</string>
+    <string name="cast_res_custom_ok">OK</string>
+    <string name="cast_res_custom_invalid">Enter width and height between %1$d and %2$d (even values)</string>
+    <string name="cast_res_custom_changed">Custom resolution saved — reconnect to apply.</string>
+    <string name="cast_res_custom_value">Custom (%1$d×%2$d)</string>
     <!-- 部分车机 Wi-Fi Direct 建不起数据链路（10008）：直连失败引导改车载热点（2026-12-17 用户要求）。 -->
     <string name="carlink_p2p_fail_notice">If WLAN Direct fails to connect, switch to Car Hotspot mode.</string>
     <string name="cast_res_changed">Resolution changed — reconnect to apply.</string>

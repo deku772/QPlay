@@ -48,6 +48,15 @@
     <string name="cast_res_2k">2K</string>
     <string name="cast_res_1080">1080p</string>
     <string name="cast_res_720">720p</string>
+    <string name="cast_res_custom">自定义</string>
+    <string name="cast_res_custom_title">自定义投屏分辨率</string>
+    <string name="cast_res_custom_hint">宽 × 高（320–3840，偶数）。只影响投屏画布，不影响 QPlay 界面；重新连接后生效。</string>
+    <string name="cast_res_custom_width">宽</string>
+    <string name="cast_res_custom_height">高</string>
+    <string name="cast_res_custom_ok">确定</string>
+    <string name="cast_res_custom_invalid">请输入 %1$d–%2$d 之间的宽和高（自动取偶数）</string>
+    <string name="cast_res_custom_changed">自定义分辨率已保存，重新连接后生效</string>
+    <string name="cast_res_custom_value">自定义（%1$d×%2$d）</string>
     <!-- 部分车机 Wi-Fi Direct 建不起数据链路（10008）：直连失败引导改车载热点（2026-12-17 用户要求）。 -->
     <string name="carlink_p2p_fail_notice">若 WLAN 直连无法连接，请改用车载热点模式。</string>
     <string name="cast_res_changed">分辨率已切换，重新连接后生效</string>

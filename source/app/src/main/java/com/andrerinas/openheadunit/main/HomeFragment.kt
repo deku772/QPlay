@@ -1863,26 +1863,66 @@ class HomeFragment : Fragment() {
                 Toast.makeText(requireContext(), getString(R.string.carlink_band_saved, band), Toast.LENGTH_SHORT).show()
             }
         }
-        // 分辨率档（iCAR03，2026-11-17）：改档需重连生效。
+        // 分辨率档（2K / 1080p / 720p / 自定义；自定义只影响投屏画布，不影响应用界面）。改档需重连生效。
+        var suppressResTabs = false
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_resolution_tabs)?.let { tabs ->
+            suppressResTabs = true
             tabs.check(when (app.settings.castResolution) {
                 1 -> R.id.cast_resolution_1080
                 2 -> R.id.cast_resolution_720
+                3 -> R.id.cast_resolution_custom
                 else -> R.id.cast_resolution_2k
             })
+            suppressResTabs = false
             tabs.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                if (!isChecked) return@addOnButtonCheckedListener
+                if (!isChecked || suppressResTabs) return@addOnButtonCheckedListener
                 val want = when (checkedId) {
                     R.id.cast_resolution_1080 -> 1
                     R.id.cast_resolution_720 -> 2
+                    R.id.cast_resolution_custom -> 3
                     else -> 0
                 }
                 if (app.settings.castResolution == want) return@addOnButtonCheckedListener
+                if (want == 3) {
+                    // 自定义档：先弹宽高输入，保存成功才算切档；取消则把按钮拨回原档位。
+                    CastResolutionCustomDialog.show(
+                        requireContext(), app.settings,
+                        onApplied = { _, _ ->
+                            app.icocaBridge.reinitForResolution()
+                            render(app.icocaBridge.state.value)
+                        },
+                        onDismiss = { applied ->
+                            if (!applied) {
+                                suppressResTabs = true
+                                tabs.check(when (app.settings.castResolution) {
+                                    1 -> R.id.cast_resolution_1080
+                                    2 -> R.id.cast_resolution_720
+                                    3 -> R.id.cast_resolution_custom
+                                    else -> R.id.cast_resolution_2k
+                                })
+                                suppressResTabs = false
+                            }
+                        }
+                    )
+                    return@addOnButtonCheckedListener
+                }
                 app.settings.castResolution = want
                 AppLog.i("Home: 投屏分辨率档 → ${if (want == 1) "1080p" else if (want == 2) "720p" else "2K"}（改档需重连生效）")
                 app.icocaBridge.reinitForResolution()
                 Toast.makeText(requireContext(), R.string.cast_res_changed, Toast.LENGTH_SHORT).show()
                 render(app.icocaBridge.state.value)
+            }
+        }
+        // 已是自定义档时再点一次「自定义」= 改宽高（toggle group 对已选中按钮不再回调）。
+        view.findViewById<com.google.android.material.button.MaterialButton>(R.id.cast_resolution_custom)?.setOnClickListener {
+            if (app.settings.castResolution == 3) {
+                CastResolutionCustomDialog.show(
+                    requireContext(), app.settings,
+                    onApplied = { _, _ ->
+                        app.icocaBridge.reinitForResolution()
+                        render(app.icocaBridge.state.value)
+                    }
+                )
             }
         }
         // 投屏帧率快捷档：只写偏好，下次 SDK init/重连时读取；会话中不打断当前连接。
