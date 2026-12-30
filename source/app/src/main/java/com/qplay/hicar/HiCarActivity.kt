@@ -86,6 +86,7 @@ class HiCarActivity : ComponentActivity() {
     private lateinit var addressButton: Button
     private lateinit var carHotspotCheck: CheckBox
     private lateinit var externalBtCheck: CheckBox
+    private lateinit var usbAutoConnectCheck: CheckBox
     private lateinit var bandButton: Button
     private lateinit var hotspotConfigLayout: LinearLayout
     private lateinit var hotspotSsidInput: EditText
@@ -316,6 +317,25 @@ class HiCarActivity : ComponentActivity() {
             setOnCheckedChangeListener { _, checked -> applyExternalBluetoothChoice(checked) }
         }
         overlay.addView(externalBtCheck)
+
+        // 「插线时不再弹窗」（移植自 OpenHC）：开着时系统 USB 授权框带「默认使用」勾选，勾过以后
+        // 同样的设备再插上由系统直接授权并拉起本应用，免掉 HiCar 有线的两次授权框（手机普通状态 +
+        // 切成 USB 网卡后各一次）。机制见 UsbAutoConnect。只影响有线，无线模式下隐藏。
+        usbAutoConnectCheck = CheckBox(this).apply {
+            setTextColor(Color.parseColor("#BDBDBD"))
+            text = "插线时不再弹窗（在系统 USB 授权框勾选「默认使用」后生效）"
+            isChecked = UsbAutoConnect.isEnabled(this@HiCarActivity)
+            setOnCheckedChangeListener { _, checked ->
+                UsbAutoConnect.setEnabled(this@HiCarActivity, checked)
+                Toast.makeText(
+                    this@HiCarActivity,
+                    if (checked) "已开启：插线时系统授权框可勾「默认使用」，勾过后不再弹窗"
+                    else "已关闭：插线仍会弹 USB 授权框",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+        overlay.addView(usbAutoConnectCheck)
 
         // 内联热点配置（选「车机自带热点」时显示，回车/失焦即保存）
         hotspotConfigLayout = LinearLayout(this).apply {
@@ -809,6 +829,7 @@ class HiCarActivity : ComponentActivity() {
         addressButton.visibility = if (wireless) View.VISIBLE else View.GONE
         carHotspotCheck.visibility = if (wireless) View.VISIBLE else View.GONE
         externalBtCheck.visibility = if (wireless) View.VISIBLE else View.GONE
+        usbAutoConnectCheck.visibility = if (wireless) View.GONE else View.VISIBLE
         val external = com.qplay.hicar.AppSettings(this).externalBluetooth
         addressButton.text = if (external) {
             "外置蓝牙：${com.qplay.hicar.usb.UsbBluetooth.status}"

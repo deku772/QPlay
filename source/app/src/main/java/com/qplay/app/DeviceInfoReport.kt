@@ -615,6 +615,28 @@ object DeviceInfoReport {
             "? ($t)"
         }
         line("transfer", transfer)
+        // 车机 USB 总线上此刻枚举到的设备：一直「请插上手机」时看这行 —— 没设备 = 没插好/充电线；
+        // 有设备但 mode=NCM = 手机停在上一轮的 USB 网卡模式没退回；mode=UNSUPPORTED = PID 不是华为/荣耀的普通态。
+        line("usbDevices", try {
+            val usb = app.getSystemService(Context.USB_SERVICE) as? android.hardware.usb.UsbManager
+            val list = usb?.deviceList?.values?.toList().orEmpty()
+            if (list.isEmpty()) {
+                "none"
+            } else {
+                list.joinToString("; ") { d ->
+                    val mode = io.github.gcbond.openhc.platform.usb.UsbDescriber.phoneMode(d)
+                    val ifs = (0 until d.interfaceCount).joinToString(",") { i ->
+                        val f = d.getInterface(i)
+                        "${f.interfaceClass}/${f.interfaceSubclass}"
+                    }
+                    "%04x:%04x class=%d if=[%s] mode=%s".format(
+                        java.util.Locale.ROOT, d.vendorId, d.productId, d.deviceClass, ifs, mode
+                    )
+                }
+            }
+        } catch (t: Throwable) {
+            "? ($t)"
+        })
 
         // 最近日志：卡死/没声音这类问题就看这一段（视频统计、音频包数、USB 读超时都在里面）。
         section("HiCar 最近日志")

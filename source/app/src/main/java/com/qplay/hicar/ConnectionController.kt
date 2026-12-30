@@ -136,6 +136,13 @@ class ConnectionController(context: Context) {
     private var stoppedWhilePlugged = false
     private var attempt: Attempt? = null
     private var attemptCounter = 0
+
+    /**
+     * 手机从 USB 网卡退回普通模式（PHONE_REVERTED）后自动重试的连续次数。
+     * 线还插着、不用拔线就能再来一次；但连着退回超过 [MAX_REVERT_RESTARTS] 次就说明授权框一直没被允许，
+     * 再自动重试只是反复弹框，改为要求拔线重插（停下来）。
+     */
+    private var revertRestarts = 0
     private val gate = ReplugGate(REPLUG_ABSENT_MS)
     private var gatePolling = false
 
@@ -301,6 +308,7 @@ class ConnectionController(context: Context) {
             StartDecision.START -> {
                 gate.disarm()
                 connectionWanted = true
+                revertRestarts = 0
                 beginAttempt()
             }
             StartDecision.WAIT_FOR_REPLUG -> {
@@ -670,9 +678,22 @@ class ConnectionController(context: Context) {
         }
         current.waitingForSwitch = state is WiredState.WaitingForPhoneSwitch
         if (current.waitingForSwitch) watchUnplugWhileSwitching(current)
+        if (state is WiredState.Connected) revertRestarts = 0
         if (state is WiredState.Ended) {
             current.wiredEnded = true
-            current.replugRequired = state.replugRequired
+            var replugRequired = state.replugRequired
+            if (state.reason == WiredEndReason.PHONE_REVERTED) {
+                // 手机等不到网卡端授权、自己退回普通模式：线还插着，不用拔线重插，直接再等手机走一遍。
+                // 连续退回太多次（授权框一直没被允许）就不再自动重试，改为要求拔线重插，免得反复弹框。
+                revertRestarts++
+                if (revertRestarts > MAX_REVERT_RESTARTS) {
+                    replugRequired = true
+                    Log.i(TAG, "手机连续退回普通模式 $revertRestarts 次（USB 授权一直没允许），不再自动重试，改为要求拔线重插")
+                } else {
+                    Log.i(TAG, "手机退回普通模式（第 $revertRestarts 次）：不用拔线，直接重新等手机")
+                }
+            }
+            current.replugRequired = replugRequired
             current.causes.onWiredEnded(state.reason, state.detail)
             if (current.tearingDown) maybeFinish(current) else teardown(current)
         }
@@ -812,7 +833,10 @@ class ConnectionController(context: Context) {
             },
         )
         if (replugPending) gate.arm(SystemClock.elapsedRealtime(), phonePresent())
-        if (!keepConnecting) connectionWanted = false
+        if (!keepConnecting) {
+            connectionWanted = false
+            revertRestarts = 0
+        }
         apply(ConnectionSignal.AttemptFinished(cause, replugPending, keepConnecting))
         if (!keepConnecting) {
             releaseForeground()
@@ -933,6 +957,9 @@ class ConnectionController(context: Context) {
     }
 
     companion object {
+        /** 手机从 USB 网卡退回普通模式后最多自动重试几次（不拔线）；超过就要求拔线重插。 */
+        private const val MAX_REVERT_RESTARTS = 2
+
         private const val TAG = "OpenHC-Connection"
         private const val TAG_SESSION = "OpenHC-Session"
 
