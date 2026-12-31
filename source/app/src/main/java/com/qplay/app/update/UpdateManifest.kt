@@ -108,8 +108,11 @@ object UpdateManifest {
 /**
  * 清单数据源（IO 层）：依次尝试多个官方清单地址。
  *
- * 默认顺序：GitHub Release 最新清单（`releases/latest/download/latest.json`）
- * → 03 APP 商店 R2 清单（国内 CDN）→ 03 APP 商店 CNB 清单。
+ * 默认顺序（0.9.29 国内优先、稳定优先）：03 APP 商店 CNB 清单（实测最快 ~0.6s）
+ * → 03 APP 商店 R2 清单（国内 CDN，无重定向，稳定备援）→ GitHub Release 最新清单（海外兜底）。
+ * 实测三者正常响应均在 2.5s 内；车机连不上 GitHub 时用短超时（3s/8s）快速跳过，
+ * 整轮检测另有总截止时间，避免「正在检查更新」长时间挂住。
+ *
  * 任一地址返回「可读但未登记当前客户端」立即返回 [ManifestOutcome.NotListed]（不再试后面），
  * 保证换皮包不会借其他清单或旧网页解析拿到 QPlay 官方包。
  */
@@ -117,12 +120,18 @@ class ManifestSource(
     private val packageName: String,
     private val certFingerprints: Set<String>,
     private val urls: List<String> = DEFAULT_URLS,
-    private val log: (String) -> Unit = { AppLog.i(it) }
+    private val log: (String) -> Unit = { AppLog.i(it) },
+    private val deadlineMs: Long = Long.MAX_VALUE
 ) {
 
     fun fetchLatest(): ManifestOutcome {
         for (url in urls) {
-            val text = HttpSupport.getText(url)
+            val text = HttpSupport.getText(
+                url,
+                HttpSupport.FAST_CONNECT_TIMEOUT_MS,
+                HttpSupport.FAST_READ_TIMEOUT_MS,
+                deadlineMs
+            )
             if (text == null) {
                 log("更新检测[清单]：拉取失败 $url")
                 continue
@@ -149,6 +158,7 @@ class ManifestSource(
         const val URL_STORE_R2 = "https://download.9.9studio.fun/releases/03APP/catalog.json"
         const val URL_STORE_CNB = "https://cnb.cool/9.9studio/03APP_download/-/releases/download/03APP-catalog/catalog.json"
 
-        val DEFAULT_URLS = listOf(URL_GITHUB_LATEST, URL_STORE_R2, URL_STORE_CNB)
+        /** 国内优先、稳定优先：CNB 最快，R2 无重定向备援，GitHub 最后。 */
+        val DEFAULT_URLS = listOf(URL_STORE_CNB, URL_STORE_R2, URL_GITHUB_LATEST)
     }
 }

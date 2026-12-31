@@ -10,6 +10,7 @@ import android.provider.Settings
 import com.andrerinas.openheadunit.utils.AppLog
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 更新检测/下载的调度编排（技术方案 §5.7）。
@@ -50,8 +51,13 @@ object UpdateChecker {
     private const val MAX_BACKOFF_MS = 7L * 24 * 60 * 60 * 1000
     private const val MAX_BACKOFF_STREAK = 5
 
+    /** 整轮检测总截止时间（0.9.29）：清单多源 + 旧源兜底合计不超过 15s，绝不长时间挂住 UI。 */
+    private const val CHECK_DEADLINE_MS = 15_000L
+
     private val checkInFlight = AtomicBoolean(false)
     private val downloadInFlight = AtomicBoolean(false)
+    /** 已有检测飞行中时，手动点击挂载到这里，等同一轮结果，避免误报「检查失败」。 */
+    private val waitingManual = AtomicReference<((UpdateDecision) -> Unit)?>(null)
 
     /** 下载→安装的分阶段回调（主线程）。 */
     sealed class Stage {
@@ -136,22 +142,27 @@ object UpdateChecker {
      */
     fun check(context: Context, manual: Boolean, onResult: (UpdateDecision) -> Unit) {
         if (!checkInFlight.compareAndSet(false, true)) {
-            // 撞车（冷启动检测与手动点击同时发生）：必须回调，否则手动入口的进度对话框会永久挂起。
-            // 回调 InvalidSource 让 UI 提示「稍后重试」，日志说明真实原因。
-            AppLog.i("更新检测：已有检测在飞行，忽略本次请求（manual=$manual）")
+            // 撞车（冷启动检测与手动点击同时发生）：手动点击挂到同一轮结果上，
+            // 不误报「检查失败」，也不另起并发检测。第二个手动点击直接回调 InvalidSource。
+            AppLog.i("更新检测：已有检测在飞行，复用本轮结果（manual=$manual）")
+            if (manual && waitingManual.compareAndSet(null, onResult)) return
             if (manual) postMain { onResult(UpdateDecision.InvalidSource) }
             return
         }
         val appCtx = context.applicationContext
         Thread({
+            var decision: UpdateDecision = UpdateDecision.InvalidSource
             try {
-                val decision = runCheck(appCtx)
-                postMain { onResult(decision) }
+                decision = runCheck(appCtx)
             } catch (e: Exception) {
                 AppLog.w("更新检测：未预期异常 ${e.javaClass.simpleName}: ${e.message}")
-                postMain { onResult(UpdateDecision.InvalidSource) }
             } finally {
                 checkInFlight.set(false)
+                val manualCallback = waitingManual.getAndSet(null)
+                postMain {
+                    onResult(decision)
+                    manualCallback?.invoke(decision)
+                }
             }
         }, "miauto-update-check").start()
     }
@@ -258,9 +269,11 @@ object UpdateChecker {
      *  3. 清单全部不可达 → 回退旧 Gitee 网页/API 数据源（弱网可用性兜底）。
      */
     private fun runCheck(context: Context): UpdateDecision {
+        val deadline = System.currentTimeMillis() + CHECK_DEADLINE_MS
         val outcome = ManifestSource(
             packageName = context.packageName,
-            certFingerprints = SignatureCheck.fingerprints(context)
+            certFingerprints = SignatureCheck.fingerprints(context),
+            deadlineMs = deadline
         ).fetchLatest()
         val decision = when (outcome) {
             is ManifestOutcome.Found ->
@@ -272,7 +285,11 @@ object UpdateChecker {
             is ManifestOutcome.Unavailable -> {
                 AppLog.i("更新检测：更新清单不可用，回退旧数据源（${sourceName(context)}）")
                 val remote = try {
-                    val source = if (sourceName(context) == SOURCE_API) GiteeApiSource() else GiteeHtmlSource()
+                    val source = if (sourceName(context) == SOURCE_API) {
+                        GiteeApiSource(deadlineMs = deadline)
+                    } else {
+                        GiteeHtmlSource(deadlineMs = deadline)
+                    }
                     source.fetchLatest()
                 } catch (e: Exception) {
                     AppLog.w("更新检测：数据源抛异常 ${e.javaClass.simpleName}: ${e.message}")

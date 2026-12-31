@@ -1,3 +1,8 @@
+# QPlay 0.9.29（iCAR03 fork）— 2026-12-31
+
+- **「检查更新」改静默，国内优先 + 15 秒总截止**：手动点击不再弹不可取消的「正在检查更新」模态进度框（不挡设置页其他按钮），改为后台静默检测、结束才 Toast/弹升级窗；清单顺序调整为 03 商店 CNB → R2 → GitHub（单请求 3s 连接 / 8s 读取，整轮 15s 收口），冷启动与手动点击撞车时复用同一轮结果，不再误报「检查失败」。
+- **修复旧数据源兜底路径的 sha256 404**：Gitee Releases 的 `.sha256` 文件随 Release 资产上传，仓库已不再落盘 `releases/` 目录；`GiteeHtmlSource` / `GiteeApiSource` 的 `sha256Url` 从 `raw/master/releases/<file>.sha256` 改为同 tag 的 Release 资产直链 `releases/download/<tag>/<file>.sha256`（Gitee 上已验证 200）。0.9.28 清单内联 sha256 不受影响，本版保证在 GitHub + R2 + CNB 全部不可达回退旧 Gitee 网页/API 时也能完成校验升级。
+
 # QPlay 0.9.28（iCAR03 fork）— 2026-12-31
 
 - **更新检测改走官方更新清单（`latest.json`）**：新增 `ManifestSource` + `UpdateManifest`，按顺序读取 GitHub Release 最新清单 → 03 APP 商店 R2 清单 → CNB 清单；清单条目必须同时匹配**当前包名 `com.qplay.app` 与签名证书指纹 `3464200a…`** 才会提示更新。换了包名/证书的 fork（如 DPCar）在官方清单里查不到自己，直接判「未登记客户端」静默放弃，不再回退解析 Gitee Releases 网页拿到 QPlay 官方包；只有清单整体不可达时才回退旧网页/API 数据源。
