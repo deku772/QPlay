@@ -42,6 +42,9 @@ object UpdateChecker {
     private const val KEY_PENDING_VERSION = "pending_version"
     private const val KEY_PENDING_APK = "pending_apk_url"
     private const val KEY_PENDING_SHA = "pending_sha_url"
+    private const val KEY_PENDING_SHA256 = "pending_sha256_inline"
+    private const val KEY_PENDING_CERT = "pending_cert_sha256"
+    private const val KEY_PENDING_VCODE = "pending_version_code"
 
     private const val AUTO_INTERVAL_MS = 24L * 60 * 60 * 1000
     private const val MAX_BACKOFF_MS = 7L * 24 * 60 * 60 * 1000
@@ -115,7 +118,14 @@ object UpdateChecker {
         val version = prefs.getString(KEY_PENDING_VERSION, null) ?: return null
         val apk = prefs.getString(KEY_PENDING_APK, null) ?: return null
         val sha = prefs.getString(KEY_PENDING_SHA, null) ?: return null
-        return RemoteRelease(version, apk, sha)
+        return RemoteRelease(
+            versionName = version,
+            apkUrl = apk,
+            sha256Url = sha,
+            sha256 = prefs.getString(KEY_PENDING_SHA256, null),
+            certificateSha256 = prefs.getString(KEY_PENDING_CERT, null),
+            versionCode = prefs.getInt(KEY_PENDING_VCODE, 0).takeIf { it > 0 }
+        )
     }
 
     /**
@@ -241,16 +251,36 @@ object UpdateChecker {
         }, "miauto-update-dispatch").start()
     }
 
+    /**
+     * 更新源优先级（0.9.28 起）：
+     *  1. 官方更新清单（[ManifestSource]）：只认「当前包名 + 当前签名证书」匹配的条目；
+     *  2. 清单可读但未登记当前客户端（换皮包/非官方 fork）→ 直接 InvalidSource，**不回退**旧数据源；
+     *  3. 清单全部不可达 → 回退旧 Gitee 网页/API 数据源（弱网可用性兜底）。
+     */
     private fun runCheck(context: Context): UpdateDecision {
-        val source = if (sourceName(context) == SOURCE_API) GiteeApiSource() else GiteeHtmlSource()
-        val remote = try {
-            source.fetchLatest()
-        } catch (e: Exception) {
-            AppLog.w("更新检测：数据源抛异常 ${e.javaClass.simpleName}: ${e.message}")
-            null
+        val outcome = ManifestSource(
+            packageName = context.packageName,
+            certFingerprints = SignatureCheck.fingerprints(context)
+        ).fetchLatest()
+        val decision = when (outcome) {
+            is ManifestOutcome.Found ->
+                UpdatePolicy(localVersionName(context)).decide(outcome.release)
+            is ManifestOutcome.NotListed -> {
+                AppLog.i("更新检测：官方清单未登记当前客户端（${context.packageName}），不提示更新")
+                UpdateDecision.InvalidSource
+            }
+            is ManifestOutcome.Unavailable -> {
+                AppLog.i("更新检测：更新清单不可用，回退旧数据源（${sourceName(context)}）")
+                val remote = try {
+                    val source = if (sourceName(context) == SOURCE_API) GiteeApiSource() else GiteeHtmlSource()
+                    source.fetchLatest()
+                } catch (e: Exception) {
+                    AppLog.w("更新检测：数据源抛异常 ${e.javaClass.simpleName}: ${e.message}")
+                    null
+                }
+                UpdatePolicy(localVersionName(context)).decide(remote)
+            }
         }
-        val local = localVersionName(context)
-        val decision = UpdatePolicy(local).decide(remote)
         persist(context, decision)
         return decision
     }
@@ -265,6 +295,9 @@ object UpdateChecker {
                 editor.remove(KEY_PENDING_VERSION)
                 editor.remove(KEY_PENDING_APK)
                 editor.remove(KEY_PENDING_SHA)
+                editor.remove(KEY_PENDING_SHA256)
+                editor.remove(KEY_PENDING_CERT)
+                editor.remove(KEY_PENDING_VCODE)
                 AppLog.i("更新检测：已是最新版本（本地 ${localVersionName(context)}）")
             }
             is UpdateDecision.InvalidSource -> {
@@ -276,6 +309,9 @@ object UpdateChecker {
                 editor.putString(KEY_PENDING_VERSION, decision.release.versionName)
                 editor.putString(KEY_PENDING_APK, decision.release.apkUrl)
                 editor.putString(KEY_PENDING_SHA, decision.release.sha256Url)
+                editor.putString(KEY_PENDING_SHA256, decision.release.sha256)
+                editor.putString(KEY_PENDING_CERT, decision.release.certificateSha256)
+                editor.putInt(KEY_PENDING_VCODE, decision.release.versionCode ?: 0)
                 AppLog.i("更新检测：发现新版本 ${decision.release.versionName}（本地 ${localVersionName(context)}）")
             }
         }
@@ -287,6 +323,9 @@ object UpdateChecker {
             .remove(KEY_PENDING_VERSION)
             .remove(KEY_PENDING_APK)
             .remove(KEY_PENDING_SHA)
+            .remove(KEY_PENDING_SHA256)
+            .remove(KEY_PENDING_CERT)
+            .remove(KEY_PENDING_VCODE)
             .apply()
     }
 

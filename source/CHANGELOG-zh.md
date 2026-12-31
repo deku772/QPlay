@@ -1,3 +1,14 @@
+# QPlay 0.9.28（iCAR03 fork）— 2026-12-31
+
+- **更新检测改走官方更新清单（`latest.json`）**：新增 `ManifestSource` + `UpdateManifest`，按顺序读取 GitHub Release 最新清单 → 03 APP 商店 R2 清单 → CNB 清单；清单条目必须同时匹配**当前包名 `com.qplay.app` 与签名证书指纹 `3464200a…`** 才会提示更新。换了包名/证书的 fork（如 DPCar）在官方清单里查不到自己，直接判「未登记客户端」静默放弃，不再回退解析 Gitee Releases 网页拿到 QPlay 官方包；只有清单整体不可达时才回退旧网页/API 数据源。
+- **清单内联 sha256 + 信任域扩展**：清单直接带 64 位 sha256，下载后不再额外请求 `.sha256` 文件；`UpdatePolicy` 信任域新增 `github.com` / `raw.githubusercontent.com` / `download.9.9studio.fun` / `cnb.cool`（仍拒绝仿冒后缀），并保留安装前 `SignatureCheck` 同签名复核。
+- **发布端预检脚本 `tools/make_update_manifest.py`**：只有包名 `com.qplay.app`、官方证书、v2 单签名、非 debuggable 的 APK 才能生成清单；CI 在发版时生成 `latest.json` 并随 GitHub/Gitee Release 一并上传。
+
+# QPlay 0.9.27（iCAR03 fork）— 2026-12-31
+
+- **捐助名单新增两位**：Xxiner（2026-12-25，5 元）、鑫森（2026-12-26，3 元），同步到应用「关于」页、中英文 README 与官网中英文页。
+- **重新上架 03 APP 商店**：在架版本由 0.8.3（versionCode 114）更新为 0.9.27（166），补齐 0.9.4～0.9.26 的全部更新。
+
 # QPlay 0.9.26（iCAR03 fork）— 2026-12-30
 
 - **CarLink（ICCOA）多声道分离默认开启**：音乐、导航、通知、电话在协议线上本就按 `AudioType` 分开推流（57229 端口 20 字节帧头 `methodIndex` 携带类型），SDK 也按类型各建一条 `AudioTrack`。本版把各音源的**播放用途**真正拆开：音乐 `USAGE_MEDIA`（保持不变）、导航 `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE(12)`、通知由媒体用途改为 `USAGE_NOTIFICATION(5)`、铃声改为 `USAGE_NOTIFICATION_RINGTONE(6)`、电话改为 `USAGE_VOICE_COMMUNICATION(2)` 并用独立焦点键 `"2_2_1"`（旧版通话返回 null 与音乐共用 `"1_1_2"` 焦点键；`focusGain` 避开音乐一次性闩）、语音助手固定 `USAGE_ASSISTANT(16)` 且不再跟随 `miauto_nav_usage` 覆盖。
