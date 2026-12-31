@@ -6,7 +6,7 @@
     <uses-permission android:name="com.byd.car.server.PROVIDER" />
     <queries><provider android:authorities="com.byd.car.server.provider.CarServiceProvider" /></queries>
     <queries><package android:name="com.byd.clusterdebug" /></queries>
-    <application android:label="QPlay (debug)" tools:replace="android:label">
+    <application>
         <!-- Debug-only IPC surfaces: HudStatusReceiver writes to DiCarServer's property provider and
              StandaloneHudDemoActivity drives Channel A by hand. Both are exported and guarded only by
              android.permission.DUMP, so neither may be promoted to src/main/AndroidManifest.xml. -->
