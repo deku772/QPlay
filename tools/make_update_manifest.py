@@ -107,10 +107,12 @@ def main() -> int:
         raise SystemExit("APK 是 debuggable 包，不能进更新清单")
 
     verify = run([signer, "verify", "--verbose", "--print-certs", str(apk)])
-    certs = [
+    # apksigner 版本输出格式不同：旧版 "Signer #1 certificate SHA-256 digest: …"，
+    # 新版 "V3.0 Signer: certificate SHA-256 digest: …"；同一证书可能按 v2/v3 重复打印，去重。
+    certs = sorted({
         c.replace(":", "").lower()
-        for c in re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F:]+)", verify)
-    ]
+        for c in re.findall(r"certificate SHA-256 digest:\s*([0-9a-fA-F:]+)", verify)
+    })
     if len(certs) != 1:
         raise SystemExit(f"必须恰好一个签名者，实际 {len(certs)} 个")
     if not re.search(r"Verified using v2 scheme \(APK Signature Scheme v2\): true", verify):
