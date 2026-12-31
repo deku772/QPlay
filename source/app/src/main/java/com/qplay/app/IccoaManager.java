@@ -141,6 +141,30 @@ public class IccoaManager {
     private static final long FALLBACK_START_DELAY_MS = 800L;
 
     /**
+     * 强制外置 A/B：SDK 的 {@code BluetoothLeService.startAdvertising()} 是在 worker 线程里
+     * 异步执行的——{@code UCarAdapter.startAdvertise()} 返回之后约 10~30ms 才真正调
+     * {@code BluetoothLeAdvertiser.startAdvertisingSet()}。因此在 {@code doAdvertise()} 里
+     * 紧跟着调 {@code stopAdvertise()} 时，SDK 的 {@code mUnionAdvertisingSetCallback} 还是 null，
+     * 停了个空；随后内置广播照样起来，手机连内置而非外置 dongle。
+     *
+     * <p>所以延迟 250ms 再停一次（覆盖 SDK 异步启动窗口，且早于 800ms 的外置广播启动），
+     * 并以 500ms 周期巡检压制 SDK 空转重播/重开时再次拉起的内置广播。
+     * {@code UCarAdapter.stopAdvertise()} 只是往 SDK workerHandler post 一条消息，不阻塞主线程。
+     */
+    private Runnable externalSuppressOnce;
+    private Runnable externalSuppressLoop;
+
+    private void stopSdkAdvertisingForExternal(String message) {
+        if (adapter == null) return;
+        try {
+            adapter.stopAdvertise();
+            if (message != null) log("→ " + message);
+        } catch (Throwable t) {
+            log("stopAdvertise(强制外置) 异常: " + t);
+        }
+    }
+
+    /**
      * 「SDK 迟迟没走到广播」的自救时限。
      *
      * <p>正常路径下兜底广播由 {@link #doAdvertise()} 顺带拉起，而 {@code doAdvertise()} 只在
@@ -1626,6 +1650,26 @@ public class IccoaManager {
         // AOA 启动守护（issue #1）：action="" 与 SDK bindConnectService 的 intent 一致，
         // filterEquals 命中缓存 binder，不会二次触发 onBind/startServices。
         this.aoaGuard = AoaStartupGuard.forContext(this.appCtx, this::log);
+        this.externalSuppressLoop = () -> {
+            if (!advertisingArmed || sessionActive || castGate.isStarted()) return;
+            if (!com.qplay.usbbt.UsbBtManager.enabled(appCtx)) return;
+            // 手机已经连上外置 dongle 后，SDK 必须保持 BluetoothLeService 存活以处理 Client Info、
+            // 建 Wi-Fi P2P 组并回调 notifyServerInfo；此时再调 adapter.stopAdvertise() 会每 500ms
+            // 关闭/重开 SDK 的 BLE 服务，把 P2P 协商打断。断链后 phoneConnected 归 false，自动恢复压制。
+            if (!com.qplay.usbbt.UsbBtManager.getPhoneConnected()) {
+                stopSdkAdvertisingForExternal(null);
+            }
+            main.postDelayed(externalSuppressLoop, 500L);
+        };
+        this.externalSuppressOnce = () -> {
+            if (!advertisingArmed || sessionActive || castGate.isStarted()) return;
+            if (!com.qplay.usbbt.UsbBtManager.enabled(appCtx)) return;
+            if (!com.qplay.usbbt.UsbBtManager.getPhoneConnected()) {
+                stopSdkAdvertisingForExternal("强制外置：已停内置 BLE 广播（SDK 异步启动之后）");
+            }
+            main.removeCallbacks(externalSuppressLoop);
+            main.postDelayed(externalSuppressLoop, 500L);
+        };
     }
 
     /**
@@ -2747,6 +2791,8 @@ public class IccoaManager {
         main.removeCallbacks(fallbackStartRunnable);
         main.removeCallbacks(earlyFallbackRunnable);
         main.removeCallbacks(autoRefreshRunnable);
+        main.removeCallbacks(externalSuppressOnce);
+        main.removeCallbacks(externalSuppressLoop);
         fallback.stop();
         log("广播已暂停：车载热点未开启（热点恢复后重播）");
     }
@@ -2756,6 +2802,8 @@ public class IccoaManager {
         advertisingArmed = false;
         main.removeCallbacks(fallbackStartRunnable);
         main.removeCallbacks(earlyFallbackRunnable);
+        main.removeCallbacks(externalSuppressOnce);
+        main.removeCallbacks(externalSuppressLoop);
         fallback.stop();
         if (adapter != null) {
             try { adapter.pauseCast(); } catch (Throwable t) { log("pauseCast 异常: " + t); }
@@ -2899,6 +2947,8 @@ public class IccoaManager {
         main.removeCallbacks(fallbackStartRunnable);
         main.removeCallbacks(earlyFallbackRunnable);
         main.removeCallbacks(reAdvertiseRunnable);
+        main.removeCallbacks(externalSuppressOnce);
+        main.removeCallbacks(externalSuppressLoop);
         cancelAutoRefresh();
         cancelRescue();
         fallback.stop();
@@ -3150,6 +3200,18 @@ public class IccoaManager {
         }
         boolean ok = adapter.startAdvertise();
         BleAdvertiseStatus.sdk(ok);
+        // ★ 强制外置 A/B：外置 USB 蓝牙 dongle 就绪时，内置 BLE 广播必须立刻停掉。
+        // 先让 SDK 走完 startAdvertise() 以生成并写入 serial_num_prefs（配对会话号/配对码
+        // 都依赖它），再停内置广播；随后 800ms 后由 FallbackBleAdvertiser 用同一序列号
+        // 在同一帧里从 dongle 发出。这样手机只能扫到外置 dongle，A/B 才能真隔离。
+        // 拔掉 dongle 或关掉外置开关时本段不生效，自动回到内置路径。
+        if (com.qplay.usbbt.UsbBtManager.enabled(appCtx)) {
+            stopSdkAdvertisingForExternal(null);
+            main.removeCallbacks(externalSuppressOnce);
+            main.removeCallbacks(externalSuppressLoop);
+            main.postDelayed(externalSuppressOnce, 250L);
+            log("→ 强制外置路径：内置 BLE 广播将在 SDK 异步启动后停掉，只由 USB dongle 发 ICCOA 广播");
+        }
         advertisingArmed = true;   // 起链流程已授权 → 允许看门狗延续「保持可被发现」；
                                    // 不看 ok：广播失败时也不能让看门狗彻底放弃重播
         // 空转期每次重播都会走到这里，30 秒一条没有判读价值；首次与「刚连上又掉了」

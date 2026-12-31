@@ -14,6 +14,9 @@ import android.os.ParcelUuid;
 import android.os.SystemClock;
 import android.util.Log;
 
+import com.qplay.usbbt.UsbBtAdvEncoder;
+import com.qplay.usbbt.UsbBtManager;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -142,6 +145,12 @@ final class FallbackBleAdvertiser {
             log("✗ 兜底广播跳过：carId 非法");
             BleAdvertiseStatus.fallback("✗ 跳过：carId 非法", false);
             return false;
+        }
+
+        // 外置 USB 蓝牙模式：由 RTL8761B(U) 等 dongle 的用户态 HCI 栈发广播，不碰系统 BluetoothLeAdvertiser。
+        // 优先于下面的「蓝牙未开启 / advertiser 不可用」判定，因为 Phone 连的是 dongle，内置蓝牙可关。
+        if (UsbBtManager.enabled(ctx)) {
+            return startExternal(carId);
         }
 
         BluetoothAdapter adapter = adapter();
@@ -294,6 +303,7 @@ final class FallbackBleAdvertiser {
     }
 
     void stop() {
+        UsbBtManager.stopAdvertising();
         BluetoothLeAdvertiser a = advertiser;
         AdvertiseCallback cb = callback;
         advertiser = null;
@@ -307,6 +317,89 @@ final class FallbackBleAdvertiser {
         } catch (Throwable t) {
             log("stopAdvertising 异常: " + t);
         }
+    }
+
+    // ==================================================================
+    // 外置 USB 蓝牙（RTL8761B(U) 等标准 HCI dongle 的用户态 HCI 栈）
+    // ==================================================================
+
+    /**
+     * 外置模式启动：首次需要 USB 授权，所以初始化是异步的；就绪后再发广播。
+     * 广播帧与系统路径逐字节一致（0xFCFB + 0x0001 / 0x0002），只是发射源换成 dongle。
+     */
+    private boolean startExternal(byte[] carId) {
+        log("→ 外置 USB 蓝牙模式：广播交给外置 HCI dongle");
+        if (UsbBtManager.isReady()) {
+            return publishExternal(carId);
+        }
+        UsbBtManager.enable(ctx, ok -> {
+            if (Boolean.TRUE.equals(ok)) {
+                publishExternal(carId);
+            } else {
+                log("✗ 外置蓝牙未就绪：" + UsbBtManager.getStatus());
+                BleAdvertiseStatus.fallback("✗ 外置蓝牙未就绪：" + UsbBtManager.getStatus(), false);
+            }
+        });
+        return true;
+    }
+
+    private boolean publishExternal(byte[] carId) {
+        try {
+            CarCert cert = readCert();
+            Integer sdkSerial = readSdkSerial();
+            int serial = sdkSerial != null ? sdkSerial : (serialNum & 0xFF);
+            serialNum = (byte) serial;
+            String carName = resolveCarName(cert);
+            boolean minAdvTest = minimalAdvTest();
+            byte[] adv;
+            byte[] rsp;
+            if (minAdvTest) {
+                // A/B 诊断：发最简标准广播（Flags + 设备名 TEST），只用于验证 dongle 射频是否真能发射。
+                adv = new byte[] { 0x02, 0x01, 0x06, 0x05, 0x09, 'T', 'E', 'S', 'T' };
+                rsp = new byte[0];
+                log("→ 外置广播最简 A/B 模式（debug.qplay.usbbt.minadv=1）：" + toHex(adv));
+            } else {
+                adv = UsbBtAdvEncoder.buildAdvData(serial, carId, cert.modelId, cert.vendorData, RSSI_THRESHOLD);
+                if (adv.length > UsbBtAdvEncoder.MAX_LEGACY_ADV_BYTES) {
+                    log("✗ 外置广播数据超长：" + adv.length + "B");
+                    BleAdvertiseStatus.fallback("✗ 外置广播数据超长", false);
+                    return false;
+                }
+                rsp = UsbBtAdvEncoder.buildScanResponse(carName);
+            }
+            log("→ 外置广播数据 hex：" + toHex(adv));
+            if (UsbBtManager.advertise(adv, rsp)) {
+                running = true;
+                log("✓ 外置广播已启动（外置 HCI dongle）：serial=" + serial
+                        + "，" + adv.length + "B adv + " + rsp.length + "B scanRsp"
+                        + "，dongle=" + UsbBtManager.getBdAddress());
+                return true;
+            }
+        } catch (Throwable t) {
+            log("✗ 外置广播异常：" + t);
+            BleAdvertiseStatus.fallback("✗ 外置广播异常：" + t, false);
+        }
+        running = false;
+        return false;
+    }
+
+    /** A/B 诊断开关：adb shell setprop debug.qplay.usbbt.minadv 1 后重启 QPlay 生效。 */
+    private static boolean minimalAdvTest() {
+        try {
+            Class<?> sp = Class.forName("android.os.SystemProperties");
+            return "1".equals(sp.getMethod("get", String.class).invoke(null, "debug.qplay.usbbt.minadv"));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static String toHex(byte[] data) {
+        StringBuilder sb = new StringBuilder(data.length * 3);
+        for (byte b : data) {
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(String.format("%02x", b & 0xFF));
+        }
+        return sb.toString();
     }
 
     // ==================================================================

@@ -11,6 +11,7 @@ import android.util.Log
 import io.github.gcbond.openhc.platform.usbbt.UsbBtDongles
 import io.github.gcbond.openhc.platform.usbbt.UsbBtPermission
 import com.qplay.hicar.AppSettings
+import com.andrerinas.openheadunit.utils.Settings
 
 /**
  * 外置蓝牙的自动维护：开机后、插上 / 拔掉 dongle 时把这条栈拉起来或收掉。
@@ -53,8 +54,18 @@ object ExternalBluetoothBootstrap {
         if (AppSettings(app).externalBluetooth) onAttached(app)
     }
 
+    /**
+     * ICCOA 外置 USB BLE 栈（com.qplay.usbbt）与 HiCar 这条栈共用同一个 USB 接口，
+     * 不能同时 claim；ICCOA 外置开关默认开，由它独占 dongle。显式关掉 ICCOA 外置开关后
+     * 本栈才按 HiCar 的设置自动拉起。
+     */
+    private fun iccoaExternalBleActive(app: Application): Boolean =
+        app.applicationContext.getSharedPreferences(Settings.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean("usb_bt_external", true)
+
     /** dongle 插上：有开关、有权限就直接起栈；没权限先要一次（车主可以在弹框里勾「默认使用」）。 */
     private fun onAttached(app: Application) {
+        if (iccoaExternalBleActive(app)) return
         if (!AppSettings(app).externalBluetooth) return
         if (UsbBluetooth.isReady() || UsbBluetooth.busy) return
         val dongle = UsbBtDongles.find(app) ?: run {
