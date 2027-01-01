@@ -229,21 +229,27 @@ class HomeFragment : Fragment() {
     }
 
     /**
-     * debug 全量日志按需导出（正式包不执行）。
+     * debug 全量日志（正式包不执行）：默认 `VERBOSE` + 本进程 `*:V` 常驻落盘采集 + 一键导出。
      *
-     * <p>2026-12-27：旧版开局就把 `exporterCaptureEnabled=true` + `*:V` 常驻 logcat 采集打开，
-     * 每次重启都新写一个 HUR_Log 文件，且内容 60~80% 是 InsetsController / ImeTracker /
-     * WindowManager / libc 等安卓框架噪声，同一段 logcat 环形缓冲还在多份文件里重复出现。
-     * 应用自有日志已由 DiagnosticJournal（4MB 环形）+ SdkLogCapture（聚合去重）+ ProtocolLog
-     * 完整覆盖，所以改为**不再常驻全量采集**，只在点「导出全量日志」时按需抓一次 `*:V`。
+     * <p>2026-12-31 起恢复常驻采集：车机 logd 环形缓冲仅 1MB 且被 VHAL 几秒刷满，只在点导出时
+     * `logcat -d` 根本拿不到几十秒前的通话现场。采集加 `--pid=本进程` 过滤掉系统框架/VHAL 噪声，
+     * 只保留 QPlay 进程内全量 V/D/I/W/E（含 SDK EasyLog），点首页按钮直接导出整段连续日志文件。
      */
     private fun setupDebugFullLog(view: View) {
         val ctx = requireContext().applicationContext
         app.settings.logSource = Settings.LogSource.LOGCAT
-        app.settings.exporterLogLevel = LogExporter.LogLevel.DEBUG
-        app.settings.exporterCaptureEnabled = false
+        // debug 版默认全量日志：AppLog 放开 V、SDK 日志不降噪不限流（SdkLogCapture），
+        // 并常驻本进程 *:V 连续采集落盘（车机 logd 环形缓冲只有 1MB，事后 logcat -d 几秒前就被刷没了）。
+        app.settings.exporterLogLevel = LogExporter.LogLevel.VERBOSE
+        app.settings.exporterCaptureEnabled = true
+        AppLog.init(app.settings, ctx)
         LogExporter.unlimitedRestarts = true
-        if (LogExporter.isCapturing) LogExporter.stopCapture()
+        if (LogExporter.isCapturing && LogExporter.currentLevel != LogExporter.LogLevel.VERBOSE) {
+            LogExporter.stopCapture()
+        }
+        if (!LogExporter.isCapturing) {
+            LogExporter.startCapture(ctx, LogExporter.LogLevel.VERBOSE)
+        }
         val root = view.findViewById<LinearLayout>(R.id.home_root) ?: return
         val btn = Button(requireContext()).apply {
             text = "导出全量日志（debug）"
@@ -1880,6 +1886,8 @@ class HomeFragment : Fragment() {
         // 分辨率档（2K / 1080p / 720p / 自定义；自定义只影响投屏画布，不影响应用界面）。改档需重连生效。
         var suppressResTabs = false
         view.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(R.id.cast_resolution_tabs)?.let { tabs ->
+            // 2.5K 档已移除：历史遗留的 4 归位到默认 2K
+            if (app.settings.castResolution == 4) app.settings.castResolution = 0
             suppressResTabs = true
             tabs.check(when (app.settings.castResolution) {
                 1 -> R.id.cast_resolution_1080
@@ -1921,7 +1929,9 @@ class HomeFragment : Fragment() {
                     return@addOnButtonCheckedListener
                 }
                 app.settings.castResolution = want
-                AppLog.i("Home: 投屏分辨率档 → ${if (want == 1) "1080p" else if (want == 2) "720p" else "2K"}（改档需重连生效）")
+                AppLog.i("Home: 投屏分辨率档 → ${when (want) {
+                    1 -> "1080p"; 2 -> "720p"; else -> "2K"
+                }}（改档需重连生效）")
                 app.icocaBridge.reinitForResolution()
                 Toast.makeText(requireContext(), R.string.cast_res_changed, Toast.LENGTH_SHORT).show()
                 render(app.icocaBridge.state.value)

@@ -59,6 +59,7 @@ public final class CarLinkAudioChannelController {
     private Field mHandlerField;
     private Field pcmThreadField;   // AudioPlayerV2.mPcmPlayThread
     private Field trackField;       // AudioPlayerV2.PlayThread.mTrack
+    private Field maxBufLenField;   // AudioPlayerV2.PlayThread.mMaxBufferingLen
 
     private AudioTrack lastMusicTrack;
     private float lastSetVolume = Float.NaN;
@@ -321,6 +322,7 @@ public final class CarLinkAudioChannelController {
                     }
                     // 写回 PlayThread.mTrack（同时 Player 自己持有的 mTrack 字段名一致）
                     trackField.set(pcmThreadField.get(value), legacy);
+                    raiseBufferingCap(pcmThreadField.get(value));
                     if (wasPlaying) {
                         try { legacy.play(); } catch (Throwable ignored) { }
                     }
@@ -339,6 +341,32 @@ public final class CarLinkAudioChannelController {
             }
         } catch (Throwable t) {
             log("! 声轨处理异常（不影响 SDK 播放）: " + t);
+        }
+    }
+
+    /**
+     * 放宽 SDK 缓冲目标上限（{@code PlayThread.mMaxBufferingLen}，默认 600ms）到 2000ms。
+     *
+     * <h3>机理（icar-sdk.dex 字节码已核对）</h3>
+     * SDK 播放线程主循环：积压 &gt; 快放阈值（2×目标缓冲）时以 1.2× 快放并请求手机加大缓冲，
+     * 但该请求被 600ms 上限封顶、永远无效 → 积压追不平，快放永不解除；积压一旦波动超过
+     * 2 秒（{@code bytesPerSecond*2}）即触发 {@code mPcmQueue.clearData()} 整段丢弃
+     * （EasyLog "discard call remain data"）——音乐直接跳秒，即用户感知的「停顿感」。
+     * 放宽上限后缓冲目标可增长吸收积压（每轮 +step），播放回到 1.0×，跳秒消失。
+     * 代价：音乐槽多约 1 秒延迟（连续流可接受；换轨后本就是低延迟敏感度最低的一路）。
+     */
+    private void raiseBufferingCap(Object playThread) {
+        try {
+            if (playThread == null) return;
+            if (maxBufLenField == null) {
+                maxBufLenField = playThread.getClass().getDeclaredField("mMaxBufferingLen");
+                maxBufLenField.setAccessible(true);
+            }
+            int old = maxBufLenField.getInt(playThread);
+            maxBufLenField.setInt(playThread, 2000);
+            log("多声道缓冲上限 " + old + "ms → 2000ms（吸收连接初期积压，消除跳秒）");
+        } catch (Throwable t) {
+            log("! 放宽缓冲上限失败（保留 SDK 默认行为）: " + t);
         }
     }
 
