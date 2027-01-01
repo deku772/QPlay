@@ -505,6 +505,16 @@ class HomeFragment : Fragment() {
         }
     }
 
+    /** 安卓 6~7.1 无线的「修改系统设置」授权页：appop 权限，不走运行时弹窗，回来后检查再继续。 */
+    private val hicarWriteSettingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val ctx = context ?: return@registerForActivityResult
+        if (android.provider.Settings.System.canWrite(ctx.applicationContext)) {
+            beginHiCarWireless()
+        } else {
+            Toast.makeText(ctx, "未授予「修改系统设置」权限，无法开热点；到系统设置里手动允许后重试", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun selectHiCar() {
         hicarSelected = true
         WirelessPreferences(requireContext()).homeHiCarTab = true
@@ -1240,9 +1250,19 @@ class HomeFragment : Fragment() {
         }
         val missing = WirelessPermissions.missing(Build.VERSION.SDK_INT) { permission ->
             ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
-        }
+        }.filterNot { it == WirelessPermissions.WRITE_SETTINGS }   // appop 权限：运行时启动器对它必然秒拒，单独走系统设置页
         if (missing.isNotEmpty()) {
             hicarPermissions.launch(missing.toTypedArray())
+            return
+        }
+        if (WirelessPermissions.needsWriteSettings(Build.VERSION.SDK_INT) &&
+            !android.provider.Settings.System.canWrite(ctx.applicationContext)
+        ) {
+            // 安卓 6~7.1：旧接口开热点要「修改系统设置」，只能拉系统设置页让用户打开（与权限检查页 PermissionRowBinder 同路径）。
+            hicarWriteSettingsLauncher.launch(
+                Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    android.net.Uri.fromParts("package", ctx.packageName, null))
+            )
             return
         }
         beginHiCarWireless()

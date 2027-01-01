@@ -65,6 +65,11 @@ public final class CarLinkAudioChannelController {
     private float lastSetVolume = Float.NaN;
     private TrackingMap installedMap;
 
+    private final java.util.List<Runnable> fadeTasks = new java.util.ArrayList<>();
+    private java.lang.reflect.Method queueGetter;
+    private java.lang.reflect.Method remainGetter;
+    private long lastBacklogLogAt;
+
 
     /**
      * 幂等接入（可在会话开始、START_PLAYER 回调或音轨属性回调里反复调，已接入则秒退）。
@@ -168,7 +173,10 @@ public final class CarLinkAudioChannelController {
         try {
             if (mgrObj != null && mHandlerField != null) {
                 Object h = mHandlerField.get(mgrObj);
-                if (h instanceof Handler) ((Handler) h).removeCallbacks(duckTask);
+                if (h instanceof Handler) {
+                    ((Handler) h).removeCallbacks(duckTask);
+                    cancelFades((Handler) h);
+                }
             }
         } catch (Throwable ignored) {
         }
@@ -262,20 +270,75 @@ public final class CarLinkAudioChannelController {
             }
             if (target != null) {
                 float v = target.floatValue();
-                if (setTrackVolumeQuiet(musicTrack, v)) {
-                    boolean prevDucked = !Float.isNaN(lastSetVolume) && lastSetVolume < 1.0f;
-                    if (Float.isNaN(lastSetVolume) || lastSetVolume != v) {
-                        lastSetVolume = v;
-                        if (v < 1.0f) {
-                            log("软压低：导航播报发声中，音乐轨音量压至 ×" + v);
-                        } else if (prevDucked) {
-                            log("软压低恢复：播报结束，音乐轨音量恢复 1.0");
-                        }
+                if (Float.isNaN(lastSetVolume) || lastSetVolume != v) {
+                    // 渐变 3 步（60ms/步）：硬切音量在导航播报起止时是可闻的「咯噔」，渐变抹平。
+                    fadeTrackVolume(v);
+                    float prevDucked = Float.isNaN(lastSetVolume) ? 1.0f : lastSetVolume;
+                    lastSetVolume = v;
+                    if (v < 1.0f && prevDucked >= 1.0f) {
+                        log("软压低：导航播报发声中，音乐轨音量渐变至 ×" + v);
+                    } else if (v >= 1.0f && prevDucked < 1.0f) {
+                        log("软压低恢复：播报结束，音乐轨音量渐变回 1.0");
                     }
                 }
             }
+            // 音乐槽积压诊断：>1.2s 每 2s 记一条，贴近 SDK 2s 丢弃线时标注（跳秒预警）
+            logMusicBacklog(musicPlayer, musicTrack);
         } catch (Throwable t) {
             // 轮询自身绝不影响音频线程
+        }
+    }
+
+    /** 目标音量变化时 3 步渐变到目标值；新渐变会取消上一个未完成的。 */
+    private void fadeTrackVolume(float to) {
+        Handler h = currentSdkHandler();
+        if (h == null) {
+            // 拿不到线程就退回硬切
+            AudioTrack t = lastMusicTrack;
+            if (t != null) setTrackVolumeQuiet(t, to);
+            return;
+        }
+        cancelFades(h);
+        float from = Float.isNaN(lastSetVolume) ? 1.0f : lastSetVolume;
+        for (int i = 1; i <= 3; i++) {
+            final float v = from + (to - from) * i / 3f;
+            final AudioTrack t = lastMusicTrack;
+            if (t == null) return;
+            Runnable r = new Runnable() {
+                @Override public void run() { setTrackVolumeQuiet(t, v); }
+            };
+            fadeTasks.add(r);
+            h.postDelayed(r, i * 60L);
+        }
+    }
+
+    private void cancelFades(Handler h) {
+        for (Runnable r : fadeTasks) h.removeCallbacks(r);
+        fadeTasks.clear();
+    }
+
+    /**
+     * 音乐槽 PCM 队列积压诊断：&gt;1.2s 时每 2s 记一条（正常应稳定在缓冲目标附近）。
+     * 贴近 2s 丢弃线时明确标注——SDK 对超 2s 的积压会 clearData() 整段丢弃（跳秒）。
+     */
+    private void logMusicBacklog(Object musicPlayer, AudioTrack track) {
+        long now = SystemClock.uptimeMillis();
+        if (musicPlayer == null || now - lastBacklogLogAt < 2000L) return;
+        try {
+            if (queueGetter == null) queueGetter = musicPlayer.getClass().getMethod("getInputBufferQueue");
+            Object q = queueGetter.invoke(musicPlayer);
+            if (q == null) return;
+            if (remainGetter == null) remainGetter = q.getClass().getMethod("getDataRemaining");
+            int remain = (Integer) remainGetter.invoke(q);
+            if (remain <= 0) return;
+            int bps = track.getSampleRate() * (track.getChannelCount() <= 1 ? 1 : 2) * 2;
+            if (bps <= 0) return;
+            long ms = remain * 1000L / bps;
+            if (ms < 1200L) return;
+            lastBacklogLogAt = now;
+            log("音乐队列积压 " + ms + "ms / " + remain + "B"
+                    + (ms >= 1900L ? " —— 贴近 SDK 2s 丢弃线，可能跳秒" : ""));
+        } catch (Throwable ignored) {
         }
     }
 
