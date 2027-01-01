@@ -25,13 +25,25 @@ import com.qplay.hicar.AudioPreferences
  */
 class AudioChannelSettingsFragment : Fragment(R.layout.fragment_audio_channel_settings) {
 
+    companion object {
+        /** true = 作为设置右栏内嵌页显示（隐藏自带顶栏与背景，不跳独立页面）。 */
+        const val ARG_INLINE = "inline"
+    }
+
     private lateinit var adapter: SettingsAdapter
     private lateinit var recyclerView: RecyclerView
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        view.findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener {
-            findNavController().navigateUp()
+        val inline = arguments?.getBoolean(ARG_INLINE) == true
+        val toolbar = view.findViewById<MaterialToolbar>(R.id.toolbar)
+        if (inline) {
+            toolbar.visibility = View.GONE
+            view.setBackgroundResource(android.R.color.transparent)
+        } else {
+            toolbar.setNavigationOnClickListener {
+                findNavController().navigateUp()
+            }
         }
         adapter = SettingsAdapter()
         recyclerView = view.findViewById(R.id.recycler_view)

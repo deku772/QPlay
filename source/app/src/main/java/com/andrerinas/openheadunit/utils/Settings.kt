@@ -1747,8 +1747,9 @@ class Settings(private val context: Context) {
 
     var appTheme: AppTheme
         get() {
-            val value = prefs.getInt("app-theme", 0)
-            return AppTheme.fromInt(value) ?: AppTheme.AUTOMATIC
+            // 0.9.50 起默认暗黑蓝主题（用户未显式选过主题时默认 DARK）
+            val value = prefs.getInt("app-theme", AppTheme.DARK.value)
+            return AppTheme.fromInt(value) ?: AppTheme.DARK
         }
         set(theme) {
             prefs.edit().putInt("app-theme", theme.value).apply()
