@@ -2142,23 +2142,60 @@ class SettingsFragment : Fragment() {
 
     /** 右栏内嵌页（声音设置 / 关于 DPcar）：隐藏列表头、设置列表与底栏，显示内嵌容器并挂子 Fragment。 */
     private fun showInlinePage(page: String) {
-        paneHeaderView?.visibility = View.GONE
-        settingsRecyclerView?.visibility = View.GONE
+        // 保留右栏标题栏并同步对应标题，只切换下方列表与内嵌容器（消除版式跳变/「缩放」感）
+        paneHeaderView?.visibility = View.VISIBLE
         bottomBarView?.visibility = View.GONE
+        settingsRecyclerView?.visibility = View.GONE
         inlineContainer?.visibility = View.VISIBLE
+        when (page) {
+            "about" -> {
+                categoryTitleView?.text = getString(R.string.about_title)
+                categoryCountView?.text = getString(R.string.version) + " " + BuildConfig.VERSION_NAME
+            }
+            "sound" -> {
+                categoryTitleView?.text = getString(R.string.category_sound)
+                categoryCountView?.text = getString(R.string.settings_items_count, AudioChannelSettingsFragment.ADJUSTABLE_COUNT)
+            }
+            "permissions" -> {
+                categoryTitleView?.text = getString(R.string.permissions)
+                categoryCountView?.text = getString(R.string.settings_items_count, PermissionsFragment.lastRowCount)
+            }
+        }
+        categoryTitleView?.visibility = View.VISIBLE
+        categoryCountView?.visibility = View.VISIBLE
         val tag = "inline_$page"
-        if (inlineFragmentTag == tag && childFragmentManager.findFragmentByTag(tag) != null) return
+        if (inlineFragmentTag == tag && childFragmentManager.findFragmentByTag(tag) != null) {
+            // 已挂同一 Fragment 时只刷新一下计数（如权限行数首次 rebind 后才知道）
+            if (page == "permissions") {
+                categoryCountView?.text = getString(R.string.settings_items_count, PermissionsFragment.lastRowCount)
+                bindCategoryNav(categoriesOf(filterSettings(fullSettingsList)), null)
+            }
+            return
+        }
         inlineFragmentTag = tag
         runCatching {
             for (f in childFragmentManager.fragments) {
                 childFragmentManager.beginTransaction().remove(f).commitAllowingStateLoss()
             }
             val args = Bundle().apply { putBoolean(AboutFragment.ARG_INLINE, true) }
-            val frag: Fragment = if (page == "about") AboutFragment() else AudioChannelSettingsFragment()
+            val frag: Fragment = when (page) {
+                "about" -> AboutFragment()
+                "sound" -> AudioChannelSettingsFragment()
+                else -> PermissionsFragment()
+            }
             frag.arguments = args
             childFragmentManager.beginTransaction()
                 .replace(R.id.settingsInlineContainer, frag, tag)
                 .commitAllowingStateLoss()
+            // 权限 rebind 后行数已知：post 刷新计数文案与左栏副标题（tag 相同不会重挂 fragment）
+            view?.post {
+                if (inlinePage == page && inlineFragmentTag == tag) {
+                    if (page == "permissions") {
+                        categoryCountView?.text = getString(R.string.settings_items_count, PermissionsFragment.lastRowCount)
+                    }
+                    bindCategoryNav(categoriesOf(filterSettings(fullSettingsList)), null)
+                }
+            }
         }
     }
 
@@ -2326,13 +2363,24 @@ class SettingsFragment : Fragment() {
                 setTextColor(if (active) accent else 0xFFB4BFCE.toInt())
             })
             nav.addView(row)
-            if (cat.id == "display") {
-                // 声音设置：独立直达入口（进「声道设置」页），不再套一层只含单条目的分类壳。
+            if (cat.id == "general") {
+                addDirectRow(
+                    "permissions",
+                    R.drawable.ic_set_app,
+                    getString(R.string.permissions),
+                    getString(R.string.settings_items_count, PermissionsFragment.lastRowCount),
+                ) {
+                    if (inlinePage != "permissions") {
+                        inlinePage = "permissions"
+                        selectedCategoryId = null
+                        renderSettings()
+                    }
+                }
                 addDirectRow(
                     "sound",
                     R.drawable.ic_set_audio,
                     getString(R.string.category_sound),
-                    getString(R.string.sound_settings_sub),
+                    getString(R.string.settings_items_count, AudioChannelSettingsFragment.ADJUSTABLE_COUNT),
                 ) {
                     if (inlinePage != "sound") {
                         inlinePage = "sound"
@@ -2395,7 +2443,6 @@ class SettingsFragment : Fragment() {
     // 归入各自保留的兜底分类，ICCOA_ONLY 下它们仍会被 shouldShowItem 过滤掉。
     private val newCategoryDefs: List<Pair<String, Int>> = listOf(
         "general" to R.string.category_general,
-        "display" to R.string.category_display,
         "connect" to R.string.category_connect_auto,
         "interact" to R.string.category_interact,
         "diag" to R.string.category_diag_debug,
@@ -2403,6 +2450,7 @@ class SettingsFragment : Fragment() {
 
     /** 已下线/纯内部测试项不在设置界面暴露（用户要求清理复活的旧开关与无意义空功能；底层偏好键不动）。 */
     private val hiddenSettingIds: Set<String> = setOf(
+        "showFpsCounter", "permissions",
         "askFiveGhz", "askFiveGhzUpperBand",
         "debugVideoFaultInjection", "debugVideoFaultRate", "debugVideoFaultBudget",
         "debugForceMemoryProfile",
@@ -2410,9 +2458,9 @@ class SettingsFragment : Fragment() {
 
     private val oldCategoryToNew: Map<String, String> = mapOf(
         "general" to "general",
-        "darkMode" to "display",
-        "graphic" to "display",
-        "video" to "display",
+        "darkMode" to "general",
+        "graphic" to "drop",
+        "video" to "drop",
         "automation" to "connect",
         // 无线连接类保持独立分类 id：ICCOA_ONLY 下整类被 isHiddenByIccoaOnly 过滤，
         // 且 isHiddenByConnection 依赖 categoryId=="wirelessConnection" 判断 Wi-Fi 可见性。
@@ -2427,6 +2475,7 @@ class SettingsFragment : Fragment() {
     )
 
     private val itemCategoryOverrides: Map<String, String> = mapOf(
+        "debugVideoLowLatency" to "general",
         "appConnectionSetup" to "connect",
         "appDeviceInfo" to "diag",
         "floatingBall" to "interact",
@@ -2456,7 +2505,7 @@ class SettingsFragment : Fragment() {
             val target = itemCategoryOverrides[item.stableId]
                 ?: oldCategoryToNew[oldCategory]
                 ?: "general"
-            if (target == "backup") continue
+            if (target == "backup" || target == "drop") continue
             buckets.getOrPut(target) { mutableListOf() }.add(item)
         }
         val titleById = newCategoryDefs.toMap() + mapOf(

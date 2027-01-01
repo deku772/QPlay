@@ -1118,7 +1118,7 @@
     <string name="about_thanks_title">致谢</string>
     <string name="about_thanks_body">本应用站在许多人的肩膀上。&lt;br/&gt;参考与借用的开源项目：&lt;br/&gt;&lt;b&gt;Headunit Revived&lt;/b&gt;（andrerinas）——本 fork 的上游；&lt;br/&gt;&lt;b&gt;wheelplay&lt;/b&gt;（fython，GPL-3.0）——CarPlay / AirPlay 协议栈；&lt;br/&gt;&lt;b&gt;DiPlay&lt;/b&gt;——CarPlay / MFi 参考实现；&lt;br/&gt;&lt;b&gt;xcertplay 5415&lt;/b&gt;——CarPlay 运行时移植；&lt;br/&gt;&lt;b&gt;BYDMate&lt;/b&gt;（AndyShaman）——比亚迪 HUD 参考。&lt;br/&gt;&lt;br/&gt;SDK 与基础库：ICCOA CarLink SDK（小米 CarWith）、百度 CarLife SDK、BouncyCastle、jMDNS、EasyLogger、AndroidX 与 Material Components。&lt;br/&gt;&lt;br/&gt;CarPlay 由开源实现提供，未使用 Apple MFi 认证硬件，使用风险自负。</string>
     <string name="about_donors_title">捐助名单</string>
-    <string name="about_donors_body">每一笔捐赠，捐助者的名字都会刻在这里。<br/><br/>- 姜健（2026-12-09）<br/>- 2024（2026-12-11）<br/>- 深蓝（2026-12-18，30 元）<br/>- 稀饭.exe（2026-12-19，10 元）<br/>- Xxiner（2026-12-25，5 元）<br/>- 鑫森（2026-12-26，3 元）<br/>- 眼里没水（2026-12-27，1 元）<br/>- KK（休假版）（2026-12-29，1 元）<br/>- 周末愉快（2027-01-02，5 元）<br/>- 十二（2027-01-02，6.66 元）##DONORS##</string>
+    <string name="about_donors_body">每一笔捐赠，捐助者的名字都会刻在这里。&#10;&#10;- 姜健（2026-12-09）&#10;- 2024（2026-12-11）&#10;- 深蓝（2026-12-18，30 元）&#10;- 稀饭.exe（2026-12-19，10 元）&#10;- Xxiner（2026-12-25，5 元）&#10;- 鑫森（2026-12-26，3 元）&#10;- 眼里没水（2026-12-27，1 元）&#10;- KK（休假版）（2026-12-29，1 元）&#10;- 周末愉快（2027-01-02，5 元）&#10;- 十二（2027-01-02，6.66 元）##DONORS##</string>
     
 
     <!-- 0.3.10：设置 → 设备信息和日志 -->
@@ -1207,7 +1207,7 @@
     <string name="can_key_saved">已保存，立即生效</string>
     <string name="can_key_invalid">请填 0–65535 的整数（0 = 不接管）</string>
     <string name="keymap_android_section">Android 按键映射（通用）</string>
-    <string name="keymap_android_section_hint">这与上面的 CAN 键值是两条不同的路：CAN 走奇瑞车机总线，这里走 Android 键码。奇瑞车机填好上面三个键值即可，下面显示「暂未设置」属正常，不影响方控。非奇瑞车机收不到 CAN 键，才需要在这里点功能后按下方向盘键完成指派。</string>
+    <string name="keymap_android_section_hint">点击右侧「尚未设置 / 键值」后按下方向盘按键即可指派。上方 CAN 键值与下方 Android 按键是两条独立通道，互不影响。</string>
     <string name="hicar_nav_stream">导航声道</string>
     <string name="hicar_media_stream">音乐声道</string>
     <!-- HiCar 内联配置（0.7.1 用户要求）：蓝牙地址 + 热点名称/密码直接放在首页 Tab。 -->
@@ -1240,5 +1240,18 @@
     <string name="update_qr_gitee_url">gitee.com/deku772/QPlay/releases</string>
 
     <string name="debug_video_low_latency">解码器低延迟模式</string>
-    <string name="debug_video_low_latency_description">配置视频解码器时请求厂商低延迟参数；解码器不支持时自动回退默认配置。</string>
+    <string name="debug_video_low_latency_description">作用于 CarLink / CarPlay 投屏解码：configure 时请求官方或厂商低延迟参数，解码器不支持自动回退；CarLife 解码器已默认开启。</string>
+
+    <string-array name="donor_names">
+        <item>姜健（2026-12-09，5 元）</item>
+        <item>2024（2026-12-11，5 元）</item>
+        <item>深蓝（2026-12-18，30 元）</item>
+        <item>稀饭.exe（2026-12-19，10 元）</item>
+        <item>Xxiner（2026-12-25，5 元）</item>
+        <item>鑫森（2026-12-26，3 元）</item>
+        <item>眼里没水（2026-12-27，1 元）</item>
+        <item>KK（休假版）（2026-12-29，1 元）</item>
+        <item>周末愉快（2027-01-02，5 元）</item>
+        <item>十二（2027-01-02，6.66 元）</item>
+    </string-array>
 </resources>

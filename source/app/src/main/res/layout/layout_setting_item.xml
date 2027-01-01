@@ -38,6 +38,7 @@
             android:layout_marginTop="3dp"
             android:lineSpacingExtra="2dp"
             android:textColor="@color/da_muted"
+            android:maxLines="2"
             android:textSize="15sp"
             android:visibility="gone"
             tools:text="说明文字" />
