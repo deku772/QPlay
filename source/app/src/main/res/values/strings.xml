@@ -1218,6 +1218,7 @@
     <string name="hicar_band_5">Hotspot band: 5G</string>
     <string name="hicar_bt_address">Set car Bluetooth address</string>
     <string name="hicar_qr_desc">HiCar pairing QR code</string>
+    <string name="hicar_qr_zoom_hint">Tap to enlarge</string>
     <string name="hicar_open">Open HiCar projection</string>
     <string name="hicar_hint_common">Wireless: scan the QR code on the projection page with the phone\'s HiCar. Wired: plug in a USB data cable.</string>
     <string name="hicar_hint_car_hotspot">Car hotspot: turn the hotspot on in the car settings first; the name and password must match the fields below, and the phone must be paired with the car Bluetooth.</string>

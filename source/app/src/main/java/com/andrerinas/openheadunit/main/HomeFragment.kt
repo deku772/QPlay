@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
@@ -53,10 +54,12 @@ import com.qplay.hicar.DeviceInfo
 import com.qplay.hicar.HiCarActivity
 import com.qplay.hicar.HiCarApp
 import com.qplay.hicar.Phase
+import com.qplay.hicar.QrZoomDialog
 import com.qplay.hicar.WiredNetworkMode
 import com.qplay.hicar.WiredNetworkPreferences
 import com.qplay.hicar.WiredRoutePolicy
 import com.qplay.hicar.WirelessPreferences
+import com.qplay.hicar.wireless.AutoHold
 import com.qplay.hicar.wireless.WirelessNotice
 import com.qplay.hicar.wireless.WirelessPermissions
 import com.qplay.hicar.wireless.WirelessPhase
@@ -1158,6 +1161,9 @@ class HomeFragment : Fragment() {
     /** 已经因为「投屏中」跳过一次全屏页，避免重复打开。 */
     private var hicarProjectionOpened = false
 
+    /** 当前内联面板里显示的 HiCar 二维码位图：点小码放大（QrZoomDialog）时用。 */
+    private var hicarQrBitmap: Bitmap? = null
+
     /** 无线 HiCar 的运行时权限：齐了再真正开始。 */
     private val hicarPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.all { it }) {
@@ -1670,6 +1676,8 @@ class HomeFragment : Fragment() {
         val projecting = state.phase == Phase.PROJECTING
         qr.visibility = View.GONE
         qr.tag = null
+        qr.setOnClickListener(null)
+        v.findViewById<TextView>(R.id.hicar_qr_zoom_hint)?.visibility = View.GONE
         if (state.pinCode != null && !projecting) {
             pin.text = state.pinCode
             pin.visibility = View.VISIBLE
@@ -1963,6 +1971,7 @@ class HomeFragment : Fragment() {
     private fun renderHiCarInline(state: WirelessUiState) {
         val v = view ?: return
         val qr = v.findViewById<ImageView>(R.id.hicar_qr)
+        val qrZoomHint = v.findViewById<TextView>(R.id.hicar_qr_zoom_hint)
         val pin = v.findViewById<TextView>(R.id.hicar_pin)
         val status = v.findViewById<TextView>(R.id.hicar_status)
         val button = v.findViewById<Button>(R.id.hicar_open_button)
@@ -1973,12 +1982,18 @@ class HomeFragment : Fragment() {
             val code = state.qrCode!!
             if (qr.tag != code) {
                 qr.tag = code
-                qr.setImageBitmap(qrBitmap(code))
+                // 2027-01-02 用户反馈：车机上小二维码扫不上，留着位图供点按放大（QrZoomDialog）。
+                hicarQrBitmap = qrBitmap(code)
+                qr.setImageBitmap(hicarQrBitmap)
             }
             qr.visibility = View.VISIBLE
+            qr.setOnClickListener { hicarQrBitmap?.let { bmp -> QrZoomDialog.show(requireContext(), bmp) } }
+            qrZoomHint.visibility = View.VISIBLE
         } else {
             qr.visibility = View.GONE
             qr.tag = null
+            qr.setOnClickListener(null)
+            qrZoomHint.visibility = View.GONE
         }
         if (state.pinCode != null && !projecting) {
             pin.text = state.pinCode
@@ -1986,6 +2001,11 @@ class HomeFragment : Fragment() {
         } else {
             pin.visibility = View.GONE
         }
+        // 2027-01-02 用户反馈：空闲时「自动连接手机」没生效的原因和对策要在界面上明显可见 ——
+        // 日志里的 OVERLAY_MISSING 用户看不懂，车机点连接没反应时至少告诉他怎么修（缺悬浮窗权限等）。
+        val hold = if (!state.active) state.autoHold else null
+        val holdShown = hold != null && hold != AutoHold.READY &&
+            hold != AutoHold.PAUSED_BY_USER && hold != AutoHold.WIRED_ACTIVE
         val text = when {
             state.notice != null -> hicarNoticeText(state.notice!!)
             projecting -> "打开投屏 ›"
@@ -1993,10 +2013,19 @@ class HomeFragment : Fragment() {
             state.phase == WirelessPhase.CONNECTING && state.step != null -> "正在连接：${hicarStepText(state.step!!)}"
             state.phase == WirelessPhase.PREPARING -> "正在准备蓝牙广播…"
             state.phase == WirelessPhase.STOPPING -> "正在停止…"
+            holdShown -> "自动连接没生效。对策：${hold?.remedy ?: hold?.name}"
             else -> ""
         }
         status.text = text
         status.isVisible = text.isNotEmpty()
+        if (holdShown) {
+            // 对策要明显：比常规说明大一号、换警示色。
+            status.textSize = 15f
+            status.setTextColor(Color.parseColor("#C2410C"))
+        } else {
+            status.textSize = 13f
+            status.setTextColor(ContextCompat.getColor(requireContext(), R.color.da_accent))
+        }
         // 2026-12-09 用户要求：投屏中把「投屏中」换成可点的「打开投屏」，
         // 退回桌面后点它就能回到刚才那块画面（会话/解码器一直在后台）。
         status.isClickable = projecting
@@ -2107,6 +2136,7 @@ class HomeFragment : Fragment() {
             view?.findViewById<View>(R.id.hicar_pin_block)?.visibility = View.GONE
             view?.findViewById<View>(R.id.hicar_open_button)?.visibility = View.GONE
             view?.findViewById<View>(R.id.hicar_qr)?.visibility = View.GONE
+            view?.findViewById<View>(R.id.hicar_qr_zoom_hint)?.visibility = View.GONE
             view?.findViewById<View>(R.id.hicar_pin)?.visibility = View.GONE
             view?.findViewById<View>(R.id.hicar_status)?.visibility = View.GONE
             if (mode == currentMode) {
