@@ -300,6 +300,10 @@ If QPlay helped you, you can support it from the About screen. Every donor's nam
 - 鑫森 (2026-12-26, 3 元)
 - 眼里没水 (2026-12-27, 1 元)
 - KK（休假版） (2026-12-29, 1 元)
+- 周末愉快 (2027-01-02, 5 元)
+- 十二 (2027-01-02, 6.66 元)
+- 卢涵Rn (2027-01-02, 10 元)
+- 诩 禾 (2027-01-02, 2 元)
 
 ## Credits & community
 
