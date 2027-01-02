@@ -83,6 +83,17 @@ jobs:
           mkdir -p ../staging
           cp app/build/outputs/apk/github/release/QPlay-*.apk ../staging/
 
+      # 老车机专用版（oldcar flavor，minSdk 19）：同一套代码 + vector 兼容资源分档，
+      # 产物重命名 *-compat.apk 与主线区分（两个 flavor 的 APK 基名相同，避免 staging 撞名）。
+      - name: Build legacy (Android 4.4) variant
+        working-directory: source
+        run: |
+          ./gradlew :app:assembleOldcarRelease --no-daemon --stacktrace
+          VER="${GITHUB_REF#refs/tags/v}"
+          [ "$VER" = "${GITHUB_REF#refs/tags/}" ] && VER="dev"
+          cp app/build/outputs/apk/oldcar/release/QPlay-*.apk "../staging/QPlay-${VER}-compat.apk"
+          ls -lh ../staging/
+
       - name: Generate sha256 files
         run: |
           cd staging
@@ -158,7 +169,7 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           cd staging
-          APK=$(ls QPlay-*.apk | head -1)
+          APK=$(ls QPlay-*.apk | grep -v -- "-compat" | head -1)
           VER="${TAG#v}"
           python3 ../tools/make_update_manifest.py \
             --apk "$APK" \

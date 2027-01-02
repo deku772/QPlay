@@ -34,8 +34,8 @@
                 android:layout_height="22dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/back"
-                android:src="@drawable/ic_arrow_back"
-                android:tint="@color/da_text" />
+                app:srcCompat="@drawable/ic_arrow_back"
+                app:tint="@color/da_text" />
         </FrameLayout>
 
         <TextView

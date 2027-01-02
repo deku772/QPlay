@@ -1,3 +1,14 @@
+# QPlay 0.9.71 — 2027-01-02
+
+> 新增 4.4 老车机专用版：`QPlay-<版本>-compat.apk`（oldcar flavor，minSdk 19），与主线同一套代码与功能。
+
+- **4.4 兼容修复**（两条线共用，5.0+ 无行为变化）：
+  - 布局 vector 引用全部改走 compat 通道：`android:src` → `app:srcCompat`（fragment_settings / fragment_drive_settings / fragment_mode_settings / layout_setting_item），`android:tint` → `app:tint`，设置行 `android:drawableEnd` → `app:drawableEndCompat`。
+  - `bg_mode_radio` / `qp_mode_radio` 按系统版本分档：`drawable-v21/` 保留内嵌选中图标的原版，`drawable/`（4.4 用）退化为纯色选中圆（API 19 框架无法解析嵌 vector 的 layer-list）。
+  - 修复 `assembleOldcar*` 变体漏接 ICCOA SDK dex 注入 finalizer（原名单只有 github/playstore，产物缺 `com.ucar.vehiclesdk.*`，启动即 `NoClassDefFoundError: IccoaManager$2`）。
+- **验证**（API 19 x86 模拟器逐页点检）：启动、主页四模式切换、菜单/设置、全部 7 个设置分类、关于页（二维码/捐助名单）、旋转显示、HiCar 与 CarLife 投屏页，零崩溃。
+- **4.4 用户升级路径**：直接安装 `-compat` 版（含全部链路与界面改进），不再需要回退 0.9.10。compat 版与主线包名一致，可互相覆盖安装。
+
 # QPlay 0.9.70 — 2027-01-02
 
 > 最低系统要求变更：Android 5.0（API 21）起。4.4 及以下不再支持。

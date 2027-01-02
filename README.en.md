@@ -17,7 +17,7 @@ QPlay is an open-source projection receiver that runs on **Android head units**.
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84?style=flat-square) ![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square) ![CarLink](https://img.shields.io/badge/CarLink-ICCOA-orange?style=flat-square) ![CarLife](https://img.shields.io/badge/CarLife-Baidu-red?style=flat-square) ![HiCar](https://img.shields.io/badge/HiCar-HarmonyOS-blue?style=flat-square) ![CarPlay](https://img.shields.io/badge/CarPlay-Apple-lightgrey?style=flat-square)
 
 - License: AGPL-3.0
-- Head unit: Android 6.0+ fully functional; Android 5.0–5.x installs and supports BLE discovery (via the `__register_atfork` shim), but the ICCOA handshake is limited by the SDK native layer (Midrive M04 fails init silently in testing); **Android 4.4 and below unsupported since 0.9.70** (the settings screen always crashed on 4.4 in every historical version; see [old releases](#head-unit-compatibility)); dual ABI (arm64-v8a / armeabi-v7a)
+- Head unit: Android 6.0+ fully functional; Android 5.0–5.x installs and supports BLE discovery (via the `__register_atfork` shim), but the ICCOA handshake is limited by the SDK native layer (Midrive M04 fails init silently in testing); **Android 4.4 units use the dedicated `*-compat.apk` build** (see [old releases](#old-releases-android-44)); dual ABI (arm64-v8a / armeabi-v7a)
 
 [Download](#download--install) · [Quick start](#quick-start) · [FAQ](#faq) · [Docs & updates](#docs--updates) · [Feedback](#updates--feedback)
 
@@ -68,7 +68,7 @@ All four links are mutually exclusive: only one session may own USB / the radio 
 
 ## Download & install
 
-- **Current release**: **v0.9.70** (versionCode 209, built and signed by GitHub Actions; requires Android 5.0+)
+- **Current release**: **v0.9.71** (versionCode 210, built and signed by GitHub Actions; main build requires Android 5.0+, Android 4.4 units use the dedicated `*-compat.apk`)
 - **GitHub Releases**: https://github.com/deku772/QPlay/releases
 - **Gitee mirror**: https://gitee.com/deku772/QPlay/releases
 - **Project homepage**: https://deku772.github.io/QPlay (English: /en.html)
@@ -211,13 +211,15 @@ QPlay's goal is "one Android 6.0+ head unit, one APK, ready to use" — no root,
 - Head units that restrict hotspot APIs: declares Wi-Fi P2P only, avoiding system-level hotspot APIs.
 - Laggy touch: gestures are captured and locked, coordinates are corrected against real Surface pixels.
 - Diagnosable crashes: the crash screen shows the version and full stack trace.
-- 32-bit compatibility on modern Android: installs on 5.0+ (5.x native libs load via the bundled atfork shim), fully functional on 6.0+, tested across 7.0–14; arm64-v8a and armeabi-v7a dual ABI. Android 4.4 and below are unsupported since 0.9.70.
+- 32-bit compatibility on modern Android: installs on 5.0+ (5.x native libs load via the bundled atfork shim), fully functional on 6.0+, tested across 7.0–14; arm64-v8a and armeabi-v7a dual ABI. Android 4.4 units use the dedicated `*-compat.apk` build (since 0.9.71).
 
 ### Old releases (Android 4.4)
 
-Starting with 0.9.70 the minimum system requirement is Android 5.0 (API 21). The settings screen and other UI directly reference vector drawables, which the Android 4.4 framework cannot parse — tapping "Settings" always crashed. Version-by-version testing on a 4.4 emulator confirmed every historical release (0.9.2 / 0.9.10 / 0.9.49 / 0.9.67 included) had this defect, so Android 4.4 was never fully supported.
+Since 0.9.70 the main build requires Android 5.0 (API 21); at the same time a **dedicated 4.4 build `QPlay-<version>-compat.apk`** is provided (since 0.9.71, the `oldcar` flavor, minSdk 19). It is the same code and features as the main build — only vector resources are split by API level (on 4.4 the selected radio dot has no check icon).
 
-If your head unit still runs Android 4.4, use the old release **[v0.9.10](https://github.com/deku772/QPlay/releases/tag/v0.9.10)** (same-name Release on the Gitee mirror): the last build that launches on 4.4. The main screen and core connection controls (resolution / FPS / connection mode / open projection) work, but the full settings screen does not open. 0.9.10 predates the HiCar / CarPlay links and all later UI improvements.
+Historical note: before 0.9.70, every release's settings screen crashed on Android 4.4 (vector-drawable defect; verified version-by-version on a 4.4 emulator: 0.9.2 / 0.9.10 / 0.9.49 / 0.9.67 all affected). The compat build fixes this and passed a full page-by-page sweep on the 4.4 emulator: launch, mode switching, every settings category, About, and both projection pages run with zero crashes.
+
+Android 4.4 units should install the `*-compat.apk` from Releases (same package name as the main build, safe to overwrite).
 
 Using an Android phone or tablet as a head unit works the same way. **A minimal phone-side companion app is planned** so Android phones without a native car link can join too.
 

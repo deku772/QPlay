@@ -29,8 +29,8 @@
                 android:layout_height="22dp"
                 android:layout_gravity="center"
                 android:contentDescription="@string/back"
-                android:src="@drawable/ic_arrow_back"
-                android:tint="@color/da_text" />
+                app:srcCompat="@drawable/ic_arrow_back"
+                app:tint="@color/da_text" />
         </FrameLayout>
 
         <TextView
@@ -100,7 +100,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_da_display"
+                            app:srcCompat="@drawable/ic_da_display"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -165,7 +165,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_set_audio"
+                            app:srcCompat="@drawable/ic_set_audio"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -230,7 +230,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_network_wifi_white"
+                            app:srcCompat="@drawable/ic_network_wifi_white"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -295,7 +295,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_phone"
+                            app:srcCompat="@drawable/ic_phone"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -360,7 +360,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_da_automation"
+                            app:srcCompat="@drawable/ic_da_automation"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -425,7 +425,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_da_permissions"
+                            app:srcCompat="@drawable/ic_da_permissions"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -490,7 +490,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_da_about"
+                            app:srcCompat="@drawable/ic_da_about"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -572,7 +572,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_da_update"
+                            app:srcCompat="@drawable/ic_da_update"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -643,7 +643,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_da_permissions"
+                            app:srcCompat="@drawable/ic_da_permissions"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 
@@ -703,7 +703,7 @@
                             android:layout_height="20dp"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:src="@drawable/ic_da_display"
+                            app:srcCompat="@drawable/ic_da_display"
                             app:tint="@color/da_muted" />
                     </FrameLayout>
 

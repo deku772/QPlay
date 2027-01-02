@@ -183,8 +183,8 @@ android {
         applicationId = "com.qplay.app"
         minSdk = 21
         targetSdk = 36
-        versionCode = 209
-        versionName = "0.9.70"
+        versionCode = 210
+        versionName = "0.9.71"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "QPlay-${versionName}_floating"
@@ -225,6 +225,12 @@ android {
         create("github") {
             dimension = "distribution"
             // Default minSdk 21 from defaultConfig is used
+        }
+        // 老车机专用线（0.9.70 起主线 minSdk 21，4.4 用户改用本 flavor）：
+        // 与主线同一套代码，差异只在 minSdk 与 vector 兼容资源（drawable/ 与 drawable-v21/ 分档）。
+        create("oldcar") {
+            dimension = "distribution"
+            minSdk = 19
         }
     }
 
@@ -1707,7 +1713,8 @@ afterEvaluate {
     tasks.matching {
         it.name in setOf(
             "assembleGithubDebug", "assemblePlaystoreDebug",
-            "assembleGithubRelease", "assemblePlaystoreRelease"
+            "assembleGithubRelease", "assemblePlaystoreRelease",
+            "assembleOldcarDebug", "assembleOldcarRelease"
         )
     }.configureEach { finalizedBy(injectIccoaDex) }
 }

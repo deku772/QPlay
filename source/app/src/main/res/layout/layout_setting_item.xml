@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 预览 s-row：高 86dp，标题 18sp semibold 左 / 值胶囊 16sp 右 + 箭头 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -59,7 +60,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="18dp"
         android:background="@drawable/bg_val_pill"
-        android:drawableEnd="@drawable/ic_chevron_small"
+        app:drawableEndCompat="@drawable/ic_chevron_small"
         android:drawablePadding="8dp"
         android:fontFamily="sans-serif-medium"
         android:gravity="center_vertical"
