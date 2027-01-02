@@ -135,7 +135,6 @@ class SettingsFragment : Fragment() {
     private var pendingStretchToFill: Boolean? = null
     private var pendingForcedScale: Boolean? = null
     private var pendingHudMirroring: Boolean? = null
-    private var pendingUseMeasuredTouchSurface: Boolean? = null
 
     private var pendingKillOnDisconnect: Boolean? = null
 
@@ -254,7 +253,6 @@ class SettingsFragment : Fragment() {
         pendingStretchToFill = settings.stretchToFill
         pendingForcedScale = settings.forcedScale
         pendingHudMirroring = settings.hudMirroring
-        pendingUseMeasuredTouchSurface = settings.useMeasuredTouchSurface
 
         pendingKillOnDisconnect = settings.killOnDisconnect
         pendingFakeSpeed = settings.fakeSpeed
@@ -353,7 +351,6 @@ class SettingsFragment : Fragment() {
         pendingStretchToFill = settings.stretchToFill
         pendingForcedScale = settings.forcedScale
         pendingHudMirroring = settings.hudMirroring
-        pendingUseMeasuredTouchSurface = settings.useMeasuredTouchSurface
         pendingKillOnDisconnect = settings.killOnDisconnect
         pendingFakeSpeed = settings.fakeSpeed
         pendingWifiConnectionMode = settings.wifiConnectionMode
@@ -467,7 +464,6 @@ class SettingsFragment : Fragment() {
         pendingStretchToFill?.let { settings.stretchToFill = it }
         pendingForcedScale?.let { settings.forcedScale = it }
         pendingHudMirroring?.let { settings.hudMirroring = it }
-        pendingUseMeasuredTouchSurface?.let { settings.useMeasuredTouchSurface = it }
 
         pendingKillOnDisconnect?.let { settings.killOnDisconnect = it }
         pendingFakeSpeed?.let { settings.fakeSpeed = it }
@@ -575,7 +571,6 @@ class SettingsFragment : Fragment() {
                         pendingStretchToFill != settings.stretchToFill ||
                         pendingForcedScale != settings.forcedScale ||
                         pendingHudMirroring != settings.hudMirroring ||
-                        pendingUseMeasuredTouchSurface != settings.useMeasuredTouchSurface ||
                         pendingInsetLeft != settings.insetLeft ||
                         pendingInsetTop != settings.insetTop ||
                         pendingInsetRight != settings.insetRight ||
@@ -843,6 +838,16 @@ class SettingsFragment : Fragment() {
                     if (isChecked) R.string.projection_swipe_to_desktop_on else R.string.projection_swipe_to_desktop_off,
                     Toast.LENGTH_SHORT
                 ).show()
+            }
+        ))
+        items.add(SettingItem.ToggleSettingEntry(
+            stableId = "carlifeAutoOpen",
+            nameResId = R.string.carlife_auto_open_projection,
+            descriptionResId = R.string.carlife_auto_open_projection_description,
+            isChecked = App.provide(requireContext()).settings.carlifeAutoOpenProjection,
+            onCheckedChanged = { isChecked ->
+                val ctx = context ?: return@ToggleSettingEntry
+                App.provide(ctx).settings.carlifeAutoOpenProjection = isChecked
             }
         ))
 
@@ -1282,18 +1287,6 @@ class SettingsFragment : Fragment() {
             isChecked = pendingHudMirroring ?: false,
             onCheckedChanged = { isChecked ->
                 pendingHudMirroring = isChecked
-                checkChanges()
-                updateSettingsList()
-            }
-        ))
-
-        items.add(SettingItem.ToggleSettingEntry(
-            stableId = "useMeasuredTouchSurface",
-            nameResId = R.string.use_measured_touch_surface,
-            descriptionResId = R.string.use_measured_touch_surface_description,
-            isChecked = pendingUseMeasuredTouchSurface ?: false,
-            onCheckedChanged = { isChecked ->
-                pendingUseMeasuredTouchSurface = isChecked
                 checkChanges()
                 updateSettingsList()
             }
@@ -2602,7 +2595,7 @@ class SettingsFragment : Fragment() {
         // screenOrientation 不在此列：ICCOA 侧 ScreenSizePolicy 按它决定上报画布长短边序，
         // 竖屏车机/竖屏平板依赖它协商编码画布，不再是 AA-only 死配置。
         "resolution", "pixelAspectRatioE4", "customInsets", "startInFullscreenMode",
-        "viewMode", "stretchToFill", "useMeasuredTouchSurface", "forcedScale",
+        "viewMode", "stretchToFill", "forcedScale",
         // Video
         "forceSoftwareDecoding", "softwareVideoDecoder", "videoCodec", "fpsLimit",
         // Input

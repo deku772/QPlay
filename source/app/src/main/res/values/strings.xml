@@ -1245,6 +1245,8 @@
     <string name="projection_swipe_to_desktop_description">开启：投屏页下滑直接回桌面；关闭：先回 QPlay 再回桌面</string>
     <string name="projection_swipe_to_desktop_on">投屏下滑将直接回桌面</string>
     <string name="projection_swipe_to_desktop_off">投屏下滑将先回 QPlay</string>
+    <string name="carlife_auto_open_projection">CarLife 无感自动进投屏</string>
+    <string name="carlife_auto_open_projection_description">开启：CarLife 一连上（含自动重连）就自动进入投屏页，之前退出过也会自动回来；关闭：仅连接建立时自动进入，手动退出后不再打扰</string>
     <string name="hicar_wifi_direct">WLAN 直连</string>
     <string name="hicar_wifi_hotspot">车机热点</string>
     <string name="hicar_vpn_title">有线连接的网络方式</string>

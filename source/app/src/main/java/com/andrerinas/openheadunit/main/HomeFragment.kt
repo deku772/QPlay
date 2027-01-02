@@ -2816,11 +2816,21 @@ class HomeFragment : Fragment() {
                 launch {
                     CarLifeManager.state.collect { s ->
                         val wantProjection = s.connected || (s.waitingVideo && CarLifeManager.isSessionActive())
+                        // 「CarLife 无感自动进投屏」开（默认）：只要会话就绪且投屏页不在前台就拉起，
+                        // 不看 projectionDismissedByUser —— 手动返回过首页 / 被车机下滑最小化过的会话，
+                        // 下次状态更新照样回到投屏（用户 2027-01-02 反馈「连上后老停在连接页，每次都得
+                        // 重新点打开投屏」）。关：旧行为，退出过就不再打扰。
+                        val suppressed = CarLifeManager.projectionDismissedByUser &&
+                            !app.settings.carlifeAutoOpenProjection
                         if (currentMode == ProjectionMode.CARLIFE && wantProjection &&
                             !CarLifeManager.projectionShown &&
-                            !CarLifeManager.projectionDismissedByUser
+                            !suppressed
                         ) {
-                            AppLog.i("HomeFragment: CarLife 已就绪（connected=${s.connected} waitingVideo=${s.waitingVideo}）— 自动打开投屏页")
+                            AppLog.i(
+                                "HomeFragment: CarLife 已就绪（connected=${s.connected} waitingVideo=${s.waitingVideo}" +
+                                    (if (app.settings.carlifeAutoOpenProjection) "，无感模式" else "") +
+                                    "）— 自动打开投屏页"
+                            )
                             openCarLifeProjection()
                         }
                         renderCarLifeSessionUi()

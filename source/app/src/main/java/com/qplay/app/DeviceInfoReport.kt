@@ -241,7 +241,7 @@ object DeviceInfoReport {
         line("base64Shim", if (Build.VERSION.SDK_INT < 26) "ACTIVE (API<26: java.util.Base64 compat)"
                 else "not needed (API>=26)")
         val want5g = try { Settings(app).askFiveGhz } catch (_: Throwable) { false }
-        line("p2p5g", if (want5g) "5G 白名单已放开（用户开「优先 5 GHz」）" else "2.4G 优先（默认）")
+        line("p2p5g", if (want5g) "5G 白名单已放开（CarLink 频段选了 5G / 设置「请求 5 GHz」）" else "2.4G 优先（默认）")
         line("nativeLibs", when {
             !libsOk -> "MISSING -> SDK init will fail"
             bitnessMatch != "OK" -> "MISMATCH -> check installed ABI variant"
