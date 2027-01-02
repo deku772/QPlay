@@ -541,6 +541,19 @@ class AapService : Service() {
         }
 
         when (intent?.action) {
+            // adb 强制开关 ICCOA 外置 USB 蓝牙（默认已开，插入 dongle 即自动启用；主要用于 --ez false 回退）。
+            ACTION_USB_BT_EXTERNAL        -> {
+                val want = intent?.getBooleanExtra(EXTRA_USB_BT_ENABLED, true) == true
+                App.provide(this).settings.usbBtExternalEnabled = want
+                AppLog.i("AapService: usb_bt_external=$want")
+                if (want) {
+                    com.qplay.usbbt.UsbBtManager.enable(this) { ok ->
+                        AppLog.i("AapService: 外置蓝牙初始化 ok=$ok, status=${com.qplay.usbbt.UsbBtManager.status}")
+                    }
+                } else {
+                    com.qplay.usbbt.UsbBtManager.stop()
+                }
+            }
             ACTION_START_WIRELESS,
             ACTION_START_WIRELESS_SCAN,
             ACTION_STOP_WIRELESS,
@@ -771,6 +784,9 @@ class AapService : Service() {
         const val ACTION_START_WIRELESS_SCAN       = "com.andrerinas.openheadunit.ACTION_START_WIRELESS_SCAN"
         const val ACTION_STOP_WIRELESS             = "com.andrerinas.openheadunit.ACTION_STOP_WIRELESS"
         const val ACTION_NATIVE_AA_POKE            = "com.andrerinas.openheadunit.ACTION_NATIVE_AA_POKE"
+        /** adb 强制开关 ICCOA 外置 USB 蓝牙（--ez enabled false 回退内置）。 */
+        const val ACTION_USB_BT_EXTERNAL           = "com.andrerinas.openheadunit.ACTION_USB_BT_EXTERNAL"
+        const val EXTRA_USB_BT_ENABLED             = "com.andrerinas.openheadunit.extra.USB_BT_ENABLED"
         const val ACTION_NEARBY_CONNECT             = "com.andrerinas.openheadunit.ACTION_NEARBY_CONNECT"
         const val ACTION_CHECK_USB                 = "com.andrerinas.openheadunit.ACTION_CHECK_USB"
         const val ACTION_STOP_SERVICE              = "com.andrerinas.openheadunit.aap.action.STOP_SERVICE"

@@ -1045,6 +1045,21 @@ class Settings(private val context: Context) {
             prefs.edit().putStringSet("auto-start-bt-macs", value).apply()
         }
 
+    /**
+     * ICCOA 外置 USB 蓝牙（RTL8761B(U) 等标准 HCI dongle）开关，默认开。
+     *
+     * 打开后 QPlay 用用户态 HCI/L2CAP/SDP/RFCOMM/ATT 栈直接驱动插在 USB 口上的 dongle，
+     * 由 dongle 自己发 0xFCFB 广播并承载 ICCOA 配对，绕开车机内置 BLE4.2 不支持标准广播
+     * 以及系统蓝牙栈单例限制。未插 dongle 时 [com.qplay.usbbt.UsbBtManager.enabled] 会自动返回
+     * false，仍走原有系统蓝牙路径；显式关闭（adb ACTION_USB_BT_EXTERNAL=false）可强制回到内置路径。
+     *
+     * 与 HiCar 的外置蓝牙开关（[com.qplay.hicar.WirelessPreferences.usbBluetooth]，默认关）互斥：
+     * 两者驱动的是同一个 USB 接口，启用本开关时会先停掉 HiCar 栈以免抢接口。
+     */
+    var usbBtExternalEnabled: Boolean
+        get() = prefs.getBoolean("usb_bt_external", true)
+        set(value) { prefs.edit().putBoolean("usb_bt_external", value).apply() }
+
     var autoStartBluetoothDeviceName: String
         get() = prefs.getString("auto-start-bt-name", "")!!
         set(value) { prefs.edit().putString("auto-start-bt-name", value).apply() }
