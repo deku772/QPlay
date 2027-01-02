@@ -16,7 +16,7 @@ QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 Car
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84?style=flat-square) ![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square) ![CarLink](https://img.shields.io/badge/CarLink-ICCOA-orange?style=flat-square) ![CarLife](https://img.shields.io/badge/CarLife-Baidu-red?style=flat-square) ![HiCar](https://img.shields.io/badge/HiCar-HarmonyOS-blue?style=flat-square) ![CarPlay](https://img.shields.io/badge/CarPlay-Apple-lightgrey?style=flat-square)
 
 - 许可证：AGPL-3.0
-- 车机要求：Android 6.0+ 完整可用；Android 5.x 可安装、BLE 发现可用（经 `__register_atfork` shim），但 ICCOA 握手受 SDK native 层限制（实测 Midrive M04 init 静默失败）；双 ABI（arm64-v8a / armeabi-v7a）
+- 车机要求：Android 6.0+ 完整可用；Android 5.0–5.x 可安装、BLE 发现可用（经 `__register_atfork` shim），但 ICCOA 握手受 SDK native 层限制（实测 Midrive M04 init 静默失败）；**Android 4.4 及以下自 0.9.70 起不再支持**（历史版本在 4.4 上设置页必崩，详见[旧版说明](#旧版本android-44)；双 ABI（arm64-v8a / armeabi-v7a）
 
 [下载](#下载与安装) · [快速开始](#快速开始) · [常见问题](#常见问题) · [文档与更新](#文档与更新) · [反馈](#获取更新与反馈)
 
@@ -67,7 +67,7 @@ QPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 Car
 
 ## 下载与安装
 
-- **当前正式版**：**v0.9.67**（versionCode 206，由 GitHub Actions 远端编译签名）
+- **当前正式版**：**v0.9.70**（versionCode 209，由 GitHub Actions 远端编译签名；最低系统要求 Android 5.0）
 - **GitHub Releases**：https://github.com/deku772/QPlay/releases
 - **Gitee 镜像**：https://gitee.com/deku772/QPlay/releases
 - **项目首页**：https://deku772.github.io/QPlay（英文版：/en.html）
@@ -207,13 +207,19 @@ QPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协
 
 ## 车机适配
 
-QPlay 的目标是「一台 Android 6.0 以上的车机，装一个 APK 就能用」——不需要 root、刷机、外接盒子（4.1+ 可安装，5.x 仅 BLE 发现可用，详见车机要求）。对低端车机的系统性缺陷也做了针对性修复：
+QPlay 的目标是「一台 Android 6.0 以上的车机，装一个 APK 就能用」——不需要 root、刷机、外接盒子（5.0+ 可安装，5.x 仅 BLE 发现可用，详见车机要求）。对低端车机的系统性缺陷也做了针对性修复：
 
 - 蓝牙扩展广播不支持的芯片：并行发出兼容的传统广播帧，保证手机能发现车机。
 - 热点权限受限的车机：只声明 Wi-Fi P2P，绕开系统级热点 API。
 - 触控不跟手：接管手势并锁定整段手势，坐标按 Surface 真实像素校正。
 - 崩溃可定位：崩溃页直接显示版本号与完整堆栈，方便反馈。
-- 32 位 / 低版本 Android 兼容：4.1+ 均可安装（5.x 原生库靠随包 atfork shim 加载），6.0+ 完整可用，7.0–14 实测覆盖，arm64-v8a 与 armeabi-v7a 双 ABI。
+- 32 位兼容与低版本 Android：5.0+ 可安装（5.x 原生库靠随包 atfork shim 加载），6.0+ 完整可用，7.0–14 实测覆盖，arm64-v8a 与 armeabi-v7a 双 ABI；4.4 及以下自 0.9.70 起不再支持。
+
+### 旧版本（Android 4.4）
+
+0.9.70 起最低系统要求提升到 Android 5.0（API 21）。原因是设置页等界面直接引用 vector drawable，Android 4.4 的系统框架无法解析，**点「设置」必崩**——经 4.4 模拟器逐版实测，全部历史版本（含 0.9.2 / 0.9.10 / 0.9.49 / 0.9.67）的设置页在 4.4 上都崩溃，4.4 从未获得完整支持。
+
+仍在 4.4 车机的用户请使用旧版 **[v0.9.10](https://github.com/deku772/QPlay/releases/tag/v0.9.10)**（Gitee 镜像同名 Release）：它是最后能在 4.4 启动的版本，主界面与核心连接控件（分辨率 / 帧率 / 连接方式 / 打开投屏）可用，但完整设置页打不开。0.9.10 不含后续新增的 HiCar / CarPlay 等链路与全部界面改进。
 
 把安卓手机 / 平板当车机使用也可以，适配方式相同。**后续将提供手机端的最小适配应用**，让原生不带车联能力的 Android 手机也能接入。
 

@@ -11,7 +11,7 @@ QPlay 的**逐版完整变更**在 [`source/CHANGELOG-zh.md`](source/CHANGELOG-z
 | 阶段 | 内容 |
 |------|------|
 | 四链路统一入口 | 启动页按 CarLink / CarLife / HiCar / CarPlay 排列，同一时刻仅一条会话占用 USB / 射频 |
-| 低端车机兼容 | 32 位 / Android 4.1+ 安装与运行库兼容（atfork shim、`DT_HASH` / 16KB 页对齐修复）、设备 profile 分层、Wi-Fi Direct / 车载热点 / USB 通道互斥与自愈 |
+| 低端车机兼容 | 32 位运行库兼容（atfork shim、`DT_HASH` / 16KB 页对齐修复）、设备 profile 分层、Wi-Fi Direct / 车载热点 / USB 通道互斥与自愈；0.9.70 起 minSdk 21，Android 4.4 及以下不再支持（4.4 上 vector 兼容缺陷致设置页必崩，最后可启动旧版为 v0.9.10） |
 | CarLink 多声道分离 | 默认按音源类型独立音轨与播放用途（音乐/导航/通知/铃声/电话），播报软压低音乐，支持自定义 1～20 号声道（OPPO Car+ 需开「单独调节」） |
 | CarLife 有线 + 无线 | AOA 有线投屏、三路音频、反向触控与方向盘按键实车跑通；CarLife+ 无线（蓝牙 HFP 唤醒 + 同局域网）实车跑通并自动进入投屏 |
 | 诊断与反馈 | 设备信息和日志页、离线日志二维码与精简报告、崩溃按当前版本统计、日志降噪 |

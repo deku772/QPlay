@@ -181,10 +181,10 @@ android {
     defaultConfig {
         // QPlay installs as its own package so it can sit alongside DiAuto / DiPlay.
         applicationId = "com.qplay.app"
-        minSdk = 16
+        minSdk = 21
         targetSdk = 36
-        versionCode = 208
-        versionName = "0.9.69"
+        versionCode = 209
+        versionName = "0.9.70"
         setProperty(
             "archivesBaseName",
             if (floatingWindow) "QPlay-${versionName}_floating"
@@ -224,7 +224,7 @@ android {
         }
         create("github") {
             dimension = "distribution"
-            // Default minSdk 16 from defaultConfig is used
+            // Default minSdk 21 from defaultConfig is used
         }
     }
 
