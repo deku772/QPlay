@@ -305,6 +305,8 @@ If QPlay helped you, you can support it from the About screen. Every donor's nam
 - 卢涵Rn (2027-01-02, 10 元)
 - 诩 禾 (2027-01-02, 2 元)
 - 。。。。。 (2027-01-02, 1 元)
+- 张顺航 (2027-01-02, 10 元)
+- Nirvana (2027-01-02, 1 元)
 
 ## Credits & community
 
